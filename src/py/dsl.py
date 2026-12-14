@@ -656,31 +656,39 @@ class _SelectorParser:
         self.filters += 1
         if self.filters > QUERY_MAX_FILTERS:
             raise ValueError('filter limit')
-        if not self._consume('@'):
-            raise ValueError('invalid filter')
-        start = self.cursor
-        while self.cursor < len(self.source):
-            self._skip_spaces()
-            if re.match(r'^(=|!=|>=|<=|>|<|\)\])', self.source[self.cursor:]):
-                break
-            self._parse_step()
-        path = _SelectorParser(self.source[start:self.cursor])._parse_path()
-        self._skip_spaces()
-        operator = self._parse_operator()
-        if not operator:
-            self._expect(')]')
-            return {'kind': 'filter', 'predicate': {'kind': 'exists', 'path': path}}
-        value = self._parse_scalar()
+        predicate = self._parse_predicate(0)
         self._skip_spaces()
         self._expect(')]')
+        return {'kind': 'filter', 'predicate': predicate}
+
+    def _parse_predicate(self, depth):
+        if depth > QUERY_MAX_STEPS:
+            raise ValueError('predicate depth limit')
+        self._skip_spaces()
+        if self._consume('!'):
+            return {'kind': 'not', 'inner': self._parse_predicate(depth + 1)}
+        if self._consume('('):
+            inner = self._parse_predicate(depth + 1)
+            self._skip_spaces()
+            self._expect(')')
+            return inner
+
+        self._expect('@')
+        path = []
+        self._skip_spaces()
+        while self._peek() in ('.', '['):
+            path.append(self._parse_step())
+            if len(path) > QUERY_MAX_STEPS:
+                raise ValueError('step limit')
+            self._skip_spaces()
+        operator = self._parse_operator()
+        if not operator:
+            return {'kind': 'exists', 'path': path}
         return {
-            'kind': 'filter',
-            'predicate': {
-                'kind': 'compare',
-                'path': path,
-                'operator': operator,
-                'value': value,
-            },
+            'kind': 'compare',
+            'path': path,
+            'operator': operator,
+            'value': self._parse_scalar(),
         }
 
     def _parse_index_or_legacy_filter(self):
@@ -852,6 +860,8 @@ def _apply_step(nodes, step, state):
 
 
 def _matches_predicate(node, predicate, state):
+    if predicate['kind'] == 'not':
+        return not _matches_predicate(node, predicate['inner'], state)
     values = [node]
     for step in predicate['path']:
         values = _apply_step(values, step, state)
