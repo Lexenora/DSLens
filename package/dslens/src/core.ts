@@ -261,7 +261,8 @@ type SelectorStep =
   | Readonly<{ kind: 'index'; index: number }>
   | Readonly<{ kind: 'wildcard' }>
   | Readonly<{ kind: 'recursive'; target: SelectorStep }>
-  | Readonly<{ kind: 'filter'; predicate: Predicate }>;
+  | Readonly<{ kind: 'filter'; predicate: Predicate }>
+  | Readonly<{ kind: 'project'; predicate: PositivePredicate; direction: 'name' | 'value' }>;
 
 type Predicate =
   | Readonly<{ kind: 'not'; inner: Predicate }>
@@ -274,6 +275,13 @@ type Predicate =
       operator: CompareOperator;
       value: string | number | boolean | null;
     }>;
+
+type PositivePredicate = Exclude<Predicate, { kind: 'not' }>;
+
+interface MapMember {
+  readonly parent: Record<string, unknown>;
+  readonly name: string;
+}
 
 type CompareOperator = '=' | '!=' | '>' | '>=' | '<' | '<=';
 
@@ -333,9 +341,15 @@ class SelectorParser {
     if (this.consume('[*]')) return { kind: 'wildcard' };
     if (this.peek() !== '[') throw new Error('unexpected token');
     const step = this.consume('[?(') ? this.parseFilter() : this.parseIndexOrLegacyFilter();
-    // A projeção do proprietário é também o resultado padrão do filtro.
-    if (step.kind === 'filter') this.consume('->item');
-    return step;
+    if (step.kind !== 'filter' || !this.consume('->')) return step;
+    if (this.consume('item')) return step;
+    const direction = this.consume('name') ? 'name' : 'value';
+    if (direction === 'value') this.expect('value');
+    const predicate = step.predicate;
+    if (predicate.kind === 'not') throw new Error('projection requires a positive predicate');
+    const last = predicate.path[predicate.path.length - 1];
+    if (last?.kind !== 'property' && last?.kind !== 'wildcard') throw new Error('expected named member');
+    return { kind: 'project', predicate, direction };
   }
 
   private parseRecursiveTarget(): SelectorStep {
@@ -551,6 +565,8 @@ function evaluateSelector(
   const state: EvalState = { visited: 0, results: 0 };
   let current: readonly unknown[] = [data];
   for (const step of selector.steps) current = applyStep(current, step, state);
+  // Cada ocorrência projetada conserva sua posição, mesmo com valor ou nome repetido.
+  if (selector.steps.some((step) => step.kind === 'project')) return current;
   return dedupe(current).slice(0, LIMITS.results);
 }
 
@@ -567,12 +583,13 @@ function applyStep(
     else if (step.kind === 'text') pushDefined(result, selectText(node));
     else if (step.kind === 'index') pushDefined(result, Array.isArray(node) ? node[step.index] : undefined);
     else if (step.kind === 'wildcard') pushAll(result, selectChildren(node));
-    else if (step.kind === 'filter') {
+    else if (step.kind === 'filter' || step.kind === 'project') {
       const candidates =
         Array.isArray(node) || isXmlNode(node) ? selectChildren(node) : [node];
-      for (const candidate of candidates)
-        if (matchesPredicate(candidate, step.predicate, state))
-          result.push(candidate);
+      for (const candidate of candidates) {
+        if (step.kind === 'project') projectMembers(candidate, step.predicate, step.direction, state, result);
+        else if (matchesPredicate(candidate, step.predicate, state)) result.push(candidate);
+      }
     } else pushAll(result, selectRecursive(node, step.target, state, 0));
     if (result.length > LIMITS.results) throw new Error('limit');
   }
@@ -586,40 +603,62 @@ function matchesPredicate(
 ): boolean {
   if (predicate.kind === 'not') return !matchesPredicate(node, predicate.inner, state);
   if ((predicate.kind === 'literal' || predicate.kind === 'token') && predicate.direction === 'name') {
-    return selectMemberNames(node, predicate.path, state).some((name) =>
-      predicate.kind === 'token' ? name === predicate.term : name.includes(predicate.term),
+    return selectMembers(node, predicate.path, state).some(({ name }) =>
+      matchesMemberValue(name, predicate, state),
     );
   }
   let values: readonly unknown[] = [node];
   for (const step of predicate.path) values = applyStep(values, step, state);
   if (predicate.kind === 'exists') return values.length > 0;
-  if (predicate.kind === 'literal') {
-    return values.some((value) => typeof value === 'string' && value.includes(predicate.term));
-  }
-  if (predicate.kind === 'token') {
-    return values.some((value) => matchesToken(value, predicate.term, state));
-  }
-  return values.some((value) => compareScalar(value, predicate.operator, predicate.value));
+  return values.some((value) => matchesMemberValue(value, predicate, state));
 }
 
-function selectMemberNames(node: unknown, path: readonly SelectorStep[], state: EvalState): string[] {
+function matchesMemberValue(value: unknown, predicate: PositivePredicate, state: EvalState): boolean {
+  if (predicate.kind === 'exists') return true;
+  if (predicate.kind === 'literal') return typeof value === 'string' && value.includes(predicate.term);
+  if (predicate.kind === 'token') {
+    return predicate.direction === 'name' ? value === predicate.term : matchesToken(value, predicate.term, state);
+  }
+  return compareScalar(value, predicate.operator, predicate.value);
+}
+
+function projectMembers(
+  node: unknown, predicate: PositivePredicate, direction: 'name' | 'value', state: EvalState, result: unknown[],
+): void {
+  const testName = (predicate.kind === 'literal' || predicate.kind === 'token') && predicate.direction === 'name';
+  for (const { parent, name } of selectMembers(node, predicate.path, state)) {
+    // Só lê o valor se a comparação ou a projeção o exigir.
+    let value: unknown;
+    if (testName) {
+      if (!matchesMemberValue(name, predicate, state)) continue;
+      if (direction === 'value') value = parent[name];
+    } else if (predicate.kind !== 'exists' || direction === 'value') {
+      value = parent[name];
+      if (!matchesMemberValue(value, predicate, state)) continue;
+    }
+    if (result.length >= LIMITS.results) throw new Error('limit');
+    result.push(direction === 'name' ? name : value);
+  }
+}
+
+function selectMembers(node: unknown, path: readonly SelectorStep[], state: EvalState): MapMember[] {
   const last = path[path.length - 1];
   if (last?.kind !== 'property' && last?.kind !== 'wildcard') throw new Error('expected named member');
   let parents: readonly unknown[] = [node];
   for (const step of path.slice(0, -1)) parents = applyStep(parents, step, state);
-  const names: string[] = [];
-  for (const parent of parents) {
+  const members: MapMember[] = [];
+  for (const parent of new Set(parents)) {
     visit(state);
     if (!parent || typeof parent !== 'object' || Array.isArray(parent) || isXmlNode(parent)) continue;
     const keys = last.kind === 'property' ? [last.name] : Object.keys(parent);
     for (const key of keys) {
       visit(state);
       if (BLOCKED_KEYS.has(key) || !Object.prototype.hasOwnProperty.call(parent, key)) continue;
-      if (names.length >= LIMITS.results) throw new Error('limit');
-      names.push(key);
+      if (members.length >= LIMITS.results) throw new Error('limit');
+      members.push({ parent: parent as Record<string, unknown>, name: key });
     }
   }
-  return names;
+  return members;
 }
 
 function matchesToken(value: unknown, term: string, state: EvalState): boolean {
