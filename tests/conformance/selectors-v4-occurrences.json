@@ -1,0 +1,30 @@
+{
+  "data": {
+    "items": [
+      {"id":1,"apelido":"sol","props":{"tag nome":"sol","tag":"sol"}},
+      {"id":2,"apelido":"sol","props":{"tag":"lua"}},
+      {"id":3,"apelido":null,"props":{"tag nome":"sol"}},
+      {"id":4,"props":{"apelido":"sol"}}
+    ]
+  },
+  "cases": [
+    {"id":"nome-de-membro","path":"all(.items[?(literal(name(@.apelido),\"lido\"))].id)","expected":"[1,2,3]"},
+    {"id":"token-nome-inteiro","path":"all(.items[?(token(name(@.props.[\"tag nome\"]),\"tag\"))].id)","expected":"[]"},
+    {"id":"token-nome-wildcard","path":"all(.items[?(token(name(@.props[*]),\"tag\"))].id)","expected":"[1,2]"},
+    {"id":"nome-de-campo-ausente-negado","path":"all(.items[?(!literal(name(@.apelido),\"lido\"))].id)","expected":"[4]"},
+    {"id":"projecao-nomes-iguais","path":"all(.items[?(literal(@.apelido,\"sol\"))]->name)","expected":"[\"apelido\",\"apelido\"]"},
+    {"id":"projecao-valores-iguais","path":"all(.items[?(token(name(@.apelido),\"apelido\"))]->value)","expected":"[\"sol\",\"sol\",null]"},
+    {"id":"nomes-de-ocorrencias-por-valor","path":"all(.items[?(literal(@.props[*],\"sol\"))]->name)","expected":"[\"tag nome\",\"tag\",\"tag nome\",\"apelido\"]"},
+    {"id":"valores-de-ocorrencias-por-nome","path":"all(.items[?(literal(name(@.props[*]),\"tag\"))]->value)","expected":"[\"sol\",\"sol\",\"lua\",\"sol\"]"},
+    {"id":"contagem-de-ocorrencias","path":"count(.items[?(literal(@.props[*],\"sol\"))]->value)","expected":"4"},
+    {"id":"comparacao-projeta-so-testemunhas","path":"all(.items[?(@.props[*]=\"sol\")]->value)","expected":"[\"sol\",\"sol\",\"sol\",\"sol\"]"},
+    {"id":"existencia-projeta-nulo","path":"all(.items[?(@.apelido)]->value)","expected":"[\"sol\",\"sol\",null]"}
+  ],
+  "invalid": [
+    "count(.items[?(!(@.apelido))]->name)",
+    "count(.items[?(!token(@.apelido,\"sol\"))]->value)",
+    "count(.items[?(literal(name(value(@.apelido)),\"x\"))])",
+    "count(.items[?(literal(name(.apelido),\"x\"))])",
+    "count(.items[?(@.apelido)]->name->value)"
+  ]
+}
