@@ -187,9 +187,10 @@ var SelectorParser = class {
     if (this.consume(".[")) return { kind: "property", name: this.parseQuoted("]") };
     if (this.consume(".")) return { kind: "property", name: this.parseName() };
     if (this.consume("[*]")) return { kind: "wildcard" };
-    if (this.consume("[?(")) return this.parseFilter();
-    if (this.peek() === "[") return this.parseIndexOrLegacyFilter();
-    throw new Error("unexpected token");
+    if (this.peek() !== "[") throw new Error("unexpected token");
+    const step = this.consume("[?(") ? this.parseFilter() : this.parseIndexOrLegacyFilter();
+    if (step.kind === "filter") this.consume("->item");
+    return step;
   }
   parseRecursiveTarget() {
     if (this.consume("@")) return { kind: "attribute", name: this.parseName() };

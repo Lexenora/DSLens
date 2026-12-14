@@ -830,9 +830,11 @@ function _parse_step {
   if (_parser_consume $p '.[') { return @{ kind = 'property'; name = (_parse_quoted $p ']') } }
   if (_parser_consume $p '.') { return @{ kind = 'property'; name = (_parse_name $p) } }
   if (_parser_consume $p '[*]') { return @{ kind = 'wildcard' } }
-  if (_parser_consume $p '[?(') { return _parse_filter $p }
-  if ((_parser_peek $p) -eq '[') { return _parse_index_or_legacy_filter $p }
-  throw "unexpected token"
+  if ((_parser_peek $p) -ne '[') { throw "unexpected token" }
+  $step = if (_parser_consume $p '[?(') { _parse_filter $p } else { _parse_index_or_legacy_filter $p }
+  # A projeção do proprietário é também o resultado padrão do filtro.
+  if ($step.kind -eq 'filter') { [void](_parser_consume $p '->item') }
+  return $step
 }
 
 function _parse_recursive_target {

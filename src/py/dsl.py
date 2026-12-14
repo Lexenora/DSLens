@@ -639,11 +639,13 @@ class _SelectorParser:
             return {'kind': 'property', 'name': self._parse_name()}
         if self._consume('[*]'):
             return {'kind': 'wildcard'}
-        if self._consume('[?('):
-            return self._parse_filter()
-        if self._peek() == '[':
-            return self._parse_index_or_legacy_filter()
-        raise ValueError('unexpected token')
+        if self._peek() != '[':
+            raise ValueError('unexpected token')
+        step = self._parse_filter() if self._consume('[?(') else self._parse_index_or_legacy_filter()
+        # A projeção do proprietário é também o resultado padrão do filtro.
+        if step['kind'] == 'filter':
+            self._consume('->item')
+        return step
 
     def _parse_recursive_target(self):
         if self._consume('@'):
