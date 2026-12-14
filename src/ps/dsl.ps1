@@ -1083,7 +1083,10 @@ function _select_members {
       if ($dictionary) {
         if ($key -isnot [string]) { continue }
         $name = $key
-      } else { $name = $key.Name }
+      } else {
+        if (-not (_is_own_data_property $key)) { continue }
+        $name = $key.Name
+      }
       if ($name -cin @('__proto__', 'prototype', 'constructor')) { continue }
       if ($last.kind -eq 'property' -and -not [StringComparer]::Ordinal.Equals($name, $last.name)) { continue }
       if (++$count -gt $script:QUERY_MAX_RESULTS) { throw 'result limit' }
@@ -1156,14 +1159,19 @@ function _normalize_scalar {
   return [string]$value
 }
 
+function _is_own_data_property {
+  param($property)
+  return ($property -is [System.Management.Automation.PSNoteProperty] -and $property.IsInstance)
+}
+
 function _select_property {
   <# .SYNOPSIS
   Seleciona uma propriedade própria, chave de metadados ou filho XML pelo nome.
   #>
   param($node, [string]$name)
   if ($name -in @('__proto__', 'prototype', 'constructor')) { return @() }
-  if ($node -is [Collections.Specialized.OrderedDictionary]) {
-    if (-not $node.Contains($name)) { return @() }
+  if ($node -is [Collections.IDictionary]) {
+    if (-not $node.psbase.Contains($name)) { return @() }
     if ($null -eq $node[$name]) { return @(,$script:__DSL_NULL) }
     return @(,$node[$name])
   }
@@ -1176,7 +1184,7 @@ function _select_property {
   }
   try {
     $prop = $node.PSObject.Properties[$name]
-    if ($prop) {
+    if (_is_own_data_property $prop) {
       if ($null -eq $prop.Value) { return @(,$script:__DSL_NULL) }
       return @(,$prop.Value)
     }
@@ -1206,8 +1214,8 @@ function _select_children {
   #>
   param($node)
   if ($null -eq $node -or $node -is [string] -or $node -is [ValueType] -or (_is_dsl_null $node)) { return @() }
-  if ($node -is [Collections.Specialized.OrderedDictionary]) {
-    foreach ($entry in $node.GetEnumerator()) {
+  if ($node -is [Collections.IDictionary]) {
+    foreach ($entry in $node.psbase.GetEnumerator()) {
       if ($entry.Key -notin @('__proto__', 'prototype', 'constructor')) { Write-Output -NoEnumerate $entry.Value }
     }
     return
@@ -1217,7 +1225,9 @@ function _select_children {
   $items = @()
   try {
     foreach ($prop in @($node.PSObject.Properties)) {
-      if ($prop.Name -notin @('__proto__', 'prototype', 'constructor')) { $items += $prop.Value }
+      if ((_is_own_data_property $prop) -and $prop.Name -notin @('__proto__', 'prototype', 'constructor')) {
+        $items += $prop.Value
+      }
     }
   } catch {}
   return $items
@@ -1281,7 +1291,7 @@ function _text_value {
 
 function _is_dsl_null {
   param($value)
-  try { return [bool]($value.PSObject.Properties['__dslensNull'] -and $value.__dslensNull -eq $true) } catch { return $false }
+  return [object]::ReferenceEquals($value, $script:__DSL_NULL)
 }
 
 function _xml_expanded_name {
