@@ -64,6 +64,7 @@ try {
     '-File',
     'tests/conformance/test-powershell.ps1',
   ]);
+  run('powershell-http-head', process.execPath, ['tests/conformance/head-http-powershell.mjs']);
   run(
     'python-conformance',
     process.platform === 'win32' ? 'python' : 'python3',

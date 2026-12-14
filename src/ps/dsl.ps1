@@ -239,7 +239,7 @@ function _emit {
 function has_parser_expression {
   param([string]$source)
   if (-not $source) { return $false }
-  return ($source -match '\$\{\s*(["'']).+?\1\s*\}')
+  return ($source -match '\$\{\s*(["'']).+?\1\s*\}' -or $null -ne (_extract_dsl $source))
 }
 
 # =========================
@@ -276,9 +276,23 @@ function _extract_dsl {
     $allowed = @('method', 'query', 'headers', 'body')
     if (@($request.PSObject.Properties.Name | Where-Object { $_ -notin $allowed }).Count -gt 0) { return $null }
     if (-not $request.method) { $request | Add-Member -NotePropertyName method -NotePropertyValue 'GET' }
-    if ($request.method -notin @('GET', 'POST')) { return $null }
-    if ($request.body -and $request.method -ne 'POST') { return $null }
+    if ($request.method -notin @('GET', 'POST') -and $request.method -cne 'HEAD') { return $null }
+    if ($request.body -and $request.method -eq 'GET') { return $null }
     if ($request.body -and $request.body.encoding -notin @('json', 'form', 'text')) { return $null }
+    if ($request.method -ceq 'HEAD') {
+      if ($request.PSObject.Properties['body'] -and ($request.body -isnot [pscustomobject] -or
+          $request.body.encoding -cnotin @('json', 'form', 'text') -or -not $request.body.PSObject.Properties['value'])) { return $null }
+      foreach ($field in @('query', 'headers')) {
+        if ($request.PSObject.Properties[$field] -and $request.$field -isnot [pscustomobject]) { return $null }
+      }
+      foreach ($pair in $request.query.PSObject.Properties) {
+        if ($null -eq $pair.Value -or ($pair.Value -isnot [string] -and $pair.Value -isnot [ValueType])) { return $null }
+      }
+      foreach ($pair in $request.headers.PSObject.Properties) {
+        if ($pair.Value -isnot [string] -and ($pair.Value -isnot [pscustomobject] -or
+            @($pair.Value.PSObject.Properties).Count -ne 1 -or $pair.Value.env -isnot [string])) { return $null }
+      }
+    }
     if ($request.headers) {
       foreach ($header in @($request.headers.PSObject.Properties)) {
         if ($header.Name.ToLowerInvariant() -in @('host', 'content-length', 'connection', 'transfer-encoding')) { return $null }
@@ -333,6 +347,16 @@ function _cache_set {
 # =========================
 # FETCH (MULTI-ESTRATÉGIA)
 # =========================
+function _send_head_metadata {
+  <#
+    .SYNOPSIS
+    Recebe uma única requisição preparada para o transporte de metadados.
+  #>
+  param([uri]$uri, [string]$method, [hashtable]$headers, $body, $contentType, [string[]]$privateNames, $callback)
+  _emit 'metadata transport unavailable' 'e' $callback | Out-Null
+  return $null
+}
+
 function _fetch_raw {
   param(
     [string]$url,
@@ -346,20 +370,52 @@ function _fetch_raw {
   if ($requestOptions.headers) {
     foreach ($header in @($requestOptions.headers.PSObject.Properties)) {
       if ($header.Value -is [string]) { $headers[$header.Name] = $header.Value }
-      elseif ($envValues -and $envValues.ContainsKey($header.Value.env)) { $headers[$header.Name] = $envValues[$header.Value.env] }
+      elseif ($envValues -and $envValues.ContainsKey($header.Value.env)) {
+        $resolved = $envValues[$header.Value.env]
+        if ($methodName -ceq 'HEAD' -and $resolved -isnot [string]) { return $null }
+        $headers[$header.Name] = $resolved
+      }
       else { return $null }
     }
   }
   if ($requestOptions.query) {
     $pairs = @($requestOptions.query.PSObject.Properties | ForEach-Object { "$([uri]::EscapeDataString($_.Name))=$([uri]::EscapeDataString([string]$_.Value))" })
-    if ($pairs.Count) { $url += $(if ($url.Contains('?')) { '&' } else { '?' }) + ($pairs -join '&') }
+    if ($pairs.Count) {
+      if ($methodName -ceq 'HEAD') {
+        $builder = [UriBuilder]::new($url)
+        $prefix = $builder.Query.TrimStart('?')
+        $builder.Query = (@($prefix, ($pairs -join '&')) | Where-Object { $_ }) -join '&'
+        $url = $builder.Uri.AbsoluteUri
+      } else {
+        $url += $(if ($url.Contains('?')) { '&' } else { '?' }) + ($pairs -join '&')
+      }
+    }
   }
   $bodyValue = $null; $contentType = $null
   $hasSensitiveHeader = @($headers.Keys | Where-Object { $_ -match '^(?i:Authorization|Cookie|Proxy-Authorization)$' }).Count -gt 0
   if ($requestOptions.body) {
-    if ($requestOptions.body.encoding -eq 'json') { $bodyValue = $requestOptions.body.value | ConvertTo-Json -Compress -Depth 20; $contentType = 'application/json' }
+    if ($requestOptions.body.encoding -eq 'json') {
+      $bodyValue = if ($methodName -ceq 'HEAD') {
+        ConvertTo-Json -InputObject $requestOptions.body.value -Compress -Depth 20
+      } else { $requestOptions.body.value | ConvertTo-Json -Compress -Depth 20 }
+      $contentType = 'application/json'
+    }
     elseif ($requestOptions.body.encoding -eq 'form') { $bodyValue = @($requestOptions.body.value.PSObject.Properties | ForEach-Object { "$([uri]::EscapeDataString($_.Name))=$([uri]::EscapeDataString([string]$_.Value))" }) -join '&'; $contentType = 'application/x-www-form-urlencoded' }
     else { $bodyValue = [string]$requestOptions.body.value }
+  }
+  if ($methodName -ceq 'HEAD') {
+    $uri = $null
+    if (-not [uri]::TryCreate($url, [UriKind]::Absolute, [ref]$uri) -or
+      $uri.Scheme -notin @('http', 'https') -or $uri.UserInfo) { return $null }
+    $privateNames = @(
+      foreach ($header in $requestOptions.headers.PSObject.Properties) {
+        if ($header.Value -isnot [string] -or $header.Name -in @('Authorization', 'Cookie', 'Proxy-Authorization', 'Set-Cookie', 'Set-Cookie2')) {
+          $header.Name
+        }
+      }
+    )
+    $wireMethod = if ($null -ne $requestOptions.body -or $privateNames.Count) { 'POST' } else { 'HEAD' }
+    return _send_head_metadata -uri $uri -method $wireMethod -headers $headers -body $bodyValue -contentType $contentType -privateNames $privateNames -callback $callback
   }
   $primary = {
     $parameters = @{ Uri = $url; Method = $methodName; TimeoutSec = 15; Headers = $headers; ErrorAction = 'Stop' }
@@ -1071,7 +1127,8 @@ function resolve_parser_expression {
     return $null
   }
 
-  if ($matchesAll.Count -eq 0) {
+  $dsl = _extract_dsl $source
+  if ($matchesAll.Count -eq 0 -and -not $dsl) {
 
     # proteção contra DSL malformado residual
     if ($source -match '\$\{') {
@@ -1082,12 +1139,7 @@ function resolve_parser_expression {
     return $source
   }
 
-  $dsl = _extract_dsl $source
   if (-not $dsl) { return $null }
-
-  $key = [Convert]::ToBase64String(
-    [Text.Encoding]::UTF8.GetBytes("$($dsl.url)::__::$($dsl.path)::__::$($dsl.request | ConvertTo-Json -Compress -Depth 20)")
-  )
 
   if (((_now) - $script:__DSL_RUNTIME_START).TotalSeconds -gt $script:MAX_GLOBAL_TIMEOUT) {
     # FIX-BUG: constante correta
@@ -1095,6 +1147,22 @@ function resolve_parser_expression {
     return $null
   }
 
+  if ($dsl.request.method -ceq 'HEAD') {
+    try {
+      [void](_parse_selector $dsl.path)
+      $metadata = _fetch_raw -url $dsl.url -callback $callback -requestOptions $dsl.request -envValues $envValues
+      if ($null -eq $metadata) { return $null }
+      $value = resolve_dsl_data -data $metadata -path $dsl.path -callback $callback
+      if ($null -eq $value -or (has_parser_expression $value)) { return $null }
+      return $value
+    } catch {
+      return $null
+    }
+  }
+
+  $key = [Convert]::ToBase64String(
+    [Text.Encoding]::UTF8.GetBytes("$($dsl.url)::__::$($dsl.path)::__::$($dsl.request | ConvertTo-Json -Compress -Depth 20)")
+  )
   $found = $false
   $cached = _cache_get -key $key -found ([ref]$found)
 
