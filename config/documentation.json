@@ -1,0 +1,7 @@
+{
+  "rcf": {
+    "entry": "RCF.md",
+    "directory": "docs/rcf",
+    "reason": "Preservar os caminhos públicos dos módulos DSLens referenciados no README, nas especializações e no histórico documental."
+  }
+}

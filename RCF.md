@@ -14,6 +14,8 @@ DSLens é uma especificação implementável e uma família de bibliotecas para 
 
 O projeto NÃO DEVE ser parser genérico, seletor de HTML, mecanismo de automação imperativa nem linguagem de execução arbitrária. Operação de rede do núcleo DEVE ser somente leitura por HTTP `GET`; mutação, autenticação implícita e efeito externo não declarado são vedados.
 
+O limite de GET acima corresponde ao perfil base v1. O perfil v2 especifica o transporte POST explícito em §5.1. A extensão de metadados em §15 especializa exclusivamente pedidos HEAD, com as mesmas restrições de autorização de origem e efeitos.
+
 ## 3. Taxonomia e raízes
 
 - **contrato canônico**: semântica independente de linguagem definida neste RCF e nos schemas;
@@ -213,11 +215,17 @@ Workflow de testes DEVE executar em `push` quando houver alteração de runtime,
 
 ## 15. Especializações
 
-- PowerShell: `./docs/rcf/powershell.md`.
-- Python: `./docs/rcf/python.md`.
-- TypeScript, JavaScript, npm e ambientes JS: `./docs/rcf/typescript-javascript.md`.
-- Distribuição, builds e manifestos: `./docs/rcf/distribution.md`.
-- Plugin browser documental: `./docs/rcf/browser-plugin.md`.
+Os módulos permanecem em `docs/rcf/` para preservar os caminhos públicos usados pela biblioteca, README, manifestos e histórico documental. As extensões desta seção especificam capacidades futuras até a qualificação nos runtimes anunciados. O perfil v4 acrescenta predicados fechados e projeções explícitas ao v3. A proibição de funções e projeções transformacionais no v3 e as expressões legadas continuam vigentes nesse perfil.
+
+- [PowerShell](docs/rcf/powershell.md) — API, ambiente e conformidade.
+- [Python](docs/rcf/python.md) — API, ambiente e conformidade.
+- [TypeScript e JavaScript](docs/rcf/typescript-javascript.md) — npm e ambientes JS.
+- [Distribuição](docs/rcf/distribution.md) — builds, manifestos e Demos.
+- [Plugin documental](docs/rcf/browser-plugin.md) — integração opcional de navegador.
+- [HEAD lógico](docs/rcf/head.md) — perfil de resposta por metadados.
+- [Seletores textuais](docs/rcf/seletores-textuais.md) — extensão v4 de correspondência e projeção.
+- [Família Rust](docs/rcf/rust.md) — CLI, ABI, interoperabilidade e targets candidatos.
+- [Validação, site e portal](docs/rcf/validacao-portal.md) — suíte integrada, dados, documentação versionada e demo.
 
 ## 16. Decisões pendentes
 

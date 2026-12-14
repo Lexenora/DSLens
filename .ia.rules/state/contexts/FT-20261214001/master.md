@@ -27,3 +27,18 @@ Os números curtos da tabela correspondem ao sufixo de FT-20261214NNN. Corpos de
 ## Verificações anteriores às mudanças
 
 PowerShell aprovou 38 casos reportados; Python registrou divergência no E2E de loopback na sandbox e aprovou o mesmo teste fora dela (11 casos no contador do executor). O rastreador oficial parou em RCF.md:5 antes de qualquer edição. scripts/test/run.mjs:131 referencia npm-release.yml ausente. A memória anterior registra falhas no wrapper e no runner; sua repetição requer mudança causal ou evidência nova. As FTs antigas de FormulaKit continuam com suas precedências próprias. O job de leitura do LocalWorker é a097053d-34d9-4cf9-8120-55044039e356.
+
+## Verificação do marco normativo
+
+Base aprovada do produto em c55c35d, captura e conciliação em ffabea2. O índice conserva as cinco especializações anteriores e vincula quatro módulos adicionais em docs/rcf. O gerador oficial reconhece os nove módulos com config/documentation.json. Um único módulo por assunto permite ao leitor do transporte consultar 4.427 bytes sem carregar os 16.309 bytes das outras três especializações (tamanhos em UTF-8/LF). O crescimento corresponde a requisitos novos e a exemplos de aceitação. Os contratos de linguagem, distribuição e plugin vigentes conservam seus bytes.
+
+| Demanda | Cobertura no RCF | Evidência exigida na fase de código |
+|---|---|---|
+| HEAD, blocos de escopo, transporte, backend, cliente, retorno, segurança e aceite | head.md, declaração e transporte, observação e segurança, exemplos | Verificar bytes/stream, status/headers inclusive em erro, sigilo, inferência e regressão GET/POST. |
+| Consulta, blocos de comparação, direções, projeção, tipos, segurança e aceite | seletores-textuais.md, gramática, correspondência, cardinalidade e exemplos | Executar tabela lume, nomes/valores, negativos, ausência, repetição, limites, regex e três formatos nos vetores comuns. |
+| #1, requisitos 1–5 e aceite | rust.md, semântica de CLI, ABI e bindings, matriz candidata, fallbacks e release | CLI e biblioteca por alvo efetivo, testes de consumidores e artefato de release autorizado. |
+| #2, requisitos 1–7 e aceite | validacao-portal.md, suíte e dados, site, histórico, execução isolada, medição e hooks | Validar dados licenciados, paridade da suíte em CLI/CI/UI, latest e ZIP reais, navegador e custo 2G, publicação autorizada. |
+
+O módulo oficial de rastreabilidade preparou 30 entradas pendentes (7 + 7 + 7 + 9). A verificação focada comparou IDs, hashes, linhas, marcadores e FT a cada unidade, preservou as 79 entradas anteriores e confirmou os cinco originais contra o commit de captura. O leitor oficial resolveu todos os links do RCF. Foram exercitados em memória o layout legado, o módulo órfão, o link quebrado e a exceção de diretório do DSLens.
+
+O npm test atual passou pela verificação de consumidor e falhou ao procurar test/documentation-policy.test.js. Esse resultado substitui para a suíte a antiga hipótese de TSCONFIG_AUSENTE. O rastreador global continua apontando RCF.md:5 antes e depois. Esses resultados impedem afirmar aceite global do produto. Código, suíte visual completa, qualificação multiplataforma e efeitos remotos continuam pendentes.

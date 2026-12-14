@@ -1016,6 +1016,349 @@
     },
     {
       "artifacts": [
+        "src/ps/dsl.ps1",
+        "src/py/dsl.py",
+        "src/ts/browser.ts",
+        "src/ts/core.ts",
+        "src/ts/server.ts",
+        "tests/conformance/request-v2.json"
+      ],
+      "commit": "",
+      "ft": "FT-20261214006",
+      "id": "71e3abf2725a265431b351a7",
+      "line": 5,
+      "rcf": "docs/rcf/head.md",
+      "sentenceSha256": "4154c1bbd522cc5bf35fb93f84182a40a604c9688ce0bbf526b30f78f9e7cd75",
+      "state": "pending",
+      "syncCommit": ""
+    },
+    {
+      "artifacts": [
+        "src/ps/dsl.ps1",
+        "src/py/dsl.py",
+        "src/ts/browser.ts",
+        "src/ts/core.ts",
+        "src/ts/server.ts",
+        "tests/conformance/request-v2.json"
+      ],
+      "commit": "",
+      "ft": "FT-20261214006",
+      "id": "f5e0697543196d11288f7824",
+      "line": 7,
+      "rcf": "docs/rcf/head.md",
+      "sentenceSha256": "1fba63c0c20316dc9259475a15ec2813d22df7a4eb029e04b3d5b78f899922cf",
+      "state": "pending",
+      "syncCommit": ""
+    },
+    {
+      "artifacts": [
+        "src/ps/dsl.ps1",
+        "src/py/dsl.py",
+        "src/ts/browser.ts",
+        "src/ts/core.ts",
+        "src/ts/server.ts",
+        "tests/conformance/request-v2.json"
+      ],
+      "commit": "",
+      "ft": "FT-20261214006",
+      "id": "39a06d2083756f32924e2dfb",
+      "line": 9,
+      "rcf": "docs/rcf/head.md",
+      "sentenceSha256": "d45b153e077fa6b856ee781529d56c9598fa446007d2d4ba69bfd42db9c5a304",
+      "state": "pending",
+      "syncCommit": ""
+    },
+    {
+      "artifacts": [
+        "src/ps/dsl.ps1",
+        "src/py/dsl.py",
+        "src/ts/browser.ts",
+        "src/ts/core.ts",
+        "src/ts/server.ts",
+        "tests/conformance/request-v2.json"
+      ],
+      "commit": "",
+      "ft": "FT-20261214006",
+      "id": "174fc2b5e53a863140a9a6c7",
+      "line": 13,
+      "rcf": "docs/rcf/head.md",
+      "sentenceSha256": "ac7ecd8d181ba998975b173d6e3fbf718edde23d66a590081ad3cf0012ade3c4",
+      "state": "pending",
+      "syncCommit": ""
+    },
+    {
+      "artifacts": [
+        "src/ps/dsl.ps1",
+        "src/py/dsl.py",
+        "src/ts/browser.ts",
+        "src/ts/core.ts",
+        "src/ts/server.ts",
+        "tests/conformance/request-v2.json"
+      ],
+      "commit": "",
+      "ft": "FT-20261214006",
+      "id": "24886c433f8ad129a5031699",
+      "line": 15,
+      "rcf": "docs/rcf/head.md",
+      "sentenceSha256": "6614b0df82b6f4c7a9b1874b2279d499db652e906b56a64cc4df370c68465c60",
+      "state": "pending",
+      "syncCommit": ""
+    },
+    {
+      "artifacts": [
+        "src/ps/dsl.ps1",
+        "src/py/dsl.py",
+        "src/ts/browser.ts",
+        "src/ts/core.ts",
+        "src/ts/server.ts",
+        "tests/conformance/request-v2.json"
+      ],
+      "commit": "",
+      "ft": "FT-20261214006",
+      "id": "8f3e41b8040f023564d6f738",
+      "line": 17,
+      "rcf": "docs/rcf/head.md",
+      "sentenceSha256": "4642b95520d51046bf728687992b6d7abcfb35a63e43f1965505a4e8b2b400f3",
+      "state": "pending",
+      "syncCommit": ""
+    },
+    {
+      "artifacts": [
+        "src/ps/dsl.ps1",
+        "src/py/dsl.py",
+        "src/ts/browser.ts",
+        "src/ts/core.ts",
+        "src/ts/server.ts",
+        "tests/conformance/request-v2.json"
+      ],
+      "commit": "",
+      "ft": "FT-20261214006",
+      "id": "01249267bab154ff29a11320",
+      "line": 23,
+      "rcf": "docs/rcf/head.md",
+      "sentenceSha256": "cbcba58eb9d05778083e01afba9d24c8ab66ec7deb3dd5173ea10d1d31f30fe2",
+      "state": "pending",
+      "syncCommit": ""
+    },
+    {
+      "artifacts": [
+        ".github/workflows/release.yml",
+        "scripts/release/flow.mjs",
+        "src/rust/Cargo.toml"
+      ],
+      "commit": "",
+      "ft": "FT-20261214008",
+      "id": "59f51b47210f2451e6280948",
+      "line": 5,
+      "rcf": "docs/rcf/rust.md",
+      "sentenceSha256": "1bb208994559e99f046bed6dcf1c6fcad25debfb1d92bdaaac0fcb07725f8acd",
+      "state": "pending",
+      "syncCommit": ""
+    },
+    {
+      "artifacts": [
+        ".github/workflows/release.yml",
+        "scripts/release/flow.mjs",
+        "src/rust/Cargo.toml"
+      ],
+      "commit": "",
+      "ft": "FT-20261214008",
+      "id": "49ab3f57149034b5dc42c71c",
+      "line": 7,
+      "rcf": "docs/rcf/rust.md",
+      "sentenceSha256": "a27cfd8af021df347633a59c09cbb771a10b6a536bfd80c5ba8b4bf2073d5c77",
+      "state": "pending",
+      "syncCommit": ""
+    },
+    {
+      "artifacts": [
+        ".github/workflows/release.yml",
+        "scripts/release/flow.mjs",
+        "src/rust/Cargo.toml"
+      ],
+      "commit": "",
+      "ft": "FT-20261214008",
+      "id": "a1d1f82fc724e42998369fb2",
+      "line": 9,
+      "rcf": "docs/rcf/rust.md",
+      "sentenceSha256": "a1b4b776e84a379c1e72e12c268d294a5b4fdd9201061e90302e3a611fc2f07d",
+      "state": "pending",
+      "syncCommit": ""
+    },
+    {
+      "artifacts": [
+        ".github/workflows/release.yml",
+        "scripts/release/flow.mjs",
+        "src/rust/Cargo.toml"
+      ],
+      "commit": "",
+      "ft": "FT-20261214008",
+      "id": "e806f160223a8dc8ea25ecaa",
+      "line": 11,
+      "rcf": "docs/rcf/rust.md",
+      "sentenceSha256": "2c22e32a185d4efa88275c620495b4529a9207dcd89089052f82aa12927c14ea",
+      "state": "pending",
+      "syncCommit": ""
+    },
+    {
+      "artifacts": [
+        ".github/workflows/release.yml",
+        "scripts/release/flow.mjs",
+        "src/rust/Cargo.toml"
+      ],
+      "commit": "",
+      "ft": "FT-20261214008",
+      "id": "abf87da9ccb3e91a969b2402",
+      "line": 15,
+      "rcf": "docs/rcf/rust.md",
+      "sentenceSha256": "88617157ecd087956b2b337eff07d6760584df3cea75d46ba900d677b85ea6c7",
+      "state": "pending",
+      "syncCommit": ""
+    },
+    {
+      "artifacts": [
+        ".github/workflows/release.yml",
+        "scripts/release/flow.mjs",
+        "src/rust/Cargo.toml"
+      ],
+      "commit": "",
+      "ft": "FT-20261214008",
+      "id": "9e70b266cf277b69002bbe68",
+      "line": 24,
+      "rcf": "docs/rcf/rust.md",
+      "sentenceSha256": "741ccf2c6da3624a6effdf2ca13859c32a94718a9eab78eaf6acb200b7d49ff8",
+      "state": "pending",
+      "syncCommit": ""
+    },
+    {
+      "artifacts": [
+        ".github/workflows/release.yml",
+        "scripts/release/flow.mjs",
+        "src/rust/Cargo.toml"
+      ],
+      "commit": "",
+      "ft": "FT-20261214008",
+      "id": "8428ed88c718dabff928bce9",
+      "line": 26,
+      "rcf": "docs/rcf/rust.md",
+      "sentenceSha256": "62964af511e6460e1a90cab609b6cd74a84342a273aa0cfd5b6db39ac31fa373",
+      "state": "pending",
+      "syncCommit": ""
+    },
+    {
+      "artifacts": [
+        "src/ps/dsl.ps1",
+        "src/py/dsl.py",
+        "src/ts/core.ts",
+        "tests/conformance/selectors-v3.json"
+      ],
+      "commit": "",
+      "ft": "FT-20261214007",
+      "id": "d712f6d5af9a1458d6de62f3",
+      "line": 5,
+      "rcf": "docs/rcf/seletores-textuais.md",
+      "sentenceSha256": "1a0fe9a1d1c38ab75b458b2bf24d64fb6ee8a71107f36cee0cf9620cb66f9fda",
+      "state": "pending",
+      "syncCommit": ""
+    },
+    {
+      "artifacts": [
+        "src/ps/dsl.ps1",
+        "src/py/dsl.py",
+        "src/ts/core.ts",
+        "tests/conformance/selectors-v3.json"
+      ],
+      "commit": "",
+      "ft": "FT-20261214007",
+      "id": "49a1c95f72f57254dcac3dff",
+      "line": 7,
+      "rcf": "docs/rcf/seletores-textuais.md",
+      "sentenceSha256": "cdab215ba80d0d823801d5db547ca737578ff24740c96a16f3a7fe419ed9228b",
+      "state": "pending",
+      "syncCommit": ""
+    },
+    {
+      "artifacts": [
+        "src/ps/dsl.ps1",
+        "src/py/dsl.py",
+        "src/ts/core.ts",
+        "tests/conformance/selectors-v3.json"
+      ],
+      "commit": "",
+      "ft": "FT-20261214007",
+      "id": "8b63fab15d6fff32b8373076",
+      "line": 11,
+      "rcf": "docs/rcf/seletores-textuais.md",
+      "sentenceSha256": "a75328133bd3f9af49309406586c2d8927e15984cdbff9c35a8c4dab11a9c253",
+      "state": "pending",
+      "syncCommit": ""
+    },
+    {
+      "artifacts": [
+        "src/ps/dsl.ps1",
+        "src/py/dsl.py",
+        "src/ts/core.ts",
+        "tests/conformance/selectors-v3.json"
+      ],
+      "commit": "",
+      "ft": "FT-20261214007",
+      "id": "5d417c23075eaac9e5cc30ac",
+      "line": 13,
+      "rcf": "docs/rcf/seletores-textuais.md",
+      "sentenceSha256": "f7421b003bf801734ac11a6a28c323271a86da35ebba48bed3162cdec31f50a1",
+      "state": "pending",
+      "syncCommit": ""
+    },
+    {
+      "artifacts": [
+        "src/ps/dsl.ps1",
+        "src/py/dsl.py",
+        "src/ts/core.ts",
+        "tests/conformance/selectors-v3.json"
+      ],
+      "commit": "",
+      "ft": "FT-20261214007",
+      "id": "f988ac1ed58f3151564a1362",
+      "line": 23,
+      "rcf": "docs/rcf/seletores-textuais.md",
+      "sentenceSha256": "8b84fc0d413d5db52ce038f463158ebd5f23ed744bd92dcc4d314c52dcc631de",
+      "state": "pending",
+      "syncCommit": ""
+    },
+    {
+      "artifacts": [
+        "src/ps/dsl.ps1",
+        "src/py/dsl.py",
+        "src/ts/core.ts",
+        "tests/conformance/selectors-v3.json"
+      ],
+      "commit": "",
+      "ft": "FT-20261214007",
+      "id": "f751a568cd9a0948a6abdbc7",
+      "line": 25,
+      "rcf": "docs/rcf/seletores-textuais.md",
+      "sentenceSha256": "d0c9706275e6d43fd2709823b76db6b14020f2a7a6ef5e5cb045c8e27d9bcc7b",
+      "state": "pending",
+      "syncCommit": ""
+    },
+    {
+      "artifacts": [
+        "src/ps/dsl.ps1",
+        "src/py/dsl.py",
+        "src/ts/core.ts",
+        "tests/conformance/selectors-v3.json"
+      ],
+      "commit": "",
+      "ft": "FT-20261214007",
+      "id": "2349b3b611da9739b92370c1",
+      "line": 29,
+      "rcf": "docs/rcf/seletores-textuais.md",
+      "sentenceSha256": "af4dcca20dbdc0da60bb97b14724e49f24111af6c2a3e6b5dc40598d677339c5",
+      "state": "pending",
+      "syncCommit": ""
+    },
+    {
+      "artifacts": [
         "src/ts/plugin/index.ts",
         "src/ts/plugin/styles.css"
       ],
@@ -1085,6 +1428,168 @@
       "line": 59,
       "rcf": "docs/rcf/typescript-javascript.md",
       "sentenceSha256": "8dae41b98f80872cc8851bdbefa839afa4dc4cd0c99dbb484a5660b4080a3f05",
+      "state": "pending",
+      "syncCommit": ""
+    },
+    {
+      "artifacts": [
+        ".github/workflows/tests.yml",
+        "scripts/publish/flow.mjs",
+        "scripts/release/flow.mjs",
+        "scripts/site/build.mjs",
+        "scripts/test/run.mjs",
+        "site/src/index.html"
+      ],
+      "commit": "",
+      "ft": "FT-20261214009",
+      "id": "3111f75487f989b6061f9124",
+      "line": 5,
+      "rcf": "docs/rcf/validacao-portal.md",
+      "sentenceSha256": "cc61a723933917deda5881e6ace15c190156c3b71048c7f6bee089d9c9d5a300",
+      "state": "pending",
+      "syncCommit": ""
+    },
+    {
+      "artifacts": [
+        ".github/workflows/tests.yml",
+        "scripts/publish/flow.mjs",
+        "scripts/release/flow.mjs",
+        "scripts/site/build.mjs",
+        "scripts/test/run.mjs",
+        "site/src/index.html"
+      ],
+      "commit": "",
+      "ft": "FT-20261214009",
+      "id": "4b79c0ce6193610ced720bbb",
+      "line": 7,
+      "rcf": "docs/rcf/validacao-portal.md",
+      "sentenceSha256": "dbb49e58ce15056572b2c62b0b2e4d46fcbc5bb646f1dba0005ec3fe4475c382",
+      "state": "pending",
+      "syncCommit": ""
+    },
+    {
+      "artifacts": [
+        ".github/workflows/tests.yml",
+        "scripts/publish/flow.mjs",
+        "scripts/release/flow.mjs",
+        "scripts/site/build.mjs",
+        "scripts/test/run.mjs",
+        "site/src/index.html"
+      ],
+      "commit": "",
+      "ft": "FT-20261214009",
+      "id": "a2085425b169a5177353928e",
+      "line": 9,
+      "rcf": "docs/rcf/validacao-portal.md",
+      "sentenceSha256": "5da7418636bbb66065ffdd7c0b01378c53a11e3b284da50f3e00274490a5df3e",
+      "state": "pending",
+      "syncCommit": ""
+    },
+    {
+      "artifacts": [
+        ".github/workflows/tests.yml",
+        "scripts/publish/flow.mjs",
+        "scripts/release/flow.mjs",
+        "scripts/site/build.mjs",
+        "scripts/test/run.mjs",
+        "site/src/index.html"
+      ],
+      "commit": "",
+      "ft": "FT-20261214009",
+      "id": "c100e0360688fca16c7a5ff5",
+      "line": 13,
+      "rcf": "docs/rcf/validacao-portal.md",
+      "sentenceSha256": "ede0732ec76775767319693119826f2193a5f17526f95b2b9a9cc17f7e368e71",
+      "state": "pending",
+      "syncCommit": ""
+    },
+    {
+      "artifacts": [
+        ".github/workflows/tests.yml",
+        "scripts/publish/flow.mjs",
+        "scripts/release/flow.mjs",
+        "scripts/site/build.mjs",
+        "scripts/test/run.mjs",
+        "site/src/index.html"
+      ],
+      "commit": "",
+      "ft": "FT-20261214009",
+      "id": "02a6adc7b7de91b6b8b22142",
+      "line": 15,
+      "rcf": "docs/rcf/validacao-portal.md",
+      "sentenceSha256": "80070b786096eaf008de58c13276c91d5dd0d1ebe9cc86b69bc791560e0e6f26",
+      "state": "pending",
+      "syncCommit": ""
+    },
+    {
+      "artifacts": [
+        ".github/workflows/tests.yml",
+        "scripts/publish/flow.mjs",
+        "scripts/release/flow.mjs",
+        "scripts/site/build.mjs",
+        "scripts/test/run.mjs",
+        "site/src/index.html"
+      ],
+      "commit": "",
+      "ft": "FT-20261214009",
+      "id": "8ef8c780d036322d98f767af",
+      "line": 19,
+      "rcf": "docs/rcf/validacao-portal.md",
+      "sentenceSha256": "e9f0f553769ed18ff3b06b0bb0ae82a946997f3a33ed0aa9ef8285bbce5718d7",
+      "state": "pending",
+      "syncCommit": ""
+    },
+    {
+      "artifacts": [
+        ".github/workflows/tests.yml",
+        "scripts/publish/flow.mjs",
+        "scripts/release/flow.mjs",
+        "scripts/site/build.mjs",
+        "scripts/test/run.mjs",
+        "site/src/index.html"
+      ],
+      "commit": "",
+      "ft": "FT-20261214009",
+      "id": "87aaaeb57735ed1ed651f091",
+      "line": 21,
+      "rcf": "docs/rcf/validacao-portal.md",
+      "sentenceSha256": "2308a8b8fe681e86d31ca2e2aafa5455f9867a4ad88b6c1999bf623d9f14ca0b",
+      "state": "pending",
+      "syncCommit": ""
+    },
+    {
+      "artifacts": [
+        ".github/workflows/tests.yml",
+        "scripts/publish/flow.mjs",
+        "scripts/release/flow.mjs",
+        "scripts/site/build.mjs",
+        "scripts/test/run.mjs",
+        "site/src/index.html"
+      ],
+      "commit": "",
+      "ft": "FT-20261214009",
+      "id": "b49c0671154f9cf9b2caa821",
+      "line": 23,
+      "rcf": "docs/rcf/validacao-portal.md",
+      "sentenceSha256": "2eede3594dc523f7f1e0125695f71a666539731592612b2eaee6c382da8a3f1b",
+      "state": "pending",
+      "syncCommit": ""
+    },
+    {
+      "artifacts": [
+        ".github/workflows/tests.yml",
+        "scripts/publish/flow.mjs",
+        "scripts/release/flow.mjs",
+        "scripts/site/build.mjs",
+        "scripts/test/run.mjs",
+        "site/src/index.html"
+      ],
+      "commit": "",
+      "ft": "FT-20261214009",
+      "id": "61b02b359cc2b566cd1d595d",
+      "line": 25,
+      "rcf": "docs/rcf/validacao-portal.md",
+      "sentenceSha256": "e134bcd98461ea21a47bdcdf0dc605d557a930e07a252aac0a8cddc17300b290",
       "state": "pending",
       "syncCommit": ""
     },

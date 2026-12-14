@@ -1,9 +1,10 @@
 SCHEMA=1
 MACHINE_ID=JEAN-DESKTOP
-DATA_REF=20260810.015410
+DATA_REF=20261214
 CONTRATO=./RCF.md
 CACHE=Norma integral, RCFs, estado Git, FT-20260809-001/002 e solicitação FormulaKit/Demos relidos em 20260810; reler somente arquivo alterado ou rota nova
 BLOQUEIO_NAO_REPETIR=agent:verify e agent:test procuram raiz predecessora incorreta/TSCONFIG_AUSENTE; agent:rcf encontra somente legado não mapeado em docs/rcf/distribution.md:5; runner direto procura .github/workflows/npm-release.yml já renomeado para release.yml; repetir somente após correção/migração causal válida ou evidência nova
+EVIDENCIA_20261214=A governança v0.1.21 verifica o perfil consumer. Agora npm test para ao buscar test/documentation-policy.test.js; a validação de rastreabilidade global para em RCF.md:5. Registrar como linha de base da FT-20261214009; repetir após mudança causal. Os testes focados da campanha constam do contexto-mestre.
 
 FT-20260810-001|nome=Contrato FormulaKit, procedência e Demos verificáveis|classe=implementacao_normativa|escopo=Técnico|prioridade=alta|status=concluído|inicio=2026-08-10T01:27:22-03:00|fim=2026-08-10T01:54:10-03:00
 objetivo=Substituir o catálogo `$` local pela delegação exclusiva à API pública real do FormulaKit, normatizar ausência configurável, confiança criptográfica/procedência e site público com Demos reais multipágina.
@@ -468,19 +469,19 @@ DECISOES_20260809=Plugin documental opcional usa span/data-* explícito, fallbac
 VERIFICACOES_20260809=Catálogo 175/175; requisitos-chave e target ES2021 aprovados; 50 sentenças PENDENTE-CODIGO mapeadas; agent:rcf degradado somente por legado anterior não mapeado.
 ANTERIOR_FORMULAKIT=Aguardar nova autorização humana explícita pós-norma; então executar FT-20260810-002 (procedência), FT-20260809-002 (plugin com delegação FormulaKit) e FT-20260810-003 (site/Demos), nesta ordem, sem publicação remota implícita.
 
-FT-20261214002|nome=HEAD lógico (RCF)|tipo=implementacao_normativa|classe=implementacao_normativa|status=em_andamento|criado_em=2026-12-14T03:58:46.002Z
+FT-20261214002|nome=HEAD lógico (RCF)|tipo=implementacao_normativa|classe=implementacao_normativa|status=concluido|criado_em=2026-12-14T03:58:46.002Z
 dependencias=inventário conjunto e commit inicial
 contexto=.ia.rules/state/contexts/FT-20261214001/FT-20261214002.md
 
-FT-20261214003|nome=Seleção, correspondência e projeção (RCF)|tipo=implementacao_normativa|classe=implementacao_normativa|status=em_andamento|criado_em=2026-12-14T03:58:46.003Z
+FT-20261214003|nome=Seleção, correspondência e projeção (RCF)|tipo=implementacao_normativa|classe=implementacao_normativa|status=concluido|criado_em=2026-12-14T03:58:46.003Z
 dependencias=inventário conjunto e commit inicial
 contexto=.ia.rules/state/contexts/FT-20261214001/FT-20261214003.md
 
-FT-20261214004|nome=Rust e interoperabilidade (RCF)|tipo=implementacao_normativa|classe=implementacao_normativa|status=em_andamento|criado_em=2026-12-14T03:58:46.004Z
+FT-20261214004|nome=Rust e interoperabilidade (RCF)|tipo=implementacao_normativa|classe=implementacao_normativa|status=concluido|criado_em=2026-12-14T03:58:46.004Z
 dependencias=inventário conjunto e commit inicial
 contexto=.ia.rules/state/contexts/FT-20261214001/FT-20261214004.md
 
-FT-20261214005|nome=Validação, portal e demo (RCF)|tipo=implementacao_normativa|classe=implementacao_normativa|status=em_andamento|criado_em=2026-12-14T03:58:46.005Z
+FT-20261214005|nome=Validação, portal e demo (RCF)|tipo=implementacao_normativa|classe=implementacao_normativa|status=concluido|criado_em=2026-12-14T03:58:46.005Z
 dependencias=inventário conjunto e commit inicial
 contexto=.ia.rules/state/contexts/FT-20261214001/FT-20261214005.md
 
@@ -500,4 +501,4 @@ FT-20261214009|nome=Validação, portal e demo (código)|tipo=implementacao_codi
 dependencias=FT-20261214005, FT-20261214006, FT-20261214007, FT-20261214008, FT-20260810-003
 contexto=.ia.rules/state/contexts/FT-20261214001/FT-20261214009.md
 
-PROXIMO=Validar os contratos das quatro frentes e registrar o marco normativo antes da autorização de código. Plano: .ia.rules/state/contexts/FT-20261214001/master.md.
+PROXIMO=Aguardar autorização humana posterior ao marco normativo para FT-20261214006/007 (transporte e seletores), FT-20261214008 (Rust) e FT-20261214009 (validação, portal e demo). Plano e dependências anteriores em .ia.rules/state/contexts/FT-20261214001/master.md.
