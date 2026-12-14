@@ -8,6 +8,7 @@ $root = Resolve-Path (Join-Path $PSScriptRoot '..\..')
 $vectors = Get-Content -LiteralPath (Join-Path $root 'tests\conformance\v1.json') -Raw | ConvertFrom-Json
 $requestVectors = Get-Content -LiteralPath (Join-Path $root 'tests\conformance\request-v2.json') -Raw | ConvertFrom-Json
 $selectorVectors = Get-Content -LiteralPath (Join-Path $root 'tests\conformance\selectors-v3.json') -Raw | ConvertFrom-Json
+$negationVectors = Get-Content -LiteralPath (Join-Path $root 'tests\conformance\selectors-v4.json') -Raw | ConvertFrom-Json
 $failures = [System.Collections.Generic.List[string]]::new()
 
 foreach ($case in $vectors.cases) {
@@ -44,6 +45,20 @@ foreach ($case in $selectorVectors.cases) {
 foreach ($value in $selectorVectors.invalid) {
   if ($null -ne (resolve_dsl_data -data $selectorVectors.data -path $value)) { $failures.Add("selector inválido aceito: $value") }
 }
+foreach ($case in $negationVectors.cases) {
+  $actual = resolveDslData $negationVectors.data $case.path
+  if ($actual -cne $case.expected) { $failures.Add("v4 $($case.id): esperado=$($case.expected) obtido=$actual") }
+}
+$observed = [pscustomobject]@{ reads = 0; source = $negationVectors.data }
+$observed | Add-Member -MemberType ScriptProperty -Name items -Value { $this.reads++; $this.source.items }
+$atLimit = 'count(.items[?(' + ('!' * 64) + '@.id)])'
+if ((resolveDslData $observed $atLimit) -cne '3' -or $observed.reads -eq 0) { $failures.Add('v4 limite de 64 prefixos') }
+$observed.reads = 0
+$overLimit = 'count(.items[?(' + ('!' * 65) + '@.id)])'
+foreach ($path in (@($negationVectors.invalid) + $overLimit)) {
+  if ($null -ne (resolveDslData $observed $path)) { $failures.Add("v4 consulta inválida aceita: $path") }
+}
+if ($observed.reads -ne 0) { $failures.Add('v4 consulta inválida percorreu os dados') }
 $xml = _parse_content '<catalog xmlns:x="urn:test"><book id="b1"><title>Ana</title></book><x:book id="b2">Bruno</x:book></catalog>' $null
 $xmlCases = @(
   @{ Path = 'first(.book.@id)'; Expected = 'b1' },
@@ -56,4 +71,4 @@ foreach ($case in $xmlCases) {
 }
 if ($null -ne (_parse_content '<!DOCTYPE x [<!ENTITY e SYSTEM "file:///etc/passwd">]><x/>' $null)) { $failures.Add('xml doctype aceito') }
 if ($failures.Count -gt 0) { throw ($failures -join [Environment]::NewLine) }
-Write-Output "PASS powershell conformance ($($vectors.cases.Count + $vectors.detection.Count + $requestVectors.cases.Count + $requestVectors.invalid.Count + $selectorVectors.cases.Count + $selectorVectors.invalid.Count + $xmlCases.Count) casos)"
+Write-Output "PASS powershell conformance ($($vectors.cases.Count + $vectors.detection.Count + $requestVectors.cases.Count + $requestVectors.invalid.Count + $selectorVectors.cases.Count + $selectorVectors.invalid.Count + $xmlCases.Count) casos; seletores v4 e limites verificados)"
