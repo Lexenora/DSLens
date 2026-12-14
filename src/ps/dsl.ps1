@@ -846,25 +846,37 @@ function _parse_filter {
   param($p)
   $p.filters++
   if ($p.filters -gt $script:QUERY_MAX_FILTERS) { throw "filter limit" }
-  if (-not (_parser_consume $p '@')) { throw "invalid filter" }
-  $start = $p.cursor
-  while ($p.cursor -lt $p.source.Length) {
-    _parser_skip_spaces $p
-    if ($p.source.Substring($p.cursor) -match '^(=|!=|>=|<=|>|<|\)\])') { break }
-    [void](_parse_step $p)
-  }
-  $nested = _new_parser ($p.source.Substring($start, $p.cursor - $start))
-  $path = _parse_path $nested
-  _parser_skip_spaces $p
-  $operator = _parse_operator $p
-  if (-not $operator) {
-    _parser_expect $p ')]'
-    return @{ kind = 'filter'; predicate = @{ kind = 'exists'; path = $path } }
-  }
-  $value = _parse_scalar $p
+  $predicate = _parse_predicate $p 0
   _parser_skip_spaces $p
   _parser_expect $p ')]'
-  return @{ kind = 'filter'; predicate = @{ kind = 'compare'; path = $path; operator = $operator; value = $value } }
+  return @{ kind = 'filter'; predicate = $predicate }
+}
+
+function _parse_predicate {
+  param($p, [int]$depth)
+  if ($depth -gt $script:QUERY_MAX_STEPS) { throw "predicate depth limit" }
+  _parser_skip_spaces $p
+  if (_parser_consume $p '!') {
+    return @{ kind = 'not'; inner = (_parse_predicate $p ($depth + 1)) }
+  }
+  if (_parser_consume $p '(') {
+    $inner = _parse_predicate $p ($depth + 1)
+    _parser_skip_spaces $p
+    _parser_expect $p ')'
+    return $inner
+  }
+
+  _parser_expect $p '@'
+  $path = New-Object System.Collections.ArrayList
+  _parser_skip_spaces $p
+  while ((_parser_peek $p) -in @('.', '[')) {
+    [void]$path.Add((_parse_step $p))
+    if ($path.Count -gt $script:QUERY_MAX_STEPS) { throw "step limit" }
+    _parser_skip_spaces $p
+  }
+  $operator = _parse_operator $p
+  if (-not $operator) { return @{ kind = 'exists'; path = $path } }
+  return @{ kind = 'compare'; path = $path; operator = $operator; value = (_parse_scalar $p) }
 }
 
 function _parse_index_or_legacy_filter {
@@ -978,6 +990,7 @@ function _apply_step {
 
 function _matches_predicate {
   param($node, $predicate, $state)
+  if ($predicate.kind -eq 'not') { return (-not (_matches_predicate $node $predicate.inner $state)) }
   $values = @($node)
   foreach ($step in $predicate.path) { $values = @(_apply_step $values $step $state) }
   if ($predicate.kind -eq 'exists') { return ($values.Count -gt 0) }
@@ -1004,6 +1017,7 @@ function _compare_scalar {
 
 function _normalize_scalar {
   param($value)
+  if ([object]::ReferenceEquals($value, $script:__DSL_NULL)) { return $null }
   if ($null -eq $value -or $value -is [string] -or $value -is [ValueType]) { return $value }
   return [string]$value
 }
