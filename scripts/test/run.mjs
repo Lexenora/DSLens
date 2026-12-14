@@ -54,6 +54,11 @@ async function stage(name, task) {
 try {
   run('typecheck', process.execPath, ['scripts/build/typecheck.mjs']);
   run('build', process.execPath, ['scripts/build/build.mjs']);
+  await stage('http-head-conformance', async () => {
+    const { verifyHead } = await import('../../tests/conformance/head-http.mjs');
+    const { resolveParserExpression } = await import('../../package/dslens/dist/javascript/browser.js');
+    await verifyHead(resolveParserExpression);
+  });
   run('powershell-conformance', 'pwsh', [
     '-NoProfile',
     '-File',

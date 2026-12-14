@@ -485,20 +485,24 @@ FT-20261214005|nome=Validação, portal e demo (RCF)|tipo=implementacao_normativ
 dependencias=inventário conjunto e commit inicial
 contexto=.ia.rules/state/contexts/FT-20261214001/FT-20261214005.md
 
-FT-20261214006|nome=HEAD lógico (código)|tipo=implementacao_codigo|classe=implementacao_codigo|status=pendente|criado_em=2026-12-14T03:58:46.006Z
+FT-20261214006|nome=HEAD lógico (código)|tipo=implementacao_codigo|classe=implementacao_codigo|status=em_andamento|criado_em=2026-12-14T03:58:46.006Z
+autorizacao_codigo=humana|base=8e71824|escopo=implementação e testes locais em dev
 dependencias=FT-20261214002
 contexto=.ia.rules/state/contexts/FT-20261214001/FT-20261214006.md
 
 FT-20261214007|nome=Seleção, correspondência e projeção (código)|tipo=implementacao_codigo|classe=implementacao_codigo|status=pendente|criado_em=2026-12-14T03:58:46.007Z
+autorizacao_codigo=humana|base=8e71824|escopo=implementação e testes locais em dev
 dependencias=FT-20261214003
 contexto=.ia.rules/state/contexts/FT-20261214001/FT-20261214007.md
 
 FT-20261214008|nome=Rust e interoperabilidade (código)|tipo=implementacao_codigo|classe=implementacao_codigo|status=pendente|criado_em=2026-12-14T03:58:46.008Z
+autorizacao_codigo=humana|base=8e71824|escopo=implementação e testes locais em dev
 dependencias=FT-20261214004, FT-20261214006, FT-20261214007
 contexto=.ia.rules/state/contexts/FT-20261214001/FT-20261214008.md
 
 FT-20261214009|nome=Validação, portal e demo (código)|tipo=implementacao_codigo|classe=implementacao_codigo|status=pendente|criado_em=2026-12-14T03:58:46.009Z
+autorizacao_codigo=humana|base=8e71824|escopo=implementação e testes locais em dev
 dependencias=FT-20261214005, FT-20261214006, FT-20261214007, FT-20261214008, FT-20260810-003
 contexto=.ia.rules/state/contexts/FT-20261214001/FT-20261214009.md
 
-PROXIMO=Aguardar autorização humana posterior ao marco normativo para FT-20261214006/007 (transporte e seletores), FT-20261214008 (Rust) e FT-20261214009 (validação, portal e demo). Plano e dependências anteriores em .ia.rules/state/contexts/FT-20261214001/master.md.
+PROXIMO=Implementar e testar em dev as quatro FTs autorizadas a partir de 8e71824. Unidade ativa: HEAD no adaptador TS compartilhado, depois paridade Python/PowerShell, seletores, Rust e integração do portal/demo conforme plano.
