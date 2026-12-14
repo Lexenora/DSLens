@@ -17,7 +17,15 @@ export function verifyMapMemberNames(resolve) {
   assert.equal(ids('token(name(@.props[*]),"tag")'), '[]');
   assert.equal(ids('literal(name(@.props.herdado),"herdado")'), '[]');
   assert.equal(ids('literal(name(@.props.["tag nome"]),"valor")'), '[]');
+  Object.defineProperty(props, 'nodeType', {
+    enumerable: true,
+    get() { reads += 1; return 1; },
+  });
+  assert.equal(ids('token(name(@.props[*]),"nodeType")'), '[1]');
+  assert.equal(ids('token(name(@.props.nodeType),"nodeType")'), '[1]');
   assert.equal(reads, 0, 'seleção por nome leu o valor final');
+  const collision = { nodeType: 1, childNodes: [], tagName: 'campo', getAttribute: 'dado' };
+  assert.equal(resolve({ items: [{ props: collision }] }, 'count(.items[?(token(name(@.props[*]),"nodeType"))])'), '1');
   const dense = Object.fromEntries(Array.from({ length: 1025 }, (_, n) => ['k' + n, n]));
   assert.equal(resolve({ items: [{ props: dense }] }, 'count(.items[?(literal(name(@.props[*]),"k"))])'), null);
 }
