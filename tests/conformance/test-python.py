@@ -10,7 +10,7 @@ import inspect
 import json
 import threading
 from head_http_python import verify_head
-from selectors_v4_python import verify_negation
+from selectors_v4_python import verify_selectors
 from http.server import BaseHTTPRequestHandler, HTTPServer
 from pathlib import Path
 
@@ -137,5 +137,5 @@ if failures:
     raise SystemExit('\n'.join(failures))
 
 verify_head(module)
-verify_negation(module.resolveDslData)
+verify_selectors(module.resolveDslData)
 print(f"PASS python conformance ({len(vectors['cases']) + len(vectors['detection'])} casos)")
