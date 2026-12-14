@@ -466,4 +466,38 @@ DECISOES=20260716: sintaxe/semântica são canônicas; linguagens equivalentes; 
 VERIFICACOES=20260716 npm test 9 etapas; test:real 10 etapas; browser real PASS sem console; npm pack/instalação/imports PASS; audit 0; build reproduzível; GitHub Actions 29471167293, 29471237832, 29471309806 e 29471417146 success; actions v6 sem avisos.
 DECISOES_20260809=Plugin documental opcional usa span/data-* explícito, fallback no slot real, texto seguro, lifecycle idempotente, pipeline $ separado da DSL, IIFE sob global DSLens e assets independentes/all-in-one.
 VERIFICACOES_20260809=Catálogo 175/175; requisitos-chave e target ES2021 aprovados; 50 sentenças PENDENTE-CODIGO mapeadas; agent:rcf degradado somente por legado anterior não mapeado.
-PROXIMO=Aguardar nova autorização humana explícita pós-norma; então executar FT-20260810-002 (procedência), FT-20260809-002 (plugin com delegação FormulaKit) e FT-20260810-003 (site/Demos), nesta ordem, sem publicação remota implícita.
+ANTERIOR_FORMULAKIT=Aguardar nova autorização humana explícita pós-norma; então executar FT-20260810-002 (procedência), FT-20260809-002 (plugin com delegação FormulaKit) e FT-20260810-003 (site/Demos), nesta ordem, sem publicação remota implícita.
+
+FT-20261214002|nome=HEAD lógico (RCF)|tipo=implementacao_normativa|classe=implementacao_normativa|status=em_andamento|criado_em=2026-12-14T03:58:46.002Z
+dependencias=inventário conjunto e commit inicial
+contexto=.ia.rules/state/contexts/FT-20261214001/FT-20261214002.md
+
+FT-20261214003|nome=Seleção, correspondência e projeção (RCF)|tipo=implementacao_normativa|classe=implementacao_normativa|status=em_andamento|criado_em=2026-12-14T03:58:46.003Z
+dependencias=inventário conjunto e commit inicial
+contexto=.ia.rules/state/contexts/FT-20261214001/FT-20261214003.md
+
+FT-20261214004|nome=Rust e interoperabilidade (RCF)|tipo=implementacao_normativa|classe=implementacao_normativa|status=em_andamento|criado_em=2026-12-14T03:58:46.004Z
+dependencias=inventário conjunto e commit inicial
+contexto=.ia.rules/state/contexts/FT-20261214001/FT-20261214004.md
+
+FT-20261214005|nome=Validação, portal e demo (RCF)|tipo=implementacao_normativa|classe=implementacao_normativa|status=em_andamento|criado_em=2026-12-14T03:58:46.005Z
+dependencias=inventário conjunto e commit inicial
+contexto=.ia.rules/state/contexts/FT-20261214001/FT-20261214005.md
+
+FT-20261214006|nome=HEAD lógico (código)|tipo=implementacao_codigo|classe=implementacao_codigo|status=pendente|criado_em=2026-12-14T03:58:46.006Z
+dependencias=FT-20261214002
+contexto=.ia.rules/state/contexts/FT-20261214001/FT-20261214006.md
+
+FT-20261214007|nome=Seleção, correspondência e projeção (código)|tipo=implementacao_codigo|classe=implementacao_codigo|status=pendente|criado_em=2026-12-14T03:58:46.007Z
+dependencias=FT-20261214003
+contexto=.ia.rules/state/contexts/FT-20261214001/FT-20261214007.md
+
+FT-20261214008|nome=Rust e interoperabilidade (código)|tipo=implementacao_codigo|classe=implementacao_codigo|status=pendente|criado_em=2026-12-14T03:58:46.008Z
+dependencias=FT-20261214004, FT-20261214006, FT-20261214007
+contexto=.ia.rules/state/contexts/FT-20261214001/FT-20261214008.md
+
+FT-20261214009|nome=Validação, portal e demo (código)|tipo=implementacao_codigo|classe=implementacao_codigo|status=pendente|criado_em=2026-12-14T03:58:46.009Z
+dependencias=FT-20261214005, FT-20261214006, FT-20261214007, FT-20261214008, FT-20260810-003
+contexto=.ia.rules/state/contexts/FT-20261214001/FT-20261214009.md
+
+PROXIMO=Validar os contratos das quatro frentes e registrar o marco normativo antes da autorização de código. Plano: .ia.rules/state/contexts/FT-20261214001/master.md.

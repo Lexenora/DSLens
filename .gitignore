@@ -254,3 +254,13 @@ __pycache__/
 /.ia.rules/agents-update.lock.json
 /agents-governance-backups/
 # END agents-governance managed
+
+# Registros e plano da campanha DSLens de dezembro de 2026.
+!/.ia.rules/state/
+!/.ia.rules/state/requests/
+!/.ia.rules/state/requests/FT-2026121400[1-5]/
+!/.ia.rules/state/requests/FT-2026121400[1-5]/request.md
+!/.ia.rules/state/requests/FT-20261214005/governanca-20.json
+!/.ia.rules/state/contexts/
+!/.ia.rules/state/contexts/FT-20261214001/
+!/.ia.rules/state/contexts/FT-20261214001/*.md

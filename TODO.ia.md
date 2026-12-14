@@ -63,3 +63,7 @@ TO-DOs integralmente concluídas DEVEM ser removidas, mantendo o arquivo limpo.
 Este marcador encerra a seção de governança e inicia exclusivamente as TO-DOs operacionais. Todo item de topo abaixo dele está sujeito integralmente ao RCF acima.
 
 ---
+
+- [x] ⏳ Adicionar HEAD lógico à pseudo query string, preservando status, URL final e cabeçalhos, transporte seguro e cancelamento do corpo. FTs 20261214002 e 20261214006. Requisitos e aceite integrais em [.ia.rules/state/requests/FT-20261214002/request.md](.ia.rules/state/requests/FT-20261214002/request.md).
+
+- [x] ⏳ Aprimorar seleção, correspondência literal/token/regex, negação e projeção reversa em JSON, YAML e XML. FTs 20261214003 e 20261214007. Requisitos e aceite integrais em [.ia.rules/state/requests/FT-20261214003/request.md](.ia.rules/state/requests/FT-20261214003/request.md).
