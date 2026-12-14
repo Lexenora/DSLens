@@ -302,7 +302,7 @@ class SelectorParser {
         return steps;
     }
     parseTextPredicate(kind) {
-        const path = this.parseValueOperand();
+        const operand = this.parseTextOperand();
         this.expect(',');
         this.skipSpaces();
         const quote = this.peek();
@@ -314,11 +314,12 @@ class SelectorParser {
         }
         this.skipSpaces();
         this.expect(')');
-        return { kind, path, term };
+        return { kind, ...operand, term };
     }
-    parseValueOperand() {
+    parseTextOperand() {
         this.skipSpaces();
-        const wrapped = this.consume('value(');
+        const direction = this.consume('name(') ? 'name' : 'value';
+        const wrapped = direction === 'name' || this.consume('value(');
         if (wrapped)
             this.skipSpaces();
         this.expect('@');
@@ -327,7 +328,13 @@ class SelectorParser {
             this.expect(')');
             this.skipSpaces();
         }
-        return path;
+        if (direction === 'name') {
+            const last = path[path.length - 1];
+            if (last?.kind !== 'property' && last?.kind !== 'wildcard') {
+                throw new Error('expected named member');
+            }
+        }
+        return { path, direction };
     }
     parseIndexOrLegacyFilter() {
         this.expect('[');
@@ -497,6 +504,9 @@ function applyStep(nodes, step, state) {
 function matchesPredicate(node, predicate, state) {
     if (predicate.kind === 'not')
         return !matchesPredicate(node, predicate.inner, state);
+    if ((predicate.kind === 'literal' || predicate.kind === 'token') && predicate.direction === 'name') {
+        return selectMemberNames(node, predicate.path, state).some((name) => predicate.kind === 'token' ? name === predicate.term : name.includes(predicate.term));
+    }
     let values = [node];
     for (const step of predicate.path)
         values = applyStep(values, step, state);
@@ -509,6 +519,30 @@ function matchesPredicate(node, predicate, state) {
         return values.some((value) => matchesToken(value, predicate.term, state));
     }
     return values.some((value) => compareScalar(value, predicate.operator, predicate.value));
+}
+function selectMemberNames(node, path, state) {
+    const last = path[path.length - 1];
+    if (last?.kind !== 'property' && last?.kind !== 'wildcard')
+        throw new Error('expected named member');
+    let parents = [node];
+    for (const step of path.slice(0, -1))
+        parents = applyStep(parents, step, state);
+    const names = [];
+    for (const parent of parents) {
+        visit(state);
+        if (!parent || typeof parent !== 'object' || Array.isArray(parent) || isXmlNode(parent))
+            continue;
+        const keys = last.kind === 'property' ? [last.name] : Object.keys(parent);
+        for (const key of keys) {
+            visit(state);
+            if (BLOCKED_KEYS.has(key) || !Object.prototype.hasOwnProperty.call(parent, key))
+                continue;
+            if (names.length >= LIMITS.results)
+                throw new Error('limit');
+            names.push(key);
+        }
+    }
+    return names;
 }
 function matchesToken(value, term, state) {
     if (Array.isArray(value)) {
