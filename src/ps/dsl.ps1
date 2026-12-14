@@ -866,6 +866,16 @@ function _parse_predicate {
     return $inner
   }
 
+  if (_parser_consume $p 'literal(') { return _parse_text_predicate $p 'literal' }
+  if (_parser_consume $p 'token(') { return _parse_text_predicate $p 'token' }
+  $path = _parse_relative_operand $p
+  $operator = _parse_operator $p
+  if (-not $operator) { return @{ kind = 'exists'; path = $path } }
+  return @{ kind = 'compare'; path = $path; operator = $operator; value = (_parse_scalar $p) }
+}
+
+function _parse_relative_operand {
+  param($p)
   _parser_expect $p '@'
   $path = New-Object System.Collections.ArrayList
   _parser_skip_spaces $p
@@ -874,9 +884,28 @@ function _parse_predicate {
     if ($path.Count -gt $script:QUERY_MAX_STEPS) { throw "step limit" }
     _parser_skip_spaces $p
   }
-  $operator = _parse_operator $p
-  if (-not $operator) { return @{ kind = 'exists'; path = $path } }
-  return @{ kind = 'compare'; path = $path; operator = $operator; value = (_parse_scalar $p) }
+  return ,$path
+}
+
+function _parse_text_predicate {
+  param($p, [string]$kind)
+  _parser_skip_spaces $p
+  $wrapped = _parser_consume $p 'value('
+  _parser_skip_spaces $p
+  $path = _parse_relative_operand $p
+  if ($wrapped) {
+    _parser_expect $p ')'
+    _parser_skip_spaces $p
+  }
+  _parser_expect $p ','
+  _parser_skip_spaces $p
+  $quote = _parser_peek $p
+  if ($quote -notin @('"', "'")) { throw "expected quoted term" }
+  $term = _parse_string $p $quote
+  if ($kind -eq 'token' -and (-not $term -or $term -match '[ \t\f\r\n]')) { throw "invalid token term" }
+  _parser_skip_spaces $p
+  _parser_expect $p ')'
+  return @{ kind = $kind; path = $path; term = $term }
 }
 
 function _parse_index_or_legacy_filter {
@@ -957,7 +986,7 @@ function _parse_scalar {
 function _evaluate_selector {
   param($data, [string]$path)
   $compiled = _parse_selector $path
-  $state = @{ visited = 0 }
+  $state = @{ visited = 0; tokensByText = [Collections.Hashtable]::new([StringComparer]::Ordinal) }
   $current = @($data)
   foreach ($step in $compiled.steps) { $current = @(_apply_step $current $step $state) }
   $values = @(_dedupe $current | Select-Object -First $script:QUERY_MAX_RESULTS)
@@ -995,9 +1024,37 @@ function _matches_predicate {
   foreach ($step in $predicate.path) { $values = @(_apply_step $values $step $state) }
   if ($predicate.kind -eq 'exists') { return ($values.Count -gt 0) }
   foreach ($value in $values) {
-    if (_compare_scalar $value $predicate.operator $predicate.value) { return $true }
+    if ($predicate.kind -eq 'literal') {
+      if ($value -is [string] -and $value.Contains($predicate.term)) { return $true }
+    } elseif ($predicate.kind -eq 'token') {
+      if (_matches_token $value $predicate.term $state) { return $true }
+    } elseif (_compare_scalar $value $predicate.operator $predicate.value) { return $true }
   }
   return $false
+}
+
+function _matches_token {
+  param($value, [string]$term, $state)
+  if ($value -is [Collections.IList]) {
+    foreach ($member in $value) {
+      _visit $state
+      if ($member -is [string] -and [StringComparer]::Ordinal.Equals($member, $term)) { return $true }
+    }
+    return $false
+  }
+  if ($value -isnot [string]) { return $false }
+  $cache = $state.tokensByText
+  if (-not $cache.ContainsKey($value)) {
+    $tokens = [Collections.Generic.HashSet[string]]::new([StringComparer]::Ordinal)
+    $match = [regex]::Match($value, '[^ \t\f\r\n]+')
+    while ($match.Success) {
+      _visit $state
+      [void]$tokens.Add($match.Value)
+      $match = $match.NextMatch()
+    }
+    $cache[$value] = $tokens
+  }
+  return $cache[$value].Contains($term)
 }
 
 function _compare_scalar {
