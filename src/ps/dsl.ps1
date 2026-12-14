@@ -832,8 +832,11 @@ function _parse_step {
   if (_parser_consume $p '[*]') { return @{ kind = 'wildcard' } }
   if ((_parser_peek $p) -ne '[') { throw "unexpected token" }
   $step = if (_parser_consume $p '[?(') { _parse_filter $p } else { _parse_index_or_legacy_filter $p }
-  # A projeção do proprietário é também o resultado padrão do filtro.
-  if ($step.kind -eq 'filter') { [void](_parser_consume $p '->item') }
+  if ($step.kind -ne 'filter' -or -not (_parser_consume $p '->') -or (_parser_consume $p 'item')) { return $step }
+  if (_parser_consume $p 'name') { $step.projection = 'name' }
+  else { _parser_expect $p 'value'; $step.projection = 'value' }
+  if ($step.predicate.kind -eq 'not') { throw 'projection requires a positive predicate' }
+  _require_member_path $step.predicate.path
   return $step
 }
 
@@ -892,7 +895,8 @@ function _parse_relative_operand {
 function _parse_text_predicate {
   param($p, [string]$kind)
   _parser_skip_spaces $p
-  $wrapped = _parser_consume $p 'value('
+  $byName = _parser_consume $p 'name('
+  $wrapped = $byName -or (_parser_consume $p 'value(')
   _parser_skip_spaces $p
   $path = _parse_relative_operand $p
   if ($wrapped) {
@@ -907,7 +911,13 @@ function _parse_text_predicate {
   if ($kind -eq 'token' -and (-not $term -or $term -match '[ \t\f\r\n]')) { throw "invalid token term" }
   _parser_skip_spaces $p
   _parser_expect $p ')'
-  return @{ kind = $kind; path = $path; term = $term }
+  if ($byName) { _require_member_path $path }
+  return @{ kind = $kind; path = $path; term = $term; byName = $byName }
+}
+
+function _require_member_path {
+  param($path)
+  if (-not $path.Count -or $path[-1].kind -notin @('property', 'wildcard')) { throw 'expected named member' }
 }
 
 function _parse_index_or_legacy_filter {
@@ -990,9 +1000,13 @@ function _evaluate_selector {
   $compiled = _parse_selector $path
   $state = @{ visited = 0; tokensByText = [Collections.Hashtable]::new([StringComparer]::Ordinal) }
   $current = @($data)
-  foreach ($step in $compiled.steps) { $current = @(_apply_step $current $step $state) }
-  $values = @(_dedupe $current | Select-Object -First $script:QUERY_MAX_RESULTS)
-  return _materialize $values $compiled.mode
+  $projected = $false
+  foreach ($step in $compiled.steps) {
+    $current = @(_apply_step $current $step $state)
+    if ($step.projection) { $projected = $true }
+  }
+  if (-not $projected) { $current = @(_dedupe $current | Select-Object -First $script:QUERY_MAX_RESULTS) }
+  return _materialize $current $compiled.mode
 }
 
 function _apply_step {
@@ -1007,9 +1021,11 @@ function _apply_step {
       'index' { if ($node -is [System.Collections.IList] -and $step.index -lt $node.Count) { [void]$result.Add($node[$step.index]) } }
       'wildcard' { foreach ($v in @(_select_children $node)) { [void]$result.Add($v) } }
       'filter' {
-        $candidates = if ($node -is [System.Collections.IEnumerable] -and $node -isnot [string]) { @(_select_children $node) } else { @($node) }
+        $candidates = @($node)
+        if ($node -is [Collections.IList] -or $node -is [System.Xml.XmlNode]) { $candidates = @(_select_children $node) }
         foreach ($candidate in $candidates) {
-          if (_matches_predicate $candidate $step.predicate $state) { [void]$result.Add($candidate) }
+          if ($step.projection) { _project_members $candidate $step $state $result }
+          elseif (_matches_predicate $candidate $step.predicate $state) { [void]$result.Add($candidate) }
         }
       }
       'recursive' { foreach ($v in @(_select_recursive $node $step.target $state 0)) { [void]$result.Add($v) } }
@@ -1022,17 +1038,76 @@ function _apply_step {
 function _matches_predicate {
   param($node, $predicate, $state)
   if ($predicate.kind -eq 'not') { return (-not (_matches_predicate $node $predicate.inner $state)) }
+  if ($predicate.byName) {
+    foreach ($member in @(_select_members $node $predicate.path $state)) {
+      if (_member_matches $member.name $predicate $state) { return $true }
+    }
+    return $false
+  }
   $values = @($node)
   foreach ($step in $predicate.path) { $values = @(_apply_step $values $step $state) }
   if ($predicate.kind -eq 'exists') { return ($values.Count -gt 0) }
   foreach ($value in $values) {
-    if ($predicate.kind -eq 'literal') {
-      if ($value -is [string] -and $value.Contains($predicate.term)) { return $true }
-    } elseif ($predicate.kind -eq 'token') {
-      if (_matches_token $value $predicate.term $state) { return $true }
-    } elseif (_compare_scalar $value $predicate.operator $predicate.value) { return $true }
+    if (_member_matches $value $predicate $state) { return $true }
   }
   return $false
+}
+
+function _member_matches {
+  param($value, $predicate, $state)
+  if ($predicate.kind -eq 'literal') { return ($value -is [string] -and $value.Contains($predicate.term)) }
+  if ($predicate.kind -eq 'token') {
+    if ($predicate.byName) { return [StringComparer]::Ordinal.Equals($value, $predicate.term) }
+    return _matches_token $value $predicate.term $state
+  }
+  return _compare_scalar $value $predicate.operator $predicate.value
+}
+
+function _select_members {
+  param($node, $path, $state)
+  $parents = @($node)
+  for ($i = 0; $i -lt $path.Count - 1; $i++) { $parents = @(_apply_step $parents $path[$i] $state) }
+  $last = $path[-1]
+  $seen = [Collections.Generic.HashSet[object]]::new()
+  $count = 0
+  foreach ($parent in $parents) {
+    _visit $state
+    if ($null -eq $parent -or -not $seen.Add($parent)) { continue }
+    $dictionary = $parent -is [Collections.IDictionary]
+    if ($dictionary) { $keys = $parent.psbase.Keys }
+    elseif ($parent -is [pscustomobject] -and -not [object]::ReferenceEquals($parent, $script:__DSL_NULL)) {
+      $keys = $parent.psobject.Properties
+    } else { continue }
+    foreach ($key in $keys) {
+      _visit $state
+      if ($dictionary) {
+        if ($key -isnot [string]) { continue }
+        $name = $key
+      } else { $name = $key.Name }
+      if ($name -cin @('__proto__', 'prototype', 'constructor')) { continue }
+      if ($last.kind -eq 'property' -and -not [StringComparer]::Ordinal.Equals($name, $last.name)) { continue }
+      if (++$count -gt $script:QUERY_MAX_RESULTS) { throw 'result limit' }
+      @{ parent = $parent; key = $key; name = $name; dictionary = $dictionary }
+    }
+  }
+}
+
+function _project_members {
+  param($node, $step, $state, $result)
+  $predicate = $step.predicate
+  foreach ($member in @(_select_members $node $predicate.path $state)) {
+    if ($predicate.byName -and -not (_member_matches $member.name $predicate $state)) { continue }
+    $compareValue = -not $predicate.byName -and $predicate.kind -ne 'exists'
+    if ($compareValue -or $step.projection -eq 'value') {
+      if ($member.dictionary) { $value = $member.parent[$member.key] }
+      else { $value = $member.key.Value }
+      if ($compareValue -and -not (_member_matches $value $predicate $state)) { continue }
+      if ($null -eq $value) { $value = $script:__DSL_NULL }
+    }
+    if ($result.Count -ge $script:QUERY_MAX_RESULTS) { throw 'result limit' }
+    if ($step.projection -eq 'name') { [void]$result.Add($member.name) }
+    else { [void]$result.Add($value) }
+  }
 }
 
 function _matches_token {
@@ -1182,6 +1257,7 @@ function _materialize {
     return (ConvertTo-Json -Compress -Depth 32 -InputObject $items)
   }
   if (@($values).Count -eq 0) { return $null }
+  if (($mode -eq 'first' -or $values.Count -eq 1) -and (_is_dsl_null $values[0])) { return $null }
   if ($mode -eq 'first') { return [string](_text_value @($values)[0]) }
   if (@($values).Count -gt 1) { return (ConvertTo-Json -Compress -Depth 32 -InputObject @(@($values | ForEach-Object { _json_value $_ }))) }
   return [string](_text_value @($values)[0])
@@ -1191,6 +1267,8 @@ function _json_value {
   param($value)
   if (_is_dsl_null $value) { return $null }
   if ($value -is [System.Xml.XmlNode]) { return $value.InnerText }
+  # PS 5.1 serializa propriedades estendidas da sequência; a cópia mantém só seus elementos.
+  if ($value -is [array]) { return ,($value.Clone()) }
   return $value
 }
 
