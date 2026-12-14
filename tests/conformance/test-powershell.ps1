@@ -78,6 +78,26 @@ if ((resolveDslData $owners 'all(.items[?(literal(@.props.cor,"azul"))].props.ta
 if ((resolveDslData $props 'all([*])') -cne '["sol"]') { $failures.Add('wildcard leu membro calculado') }
 if ((resolveDslData $observed $atLimit) -cne '0' -or $observed.reads -ne 0) { $failures.Add('getter em prefixo') }
 if ($reads.Count -ne 0) { $failures.Add('consulta executou getter') }
+$plain = [pscustomobject]@{ tag = 'sol' }
+$plainOwner = [pscustomobject]@{ items = @([pscustomobject]@{ props = $plain }) }
+foreach ($query in @('first(.items[0].props)', '.items[0].props')) {
+  $expected = resolveDslData $plainOwner $query
+  if ($null -eq $expected -or (resolveDslData $owners $query) -cne $expected) { $failures.Add("texto do objeto composto em $query") }
+}
+$branch = [ordered]@{ nested = @($props, $null) }
+$owner = [pscustomobject]@{ props = $branch }
+$compound = [pscustomobject]@{ items = @($owner, $owner) }
+$path = '.items[?(@.props)]->value'
+$expectedJson = '[{"nested":[{"tag":"sol"},null]},{"nested":[{"tag":"sol"},null]}]'
+foreach ($query in @("all($path)", $path)) {
+  if ((resolveDslData $compound $query) -cne $expectedJson) { $failures.Add("JSON de mapas aninhados em $query") }
+}
+if ($reads.Count -ne 0) { $failures.Add('materialização executou getter') }
+$deep = [pscustomobject]@{ leaf = 1 }
+foreach ($i in 1..40) { $deep = [pscustomobject]@{ child = $deep } }
+$deepData = [pscustomobject]@{ root = $deep }
+if ($null -ne (resolveDslData $deepData 'all(.root)')) { $failures.Add('materialização truncou objeto profundo') }
+if ((resolveDslData $deepData 'count(.root)') -cne '1') { $failures.Add('count percorreu o conteúdo do resultado') }
 $map = [ordered]@{ tag = @('azul', 'sol'); nulo = $null }
 $owners = [pscustomobject]@{ items = @($map) }
 if ((resolveDslData $owners 'all(.items[?(@.["tag"])]->value)') -cne '[["azul","sol"]]') { $failures.Add('projeção de sequência em mapa') }
