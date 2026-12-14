@@ -102,9 +102,8 @@
   },
   "agentsUpstream": {
     "schema": 1,
-    "upstreamRepository": "Axiotrel/agents.md",
+    "upstreamRepository": "jcempro/agents.md",
     "predecessorRepositories": [
-      "jcempro/agents.md",
       "JeanCarloEM/agents.md"
     ]
   },
