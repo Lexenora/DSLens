@@ -720,12 +720,14 @@ function selectRecursive(
 }
 
 function isXmlNode(value: unknown): value is Element {
-  return Boolean(
-    value &&
-      typeof value === 'object' &&
-      'nodeType' in value &&
-      (value as Node).nodeType === 1,
-  );
+  if (!value || typeof value !== 'object' || !('nodeType' in value) ||
+      !('childNodes' in value) || !('tagName' in value)) return false;
+  // Verifica o método do DOM sem executar getters de membros homônimos.
+  for (let proto: object | null = value; proto; proto = Object.getPrototypeOf(proto)) {
+    const method = Object.getOwnPropertyDescriptor(proto, 'getAttribute');
+    if (method) return typeof method.value === 'function';
+  }
+  return false;
 }
 
 function xmlChildrenByName(node: unknown, name: string): readonly unknown[] {

@@ -638,10 +638,16 @@ function selectRecursive(node, target, state, depth) {
     return result;
 }
 function isXmlNode(value) {
-    return Boolean(value &&
-        typeof value === 'object' &&
-        'nodeType' in value &&
-        value.nodeType === 1);
+    if (!value || typeof value !== 'object' || !('nodeType' in value) ||
+        !('childNodes' in value) || !('tagName' in value))
+        return false;
+    // Verifica o método do DOM sem executar getters de membros homônimos.
+    for (let proto = value; proto; proto = Object.getPrototypeOf(proto)) {
+        const method = Object.getOwnPropertyDescriptor(proto, 'getAttribute');
+        if (method)
+            return typeof method.value === 'function';
+    }
+    return false;
 }
 function xmlChildrenByName(node, name) {
     if (!isXmlNode(node))
