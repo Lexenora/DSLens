@@ -31,3 +31,13 @@ Test-HeadSelection '/absent-env' $private '.status' $null
 $post = @{ method = 'HEAD'; body = @{ encoding = 'json'; value = @{ id = 7 } } }
 Test-HeadSelection '/stream' $post '.status' '200'
 Test-HeadSelection '/done' @{ method = 'HEAD' } '.status' '204'
+Test-HeadSelection '/unsupported' @{ method = 'HEAD' } '.headers.["x-repeated"]' 'first, second'
+Test-HeadSelection '/unsupported' @{ method = 'HEAD' } '.headers.["content-type"]' 'text/plain'
+$levels = [Collections.Generic.List[string]]::new()
+$source = '${"' + ([uri]::new($Origin, '/unsupported')).AbsoluteUri + '";{"method":"HEAD"}}.status'
+$status = resolveParserExpression $source @{} {
+  param($message, $level)
+  $levels.Add($level)
+  throw 'fixture de callback'
+}
+if ($status -cne '405' -or 'w' -notin $levels) { throw 'Status ou diagnostico de capacidade ausente' }

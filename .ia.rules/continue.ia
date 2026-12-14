@@ -505,4 +505,4 @@ autorizacao_codigo=humana|base=8e71824|escopo=implementação e testes locais em
 dependencias=FT-20261214005, FT-20261214006, FT-20261214007, FT-20261214008, FT-20260810-003
 contexto=.ia.rules/state/contexts/FT-20261214001/FT-20261214009.md
 
-PROXIMO=Implementar e testar em dev as quatro FTs autorizadas a partir de 8e71824. Transporte HEAD verificado em TypeScript e Python, inclusive em loopback. Unidade ativa: paridade de HEAD na fachada PowerShell. Depois navegador real, seletores, Rust e integração do portal/demo conforme plano.
+PROXIMO=Implementar e testar em dev as quatro FTs autorizadas a partir de 8e71824. Transporte HEAD verificado em TypeScript, Python e Chrome com CORS real. Aplicar e verificar o patch candidato em PowerShell 5.1/7 na árvore efetiva. Depois concluir a frente HEAD, seletores, Rust e integração do portal/demo conforme plano.

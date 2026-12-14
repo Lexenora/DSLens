@@ -32,6 +32,9 @@ const server = createServer(async (request, response) => {
     case '/done':
       response.writeHead(204).end();
       break;
+    case '/unsupported':
+      response.writeHead(405, { 'x-repeated': ['first', 'second'], 'content-type': 'text/plain' }).end();
+      break;
     default:
       response.writeHead(400).end();
   }
@@ -57,6 +60,7 @@ try {
     ['POST', '/redirect', 'one', ''],
     ['POST', '/stream', undefined, '{"id":7}'],
     ['HEAD', '/done', undefined, ''],
+    ...Array.from({ length: 3 }, () => ['HEAD', '/unsupported', undefined, '']),
   ]);
   console.log('POWERSHELL_HEAD_OK');
 } finally {

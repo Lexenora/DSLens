@@ -65,6 +65,9 @@ try {
     'tests/conformance/test-powershell.ps1',
   ]);
   run('powershell-http-head', process.execPath, ['tests/conformance/head-http-powershell.mjs']);
+  if (process.env.DSLENS_BROWSER_EXECUTABLE) {
+    run('browser-http-head-cors', process.execPath, ['tests/conformance/head-http-browser.mjs']);
+  }
   run(
     'python-conformance',
     process.platform === 'win32' ? 'python' : 'python3',
