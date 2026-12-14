@@ -69,6 +69,21 @@ export async function verifySelectorsV4(resolve) {
   }
   for (const path of occurrences.invalid) assert.equal(resolve(observed, path), null, path);
   assert.equal(reads, 0, 'projeção inválida não pode ler os dados');
+
+  let valueReads = 0;
+  const members = {
+    get keep() { valueReads += 1; return 'sol'; },
+    get skip() { throw new Error('projeção leu membro sem correspondência'); },
+  };
+  const owner = { items: [{ members }] };
+  const byName = 'all(.items[?(token(name(@.members[*]),"keep"))]';
+  assert.equal(resolve(owner, byName + '->name)'), '["keep"]');
+  assert.equal(valueReads, 0, 'projeção de nome leu o valor');
+  assert.equal(resolve(owner, byName + '->value)'), '["sol"]');
+  assert.equal(valueReads, 1, 'a projeção deve ler apenas a testemunha');
+  valueReads = 0;
+  assert.equal(resolve(owner, 'all(.items[?(literal(@.members.keep,"sol"))]->value)'), '["sol"]');
+  assert.equal(valueReads, 1, 'valor já comparado foi lido novamente');
 }
 
 // A execução direta testa a fonte sem modificar os bundles versionados.
