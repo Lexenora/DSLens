@@ -56,23 +56,28 @@ foreach ($catalog in @($negationVectors, $textVectors, $occurrences)) {
 $observed = [pscustomobject]@{ reads = 0; source = $negationVectors.data }
 $observed | Add-Member -MemberType ScriptProperty -Name items -Value { $this.reads++; $this.source.items }
 $atLimit = 'count(.items[?(' + ('!' * 64) + '@.id)])'
-if ((resolveDslData $observed $atLimit) -cne '3' -or $observed.reads -eq 0) { $failures.Add('v4 limite de 64 prefixos') }
-$observed.reads = 0
+if ((resolveDslData $negationVectors.data $atLimit) -cne '3') { $failures.Add('v4 limite de 64 prefixos') }
 $overLimit = 'count(.items[?(' + ('!' * 65) + '@.id)])'
 foreach ($path in (@($negationVectors.invalid) + $textVectors.invalid + $occurrences.invalid + $overLimit)) {
   if ($null -ne (resolveDslData $observed $path)) { $failures.Add("v4 consulta inválida aceita: $path") }
 }
 if ($observed.reads -ne 0) { $failures.Add('v4 consulta inválida percorreu os dados') }
 $reads = [Collections.Generic.List[string]]::new()
-$props = [pscustomobject]@{}
-$props | Add-Member ScriptProperty tag { $reads.Add('tag'); 'sol' }
+$props = [pscustomobject]@{ tag = 'sol' }
 $props | Add-Member ScriptProperty cor { $reads.Add('cor'); 'azul' }
+$props | Add-Member ScriptProperty __dslensNull { $reads.Add('marcador'); $false }
+$props | Add-Member AliasProperty aliasCor cor
 $owners = [pscustomobject]@{ items = @([pscustomobject]@{ props = $props }) }
 $byName = '.items[?(token(name(@.props[*]),"tag"))]'
 if ((resolveDslData $owners ('all(' + $byName + '->name)')) -cne '["tag"]' -or $reads.Count -ne 0) { $failures.Add('nome leu o valor') }
-if ((resolveDslData $owners ('all(' + $byName + '->value)')) -cne '["sol"]' -or ($reads -join ',') -cne 'tag') { $failures.Add('leitura por nome') }
-$reads.Clear()
-if ((resolveDslData $owners 'all(.items[?(@.props[*]="sol")]->value)') -cne '["sol"]' -or ($reads -join ',') -cne 'tag,cor') { $failures.Add('releitura por valor') }
+if ((resolveDslData $owners ('all(' + $byName + '->value)')) -cne '["sol"]') { $failures.Add('leitura de campo por nome') }
+if ((resolveDslData $owners 'all(.items[?(@.props[*]="sol")]->value)') -cne '["sol"]') { $failures.Add('leitura de campo por valor') }
+if ((resolveDslData $owners 'all(.items[?(@.props[*])]->name)') -cne '["tag"]') { $failures.Add('membro calculado visível') }
+if ((resolveDslData $owners 'all(.items[?(@.props.cor)]->value)') -cne '[]') { $failures.Add('getter direto') }
+if ((resolveDslData $owners 'all(.items[?(literal(@.props.cor,"azul"))].props.tag)') -cne '[]') { $failures.Add('getter em predicado') }
+if ((resolveDslData $props 'all([*])') -cne '["sol"]') { $failures.Add('wildcard leu membro calculado') }
+if ((resolveDslData $observed $atLimit) -cne '0' -or $observed.reads -ne 0) { $failures.Add('getter em prefixo') }
+if ($reads.Count -ne 0) { $failures.Add('consulta executou getter') }
 $map = [ordered]@{ tag = @('azul', 'sol'); nulo = $null }
 $owners = [pscustomobject]@{ items = @($map) }
 if ((resolveDslData $owners 'all(.items[?(@.["tag"])]->value)') -cne '[["azul","sol"]]') { $failures.Add('projeção de sequência em mapa') }
