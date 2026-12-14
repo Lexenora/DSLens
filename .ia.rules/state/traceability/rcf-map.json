@@ -1023,13 +1023,13 @@
         "src/ts/server.ts",
         "tests/conformance/request-v2.json"
       ],
-      "commit": "",
+      "commit": "7325edcd7fa09f4abb7536ab537f3b6913242097",
       "ft": "FT-20261214006",
       "id": "71e3abf2725a265431b351a7",
       "line": 5,
       "rcf": "docs/rcf/head.md",
       "sentenceSha256": "4154c1bbd522cc5bf35fb93f84182a40a604c9688ce0bbf526b30f78f9e7cd75",
-      "state": "pending",
+      "state": "synchronized",
       "syncCommit": ""
     },
     {
@@ -1041,13 +1041,13 @@
         "src/ts/server.ts",
         "tests/conformance/request-v2.json"
       ],
-      "commit": "",
+      "commit": "7325edcd7fa09f4abb7536ab537f3b6913242097",
       "ft": "FT-20261214006",
       "id": "f5e0697543196d11288f7824",
       "line": 7,
       "rcf": "docs/rcf/head.md",
       "sentenceSha256": "1fba63c0c20316dc9259475a15ec2813d22df7a4eb029e04b3d5b78f899922cf",
-      "state": "pending",
+      "state": "synchronized",
       "syncCommit": ""
     },
     {
@@ -1059,13 +1059,13 @@
         "src/ts/server.ts",
         "tests/conformance/request-v2.json"
       ],
-      "commit": "",
+      "commit": "7325edcd7fa09f4abb7536ab537f3b6913242097",
       "ft": "FT-20261214006",
       "id": "39a06d2083756f32924e2dfb",
       "line": 9,
       "rcf": "docs/rcf/head.md",
       "sentenceSha256": "d45b153e077fa6b856ee781529d56c9598fa446007d2d4ba69bfd42db9c5a304",
-      "state": "pending",
+      "state": "synchronized",
       "syncCommit": ""
     },
     {
@@ -1077,13 +1077,13 @@
         "src/ts/server.ts",
         "tests/conformance/request-v2.json"
       ],
-      "commit": "",
+      "commit": "7325edcd7fa09f4abb7536ab537f3b6913242097",
       "ft": "FT-20261214006",
       "id": "174fc2b5e53a863140a9a6c7",
       "line": 13,
       "rcf": "docs/rcf/head.md",
       "sentenceSha256": "ac7ecd8d181ba998975b173d6e3fbf718edde23d66a590081ad3cf0012ade3c4",
-      "state": "pending",
+      "state": "synchronized",
       "syncCommit": ""
     },
     {
@@ -1095,13 +1095,13 @@
         "src/ts/server.ts",
         "tests/conformance/request-v2.json"
       ],
-      "commit": "",
+      "commit": "7325edcd7fa09f4abb7536ab537f3b6913242097",
       "ft": "FT-20261214006",
       "id": "24886c433f8ad129a5031699",
       "line": 15,
       "rcf": "docs/rcf/head.md",
       "sentenceSha256": "6614b0df82b6f4c7a9b1874b2279d499db652e906b56a64cc4df370c68465c60",
-      "state": "pending",
+      "state": "synchronized",
       "syncCommit": ""
     },
     {
@@ -1113,13 +1113,13 @@
         "src/ts/server.ts",
         "tests/conformance/request-v2.json"
       ],
-      "commit": "",
+      "commit": "7325edcd7fa09f4abb7536ab537f3b6913242097",
       "ft": "FT-20261214006",
       "id": "8f3e41b8040f023564d6f738",
       "line": 17,
       "rcf": "docs/rcf/head.md",
       "sentenceSha256": "4642b95520d51046bf728687992b6d7abcfb35a63e43f1965505a4e8b2b400f3",
-      "state": "pending",
+      "state": "synchronized",
       "syncCommit": ""
     },
     {
@@ -1131,13 +1131,13 @@
         "src/ts/server.ts",
         "tests/conformance/request-v2.json"
       ],
-      "commit": "",
+      "commit": "7325edcd7fa09f4abb7536ab537f3b6913242097",
       "ft": "FT-20261214006",
       "id": "01249267bab154ff29a11320",
       "line": 23,
       "rcf": "docs/rcf/head.md",
       "sentenceSha256": "cbcba58eb9d05778083e01afba9d24c8ab66ec7deb3dd5173ea10d1d31f30fe2",
-      "state": "pending",
+      "state": "synchronized",
       "syncCommit": ""
     },
     {
