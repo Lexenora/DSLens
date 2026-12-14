@@ -3,6 +3,25 @@ import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import { pathToFileURL } from 'node:url';
 
+/** Verifica a direção por nome com valores finais observáveis e membros herdados. */
+export function verifyMapMemberNames(resolve) {
+  let reads = 0;
+  const props = Object.create({ herdado: 'x' });
+  Object.defineProperty(props, 'tag nome', {
+    enumerable: true,
+    get() { reads += 1; return 'valor'; },
+  });
+  const data = { items: [{ id: 1, props }] };
+  const ids = (predicate) => resolve(data, 'all(.items[?(' + predicate + ')].id)');
+  assert.equal(ids('literal(name(@.props[*]),"tag")'), '[1]');
+  assert.equal(ids('token(name(@.props[*]),"tag")'), '[]');
+  assert.equal(ids('literal(name(@.props.herdado),"herdado")'), '[]');
+  assert.equal(ids('literal(name(@.props.["tag nome"]),"valor")'), '[]');
+  assert.equal(reads, 0, 'seleção por nome leu o valor final');
+  const dense = Object.fromEntries(Array.from({ length: 1025 }, (_, n) => ['k' + n, n]));
+  assert.equal(resolve({ items: [{ props: dense }] }, 'count(.items[?(literal(name(@.props[*]),"k"))])'), null);
+}
+
 /** Executa o catálogo pela API pública, incluindo consultas inválidas com resultado distinguível de zero. */
 export async function verifySelectorsV4(resolve) {
   const vectors = JSON.parse(await readFile(new URL('./selectors-v4.json', import.meta.url), 'utf8'));
@@ -36,6 +55,7 @@ export async function verifySelectorsV4(resolve) {
   assert.equal(resolve({ items: [{ v: Array(10001).fill('x') }] }, query), null, 'limite da sequência');
 
   const occurrences = JSON.parse(await readFile(new URL('./selectors-v4-occurrences.json', import.meta.url), 'utf8'));
+  verifyMapMemberNames(resolve);
   for (const { id, path, expected } of occurrences.cases) {
     assert.equal(resolve(occurrences.data, path), expected, id);
   }
