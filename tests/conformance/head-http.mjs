@@ -104,6 +104,21 @@ export async function verifyHead(resolve) {
     clearTimeout(deadline);
   }
 
+  const aborted = new AbortController();
+  aborted.abort();
+  const neverOpened = metadataTransport(200);
+  assert.equal(await run(head, '.status', { ...neverOpened, signal: aborted.signal }), null);
+  assert.equal(neverOpened.calls.length, 0);
+
+  const inFlight = new AbortController();
+  let aborts = 0;
+  const beforeHeaders = (_url, { signal }) => new Promise((_resolve, reject) => {
+    signal.addEventListener('abort', () => { aborts += 1; reject(new Error('fixture')); }, { once: true });
+    inFlight.abort();
+  });
+  assert.equal(await run(head, '.status', { fetcher: beforeHeaders, signal: inFlight.signal }), null);
+  assert.equal(aborts, 1);
+
   let finishCancel;
   let release;
   let cancellations = 0;

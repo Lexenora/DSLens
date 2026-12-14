@@ -2,6 +2,16 @@
   "schemaVersion": 1,
   "cases": [
     {
+      "id": "head-named-public-query",
+      "input": "${\"https://example.test/data\"; request={\"method\":\"HEAD\",\"query\":{\"page\":2}}}.status",
+      "expected": { "method": "HEAD", "path": ".status", "request": "request" }
+    },
+    {
+      "id": "head-positional-private-body",
+      "input": "${\"https://example.test/data\";{\"method\":\"HEAD\",\"body\":{\"encoding\":\"json\",\"value\":{\"id\":7}}}}.headers.[\"content-type\"]",
+      "expected": { "method": "HEAD", "path": ".headers.[\"content-type\"]", "request": "request" }
+    },
+    {
       "id": "default-get",
       "input": "${\"https://example.test/data\"}.value",
       "expected": { "method": "GET", "path": ".value", "request": null }

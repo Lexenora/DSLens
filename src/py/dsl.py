@@ -183,6 +183,7 @@ from collections.abc import Iterable
 from datetime import datetime, timedelta
 from typing import Any, Callable, Mapping
 from urllib.parse import urlencode, urlparse
+from urllib.error import URLError
 from urllib.request import HTTPErrorProcessor, HTTPRedirectHandler, Request, build_opener, urlopen
 
 try:
@@ -465,6 +466,9 @@ def _fetch_metadata(url, options, env, callback):
         return metadata
     except TimeoutError:
         _emit('metadata request timed out', 'e', callback)
+    except URLError as error:
+        reason = 'metadata request timed out' if isinstance(error.reason, TimeoutError) else 'metadata request failed'
+        _emit(reason, 'e', callback)
     except Exception:
         _emit('metadata request failed', 'e', callback)
     return None

@@ -21,6 +21,7 @@
     { "id": "filter-not-found", "path": ".items[@name=\"none\"].value", "expected": null }
   ],
   "detection": [
+    { "input": "${\"https://example.test/data\";request={\"method\":\"HEAD\",\"query\":{\"page\":2}}}.status", "expected": true },
     { "input": "${\"https://example.test/data\"}.name", "expected": true },
     { "input": "plain text", "expected": false },
     { "input": "${broken", "expected": false }

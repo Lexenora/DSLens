@@ -350,11 +350,93 @@ function _cache_set {
 function _send_head_metadata {
   <#
     .SYNOPSIS
-    Recebe uma única requisição preparada para o transporte de metadados.
+    Envia a requisição preparada uma vez e devolve status, URL pública e headers observáveis.
+    .DESCRIPTION
+    O retorno ocorre após os headers, inclusive em erro HTTP. A resposta é liberada no finally.
+    Falhas antes dos headers geram diagnóstico sanitizado e retorno nulo.
   #>
   param([uri]$uri, [string]$method, [hashtable]$headers, $body, $contentType, [string[]]$privateNames, $callback)
-  _emit 'metadata transport unavailable' 'e' $callback | Out-Null
-  return $null
+  $timer = [Diagnostics.Stopwatch]::StartNew()
+  $handler = $client = $message = $response = $null
+  try {
+    Add-Type -AssemblyName System.Net.Http -ErrorAction Stop
+    if ('System.Net.Http.SocketsHttpHandler' -as [type]) {
+      $handler = [Net.Http.SocketsHttpHandler]::new()
+      $handler.MaxResponseDrainSize = 0
+    } else {
+      $handler = [Net.Http.HttpClientHandler]::new()
+    }
+    $handler.AllowAutoRedirect = $false
+    $handler.UseCookies = $false
+    $client = [Net.Http.HttpClient]::new($handler)
+    $client.Timeout = [TimeSpan]::FromSeconds($script:MAX_NETWORK_TIMEOUT)
+    $message = [Net.Http.HttpRequestMessage]::new([Net.Http.HttpMethod]::new($method), $uri)
+    if ($null -ne $body) {
+      $message.Content = [Net.Http.ByteArrayContent]::new([Text.Encoding]::UTF8.GetBytes([string]$body))
+      if ($contentType -and -not $headers.ContainsKey('Content-Type')) {
+        $message.Content.Headers.Add('Content-Type', [string]$contentType)
+      }
+    }
+    foreach ($name in $headers.Keys) {
+      $value = [string]$headers[$name]
+      if ($value -match '[\r\n]') { throw 'invalid header' }
+      if ($name -like 'Content-*' -and $null -ne $message.Content) {
+        $message.Content.Headers.Add($name, $value)
+      } else {
+        $message.Headers.Add($name, $value)
+      }
+    }
+
+    $response = $client.SendAsync($message, [Net.Http.HttpCompletionOption]::ResponseHeadersRead).GetAwaiter().GetResult()
+    # Nomes HTTP como "psobject" são chaves de dados, inclusive no Windows PowerShell.
+    $visible = [Collections.Specialized.OrderedDictionary]::new([StringComparer]::Ordinal)
+    $excluded = @('set-cookie', 'set-cookie2', 'authorization', 'proxy-authorization', 'cookie') + $privateNames
+    $groups = @(,$response.Headers)
+    if ($null -ne $response.Content) { $groups += ,$response.Content.Headers }
+    foreach ($group in $groups) {
+      foreach ($entry in $group) {
+        $key = $entry.Key.ToLowerInvariant()
+        if ($key -in $excluded) { continue }
+        $value = $entry.Value -join ', '
+        if ($value -match '[\r\n]') { continue }
+        $visible[$key] = $value
+      }
+    }
+    $finalUri = $response.RequestMessage.RequestUri
+    $metadata = [pscustomobject]@{
+      status = [int]$response.StatusCode
+      url = $finalUri.GetLeftPart([UriPartial]::Path)
+      headers = $visible
+      redirected = $false
+    }
+    if ($null -ne $response.ReasonPhrase) {
+      $metadata | Add-Member -NotePropertyName statusText -NotePropertyValue $response.ReasonPhrase
+    }
+    try {
+      if ($method -eq 'HEAD' -and $metadata.status -in @(405, 501)) {
+        _emit 'HEAD unsupported by endpoint' 'w' $callback | Out-Null
+      }
+      _emit ("Metadata received; body skipped ({0} ms)" -f $timer.ElapsedMilliseconds) 'i' $callback | Out-Null
+    } catch {}
+    return $metadata
+  } catch {
+    $reason = 'Metadata request failed'
+    # HttpClient pode envolver o timeout em uma cadeia que termina em erro de socket.
+    for ($cause = $_.Exception; $null -ne $cause; $cause = $cause.InnerException) {
+      if ($cause -is [OperationCanceledException] -or $cause -is [TimeoutException] -or
+          ($cause -is [Net.WebException] -and $cause.Status -eq [Net.WebExceptionStatus]::Timeout)) {
+        $reason = 'Metadata request timed out'
+        break
+      }
+    }
+    try { _emit $reason 'e' $callback | Out-Null } catch {}
+    return $null
+  } finally {
+    if ($null -ne $response) { $response.Dispose() }
+    if ($null -ne $message) { $message.Dispose() }
+    if ($null -ne $client) { $client.Dispose() }
+    elseif ($null -ne $handler) { $handler.Dispose() }
+  }
 }
 
 function _fetch_raw {
@@ -927,8 +1009,16 @@ function _normalize_scalar {
 }
 
 function _select_property {
+  <# .SYNOPSIS
+  Seleciona uma propriedade própria, chave de metadados ou filho XML pelo nome.
+  #>
   param($node, [string]$name)
   if ($name -in @('__proto__', 'prototype', 'constructor')) { return @() }
+  if ($node -is [Collections.Specialized.OrderedDictionary]) {
+    if (-not $node.Contains($name)) { return @() }
+    if ($null -eq $node[$name]) { return @(,$script:__DSL_NULL) }
+    return @(,$node[$name])
+  }
   if ($node -is [System.Xml.XmlNode]) {
     $items = @()
     foreach ($child in @($node.ChildNodes)) {
@@ -963,8 +1053,17 @@ function _select_text {
 }
 
 function _select_children {
+  <# .SYNOPSIS
+  Enumera os filhos observáveis na ordem do contêiner para wildcard e recursão.
+  #>
   param($node)
   if ($null -eq $node -or $node -is [string] -or $node -is [ValueType] -or (_is_dsl_null $node)) { return @() }
+  if ($node -is [Collections.Specialized.OrderedDictionary]) {
+    foreach ($entry in $node.GetEnumerator()) {
+      if ($entry.Key -notin @('__proto__', 'prototype', 'constructor')) { Write-Output -NoEnumerate $entry.Value }
+    }
+    return
+  }
   if ($node -is [System.Xml.XmlNode]) { return @($node.ChildNodes | Where-Object { $_.NodeType -eq [System.Xml.XmlNodeType]::Element }) }
   if ($node -is [System.Collections.IEnumerable] -and $node -isnot [string] -and $node -isnot [System.Management.Automation.PSCustomObject]) { return @($node) }
   $items = @()

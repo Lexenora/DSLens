@@ -203,7 +203,7 @@ function validateHeaders(value: unknown) {
 
 /** Detecta uma expressão DSL canônica sem executar I/O. */
 export function hasParserExpression(source: string): boolean {
-  return source.length > 0 && DSL_EXPRESSION.test(source);
+  return DSL_EXPRESSION.test(source) || parseDslExpression(source) !== null;
 }
 
 /** Resolve sincronamente um path canônico sobre dado estruturado carregado. */

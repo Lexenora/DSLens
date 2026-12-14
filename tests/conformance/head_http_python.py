@@ -7,6 +7,7 @@ import json
 from email.message import Message
 from pathlib import Path
 from unittest.mock import patch
+from urllib.error import URLError
 from urllib.request import HTTPHandler
 from urllib.response import addinfourl
 
@@ -63,6 +64,15 @@ def verify_head(module):
         assert run('/missing-env', private, '.status') is None and len(calls) == before
         assert all(body.closed for body in responses), 'a resposta precisa ser encerrada'
         assert not reads, 'HEAD deve encerrar a resposta antes de qualquer leitura'
+
+    for error, expected in [(TimeoutError(), 'metadata request timed out'),
+                            (OSError('fixture'), 'metadata request failed')]:
+        messages = []
+        with patch.object(HTTPHandler, 'http_open', side_effect=URLError(error)) as opening:
+            source = '${"' + origin + '/fault";{"method":"HEAD"}}.status'
+            assert module.resolveParserExpression(source, {}, lambda msg, level: messages.append((msg, level))) is None
+            opening.assert_called_once()
+        assert (expected, 'e') in messages
 
 
 if __name__ == '__main__':

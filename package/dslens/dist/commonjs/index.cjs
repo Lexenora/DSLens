@@ -155,7 +155,7 @@ function validateHeaders(value) {
   return result;
 }
 function hasParserExpression(source) {
-  return source.length > 0 && DSL_EXPRESSION.test(source);
+  return DSL_EXPRESSION.test(source) || parseDslExpression(source) !== null;
 }
 function resolveDslData(data, path, _callback) {
   try {

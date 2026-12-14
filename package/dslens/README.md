@@ -18,7 +18,7 @@ O projeto está em desenvolvimento. PowerShell, Python, TypeScript e JavaScript 
 
 ## O que existe hoje
 
-- PowerShell 5.1 e 7.4+: [src/ps/dsl.ps1](src/ps/dsl.ps1), com detecção, fetch HTTP(S) por GET, JSON/XML/YAML condicionado, navegação, cache em memória e retorno fail-safe.
+- PowerShell 5.1 e 7.4+: [src/ps/dsl.ps1](src/ps/dsl.ps1), com detecção, fetch HTTP(S) por GET e POST e consulta de metadados em modo HEAD, JSON/XML/YAML condicionado, navegação, cache em memória e retorno fail-safe.
 - Teste PowerShell dependente de rede: [src/ps/dsl.test.ps1](src/ps/dsl.test.ps1).
 - Python: [src/py/dsl.py](src/py/dsl.py), atualmente com diferenças que serão corrigidas pelos mesmos vetores de conformidade aplicados às demais linguagens.
 - Vetores ainda incompletos: [tests/expected.json](tests/expected.json).
@@ -105,7 +105,23 @@ ${"https://api.example.com"; {"method":"POST","body":{"encoding":"json","value":
 
 Sem o segundo parâmetro, permanece `GET` sem body nem cabeçalho customizado. Parâmetro futuro diferente de `request` precisará ser nomeado explicitamente.
 
-Crases, conteúdo inline, arquivos, opções de requisição, `.find()`, wildcards e interpolação parcial aparecem em documentação histórica do código, mas não estão implementados de forma contratual. Consulte as decisões pendentes no RCF antes de depender desses recursos.
+### Consultar metadados HTTP
+
+Declare `"method":"HEAD"` para selecionar o status, a URL final sanitizada ou um header. A query pública acompanha o método HTTP HEAD. Um body, um header sensível ou um header obtido de `env` seleciona POST. Use uma rota autorizada para esse POST e forneça o valor de ambiente nas opções da fachada.
+
+```text
+${"https://api.example.com/items";{"method":"HEAD"}}.status
+${"https://api.example.com/items";{"method":"HEAD","query":{"page":2}}}.headers.["content-type"]
+${"https://api.example.com/items";request={"method":"HEAD","headers":{"X-Key":{"env":"KEY"}},"body":{"encoding":"json","value":{"id":7}}}}.status
+```
+
+No primeiro exemplo, um recurso inexistente pode retornar `404` e ainda expor headers. No terceiro, um endpoint que conclui com `204 No Content` retorna `204` para `.status`. A seleção de `.body` resulta em ausência. No navegador, a aplicação só vê os headers expostos por Fetch e CORS. Em consulta entre origens, o servidor pode expor um header próprio com `Access-Control-Expose-Headers`.
+
+**Contrato do backend.** A rota de metadados recebe a mesma autenticação e o mesmo payload do POST correspondente. Valide a autorização, calcule apenas os metadados necessários, envie os headers e encerre a resposta. Use 204 para sucesso sem conteúdo quando esse status representar o resultado. Preserve o status de erro real. Mantenha credenciais nos headers e dados privados no body. Um 405 ou 501 recebido por HEAD continua consultável e gera diagnóstico de capacidade.
+
+Se o servidor começar a transmitir um corpo, o adaptador encerra a resposta assim que obtém os headers. O transporte pode já ter recebido bytes. Para evitar a transferência do corpo na origem, implemente HEAD HTTP ou um POST que encerre nos headers. A URL apresentada ao seletor omite credenciais, query e fragmento.
+
+Crases, conteúdo inline, arquivos, `.find()` e interpolação parcial aparecem na documentação histórica. Para parâmetros de requisição, use o objeto `request` descrito acima. Os wildcards do perfil v3 estão descritos na seção seguinte.
 
 ## Seletores estruturais
 

@@ -33,6 +33,7 @@ Test-HeadSelection '/stream' $post '.status' '200'
 Test-HeadSelection '/done' @{ method = 'HEAD' } '.status' '204'
 Test-HeadSelection '/unsupported' @{ method = 'HEAD' } '.headers.["x-repeated"]' 'first, second'
 Test-HeadSelection '/unsupported' @{ method = 'HEAD' } '.headers.["content-type"]' 'text/plain'
+Test-HeadSelection '/unsupported' @{ method = 'HEAD' } '.headers.psobject' 'chave'
 $levels = [Collections.Generic.List[string]]::new()
 $source = '${"' + ([uri]::new($Origin, '/unsupported')).AbsoluteUri + '";{"method":"HEAD"}}.status'
 $status = resolveParserExpression $source @{} {
@@ -41,3 +42,13 @@ $status = resolveParserExpression $source @{} {
   throw 'fixture de callback'
 }
 if ($status -cne '405' -or 'w' -notin $levels) { throw 'Status ou diagnostico de capacidade ausente' }
+
+foreach ($route in @('/drop', '/stall')) {
+  $messages = [Collections.Generic.List[string]]::new()
+  $source = '${"' + ([uri]::new($Origin, $route)).AbsoluteUri + '";{"method":"HEAD","body":{"encoding":"text","value":"fixture"}}}.status'
+  $timer = [Diagnostics.Stopwatch]::StartNew()
+  $value = resolveParserExpression $source @{} { param($msg, $level) $messages.Add($msg) }
+  $expectedMessage = if ($route -eq '/stall') { 'Metadata request timed out' } else { 'Metadata request failed' }
+  if ($null -ne $value -or $expectedMessage -notin $messages) { throw "Diagnostico divergente em $route" }
+  if ($route -eq '/stall' -and $timer.Elapsed.TotalSeconds -lt ($script:MAX_NETWORK_TIMEOUT - 1)) { throw 'Timeout prematuro' }
+}

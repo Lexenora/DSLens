@@ -33,7 +33,13 @@ const server = createServer(async (request, response) => {
       response.writeHead(204).end();
       break;
     case '/unsupported':
-      response.writeHead(405, { 'x-repeated': ['first', 'second'], 'content-type': 'text/plain' }).end();
+      response.writeHead(405, { 'x-repeated': ['first', 'second'], 'content-type': 'text/plain', psobject: 'chave' }).end();
+      break;
+    case '/drop':
+      response.destroy();
+      break;
+    case '/stall':
+      // Aguarda o prazo real do cliente antes de produzir qualquer header.
       break;
     default:
       response.writeHead(400).end();
@@ -49,7 +55,7 @@ try {
   const runtime = process.argv[2] === '--windows-powershell' ? 'powershell.exe' : 'pwsh';
   const origin = 'http://127.0.0.1:' + server.address().port;
   await run(runtime, ['-NoProfile', '-NonInteractive', '-File', fixture, '-Origin', origin],
-    { timeout: 25000, windowsHide: true });
+    { timeout: 50000, windowsHide: true });
   await Promise.race([closed, new Promise((_, reject) => {
     deadline = setTimeout(() => reject(new Error('Resposta ainda aberta')), 3000);
   })]);
@@ -60,7 +66,9 @@ try {
     ['POST', '/redirect', 'one', ''],
     ['POST', '/stream', undefined, '{"id":7}'],
     ['HEAD', '/done', undefined, ''],
-    ...Array.from({ length: 3 }, () => ['HEAD', '/unsupported', undefined, '']),
+    ...Array.from({ length: 4 }, () => ['HEAD', '/unsupported', undefined, '']),
+    ['POST', '/drop', undefined, 'fixture'],
+    ['POST', '/stall', undefined, 'fixture'],
   ]);
   console.log('POWERSHELL_HEAD_OK');
 } finally {

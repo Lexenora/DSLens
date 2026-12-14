@@ -485,12 +485,12 @@ FT-20261214005|nome=Validação, portal e demo (RCF)|tipo=implementacao_normativ
 dependencias=inventário conjunto e commit inicial
 contexto=.ia.rules/state/contexts/FT-20261214001/FT-20261214005.md
 
-FT-20261214006|nome=HEAD lógico (código)|tipo=implementacao_codigo|classe=implementacao_codigo|status=em_andamento|criado_em=2026-12-14T03:58:46.006Z
+FT-20261214006|nome=HEAD lógico (código)|tipo=implementacao_codigo|classe=implementacao_codigo|status=concluido|criado_em=2026-12-14T03:58:46.006Z
 autorizacao_codigo=humana|base=8e71824|escopo=implementação e testes locais em dev
 dependencias=FT-20261214002
 contexto=.ia.rules/state/contexts/FT-20261214001/FT-20261214006.md
 
-FT-20261214007|nome=Seleção, correspondência e projeção (código)|tipo=implementacao_codigo|classe=implementacao_codigo|status=pendente|criado_em=2026-12-14T03:58:46.007Z
+FT-20261214007|nome=Seleção, correspondência e projeção (código)|tipo=implementacao_codigo|classe=implementacao_codigo|status=em_andamento|criado_em=2026-12-14T03:58:46.007Z
 autorizacao_codigo=humana|base=8e71824|escopo=implementação e testes locais em dev
 dependencias=FT-20261214003
 contexto=.ia.rules/state/contexts/FT-20261214001/FT-20261214007.md
@@ -505,4 +505,4 @@ autorizacao_codigo=humana|base=8e71824|escopo=implementação e testes locais em
 dependencias=FT-20261214005, FT-20261214006, FT-20261214007, FT-20261214008, FT-20260810-003
 contexto=.ia.rules/state/contexts/FT-20261214001/FT-20261214009.md
 
-PROXIMO=Implementar e testar em dev as quatro FTs autorizadas a partir de 8e71824. Transporte HEAD verificado em TypeScript, Python e Chrome com CORS real. Aplicar e verificar o patch candidato em PowerShell 5.1/7 na árvore efetiva. Depois concluir a frente HEAD, seletores, Rust e integração do portal/demo conforme plano.
+PROXIMO=FT-20261214006 aceita em dev nos perfis locais. FT-20261214007 em andamento: implementar a negação de predicados de existência e comparação, depois correspondência textual, projeção e paridade. Rust e validação/portal/demo seguem suas dependências do plano.

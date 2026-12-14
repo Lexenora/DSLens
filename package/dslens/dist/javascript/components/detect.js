@@ -113,7 +113,7 @@ function validateHeaders(value) {
   return result;
 }
 function hasParserExpression(source) {
-  return source.length > 0 && DSL_EXPRESSION.test(source);
+  return DSL_EXPRESSION.test(source) || parseDslExpression(source) !== null;
 }
 function isSelectorStart(path) {
   return /^[.[]/u.test(path) || /^(?:first|all|count|exists)\(/u.test(path);
