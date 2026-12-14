@@ -673,14 +673,12 @@ class _SelectorParser:
             self._expect(')')
             return inner
 
-        self._expect('@')
-        path = []
-        self._skip_spaces()
-        while self._peek() in ('.', '['):
-            path.append(self._parse_step())
-            if len(path) > QUERY_MAX_STEPS:
-                raise ValueError('step limit')
-            self._skip_spaces()
+        if self._consume('literal('):
+            return self._parse_text_predicate('literal')
+        if self._consume('token('):
+            return self._parse_text_predicate('token')
+
+        path = self._parse_relative_operand()
         operator = self._parse_operator()
         if not operator:
             return {'kind': 'exists', 'path': path}
@@ -690,6 +688,37 @@ class _SelectorParser:
             'operator': operator,
             'value': self._parse_scalar(),
         }
+
+    def _parse_text_predicate(self, kind):
+        self._skip_spaces()
+        wrapped = self._consume('value(')
+        self._skip_spaces()
+        path = self._parse_relative_operand()
+        if wrapped:
+            self._expect(')')
+            self._skip_spaces()
+        self._expect(',')
+        self._skip_spaces()
+        quote = self._peek()
+        if quote not in ('"', "'"):
+            raise ValueError('expected quoted term')
+        term = self._parse_string(quote)
+        if kind == 'token' and (not term or re.search(r'[ \t\f\r\n]', term)):
+            raise ValueError('invalid token term')
+        self._skip_spaces()
+        self._expect(')')
+        return {'kind': kind, 'path': path, 'term': term}
+
+    def _parse_relative_operand(self):
+        self._expect('@')
+        path = []
+        self._skip_spaces()
+        while self._peek() in ('.', '['):
+            path.append(self._parse_step())
+            if len(path) > QUERY_MAX_STEPS:
+                raise ValueError('step limit')
+            self._skip_spaces()
+        return path
 
     def _parse_index_or_legacy_filter(self):
         self._expect('[')
@@ -819,7 +848,7 @@ class _SelectorParser:
 
 def _evaluate_selector(data, path):
     compiled = _SelectorParser(path).parse()
-    state = {'visited': 0}
+    state = {'visited': 0, 'tokens_by_text': {}}
     current = [data]
     for step in compiled['steps']:
         current = _apply_step(current, step, state)
@@ -867,10 +896,33 @@ def _matches_predicate(node, predicate, state):
         values = _apply_step(values, step, state)
     if predicate['kind'] == 'exists':
         return bool(values)
+    if predicate['kind'] == 'literal':
+        return any(isinstance(value, str) and predicate['term'] in value for value in values)
+    if predicate['kind'] == 'token':
+        return any(_matches_token(value, predicate['term'], state) for value in values)
     return any(
         _compare_scalar(value, predicate['operator'], predicate['value'])
         for value in values
     )
+
+
+def _matches_token(value, term, state):
+    if isinstance(value, list):
+        for member in value:
+            _visit(state)
+            if isinstance(member, str) and member == term:
+                return True
+        return False
+    if not isinstance(value, str):
+        return False
+    cache = state['tokens_by_text']
+    if value not in cache:
+        tokens = set()
+        for match in re.finditer(r'[^ \t\f\r\n]+', value):
+            _visit(state)
+            tokens.add(match.group())
+        cache[value] = tokens
+    return term in cache[value]
 
 
 def _compare_scalar(actual, operator, expected):
