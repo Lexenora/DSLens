@@ -276,18 +276,10 @@ class SelectorParser {
             this.expect(')');
             return inner;
         }
-        if (this.consume('literal(')) {
-            const path = this.parseValueOperand();
-            this.expect(',');
-            this.skipSpaces();
-            const quote = this.peek();
-            if (quote !== '"' && quote !== "'")
-                throw new Error('expected quoted term');
-            const term = this.parseString(quote);
-            this.skipSpaces();
-            this.expect(')');
-            return { kind: 'literal', path, term };
-        }
+        if (this.consume('literal('))
+            return this.parseTextPredicate('literal');
+        if (this.consume('token('))
+            return this.parseTextPredicate('token');
         this.expect('@');
         const path = this.parsePredicatePath();
         const operator = this.parseOperator();
@@ -306,6 +298,21 @@ class SelectorParser {
             this.skipSpaces();
         }
         return steps;
+    }
+    parseTextPredicate(kind) {
+        const path = this.parseValueOperand();
+        this.expect(',');
+        this.skipSpaces();
+        const quote = this.peek();
+        if (quote !== '"' && quote !== "'")
+            throw new Error('expected quoted term');
+        const term = this.parseString(quote);
+        if (kind === 'token' && (!term || /[ \t\f\r\n]/u.test(term))) {
+            throw new Error('invalid token term');
+        }
+        this.skipSpaces();
+        this.expect(')');
+        return { kind, path, term };
     }
     parseValueOperand() {
         this.skipSpaces();
@@ -496,7 +503,33 @@ function matchesPredicate(node, predicate, state) {
     if (predicate.kind === 'literal') {
         return values.some((value) => typeof value === 'string' && value.includes(predicate.term));
     }
+    if (predicate.kind === 'token') {
+        return values.some((value) => matchesToken(value, predicate.term, state));
+    }
     return values.some((value) => compareScalar(value, predicate.operator, predicate.value));
+}
+function matchesToken(value, term, state) {
+    if (Array.isArray(value)) {
+        for (const member of value) {
+            visit(state);
+            if (member === term)
+                return true;
+        }
+        return false;
+    }
+    if (typeof value !== 'string')
+        return false;
+    const cache = state.tokensByText ??= new Map();
+    const cached = cache.get(value);
+    if (cached)
+        return cached.has(term);
+    const tokens = new Set();
+    for (const match of value.matchAll(/[^ \t\f\r\n]+/gu)) {
+        visit(state);
+        tokens.add(match[0]);
+    }
+    cache.set(value, tokens);
+    return tokens.has(term);
 }
 function compareScalar(actual, operator, expected) {
     const normalized = normalizeScalar(actual);
