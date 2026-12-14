@@ -1006,7 +1006,7 @@ function _evaluate_selector {
     if ($step.projection) { $projected = $true }
   }
   if (-not $projected) { $current = @(_dedupe $current | Select-Object -First $script:QUERY_MAX_RESULTS) }
-  return _materialize $current $compiled.mode
+  return _materialize $current $compiled.mode $state
 }
 
 function _apply_step {
@@ -1258,35 +1258,50 @@ function _dedupe {
 }
 
 function _materialize {
-  param($values, [string]$mode)
+  param($values, [string]$mode, $state)
   if ($mode -eq 'exists') { return $(if (@($values).Count -gt 0) { 'true' } else { 'false' }) }
   if ($mode -eq 'count') { return [string]@($values).Count }
-  if ($mode -eq 'all') {
-    $items = @($values | ForEach-Object { _json_value $_ })
-    if ($items.Count -eq 1 -and $null -eq $items[0]) { return '[null]' }
-    return (ConvertTo-Json -Compress -Depth 32 -InputObject $items)
+  if ($mode -eq 'all' -or ($mode -ne 'first' -and $values.Count -gt 1)) {
+    $items = [Collections.Generic.List[object]]::new()
+    foreach ($value in $values) {
+      $items.Add((_copy_result_value $value $state 1))
+    }
+    return (ConvertTo-Json -Compress -Depth 32 -InputObject $items.ToArray())
   }
-  if (@($values).Count -eq 0) { return $null }
-  if (($mode -eq 'first' -or $values.Count -eq 1) -and (_is_dsl_null $values[0])) { return $null }
-  if ($mode -eq 'first') { return [string](_text_value @($values)[0]) }
-  if (@($values).Count -gt 1) { return (ConvertTo-Json -Compress -Depth 32 -InputObject @(@($values | ForEach-Object { _json_value $_ }))) }
-  return [string](_text_value @($values)[0])
+  if ($values.Count -eq 0 -or $null -eq $values[0] -or (_is_dsl_null $values[0])) { return $null }
+  if ($values[0] -is [Collections.IDictionary]) { return $values[0].psobject.BaseObject.GetType().FullName }
+  return [string](_copy_result_value $values[0] $state 0)
 }
 
-function _json_value {
-  param($value)
-  if (_is_dsl_null $value) { return $null }
-  if ($value -is [System.Xml.XmlNode]) { return $value.InnerText }
-  # PS 5.1 serializa propriedades estendidas da sequência; a cópia mantém só seus elementos.
-  if ($value -is [array]) { return ,($value.Clone()) }
-  return $value
-}
-
-function _text_value {
-  param($value)
-  if (_is_dsl_null $value) { return $null }
-  if ($value -is [System.Xml.XmlNode]) { return $value.InnerText }
-  return $value
+function _copy_result_value {
+  param($value, $state, [int]$depth)
+  _visit $state
+  if ($depth -gt $script:QUERY_MAX_RECURSIVE_DEPTH) { throw 'result depth limit' }
+  if ($null -eq $value -or (_is_dsl_null $value)) { return $null }
+  if ($value -is [System.Xml.XmlNode]) { return $value.psbase.InnerText }
+  if ($value -is [string] -or $value -is [decimal] -or $value -is [datetime] -or ($value -is [ValueType] -and $value.psobject.BaseObject.GetType().IsPrimitive)) {
+    return $value.psobject.BaseObject
+  }
+  if ($value -is [array] -or $value -is [Collections.ArrayList]) {
+    $items = [Collections.Generic.List[object]]::new()
+    foreach ($child in $value) { $items.Add((_copy_result_value $child $state ($depth + 1))) }
+    return ,$items.ToArray()
+  }
+  if ($value -is [Collections.IDictionary]) {
+    $map = [Collections.Specialized.OrderedDictionary]::new([StringComparer]::Ordinal)
+    foreach ($entry in $value.psbase.GetEnumerator()) {
+      if ($entry.Key -isnot [string] -or $entry.Key -cin @('__proto__', 'prototype', 'constructor')) { continue }
+      $map.Add($entry.Key, (_copy_result_value $entry.Value $state ($depth + 1)))
+    }
+    return ,$map
+  }
+  if ($value.psobject.BaseObject -isnot [System.Management.Automation.PSCustomObject]) { throw 'unsupported result type' }
+  $fields = [ordered]@{}
+  foreach ($property in $value.psobject.Properties) {
+    if (-not (_is_own_data_property $property) -or $property.Name -cin @('__proto__', 'prototype', 'constructor')) { continue }
+    $fields.Add($property.Name, (_copy_result_value $property.Value $state ($depth + 1)))
+  }
+  return [pscustomobject]$fields
 }
 
 function _is_dsl_null {
