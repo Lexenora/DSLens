@@ -642,10 +642,23 @@ class _SelectorParser:
         if self._peek() != '[':
             raise ValueError('unexpected token')
         step = self._parse_filter() if self._consume('[?(') else self._parse_index_or_legacy_filter()
-        # A projeção do proprietário é também o resultado padrão do filtro.
-        if step['kind'] == 'filter':
-            self._consume('->item')
-        return step
+        if step['kind'] != 'filter' or not self._consume('->') or self._consume('item'):
+            return step
+        if self._consume('name'):
+            direction = 'name'
+        else:
+            self._expect('value')
+            direction = 'value'
+        predicate = step['predicate']
+        if predicate['kind'] == 'not':
+            raise ValueError('projection requires a positive predicate')
+        self._require_member_path(predicate['path'])
+        return {'kind': 'project', 'predicate': predicate, 'direction': direction}
+
+    @staticmethod
+    def _require_member_path(path):
+        if not path or path[-1]['kind'] not in ('property', 'wildcard'):
+            raise ValueError('expected named member')
 
     def _parse_recursive_target(self):
         if self._consume('@'):
@@ -693,7 +706,8 @@ class _SelectorParser:
 
     def _parse_text_predicate(self, kind):
         self._skip_spaces()
-        wrapped = self._consume('value(')
+        direction = 'name' if self._consume('name(') else 'value'
+        wrapped = direction == 'name' or self._consume('value(')
         self._skip_spaces()
         path = self._parse_relative_operand()
         if wrapped:
@@ -709,7 +723,9 @@ class _SelectorParser:
             raise ValueError('invalid token term')
         self._skip_spaces()
         self._expect(')')
-        return {'kind': kind, 'path': path, 'term': term}
+        if direction == 'name':
+            self._require_member_path(path)
+        return {'kind': kind, 'path': path, 'term': term, 'direction': direction}
 
     def _parse_relative_operand(self):
         self._expect('@')
@@ -854,8 +870,9 @@ def _evaluate_selector(data, path):
     current = [data]
     for step in compiled['steps']:
         current = _apply_step(current, step, state)
-    values = _dedupe(current)[:QUERY_MAX_RESULTS]
-    return _materialize(values, compiled['mode'])
+    if not any(step['kind'] == 'project' for step in compiled['steps']):
+        current = _dedupe(current)[:QUERY_MAX_RESULTS]
+    return _materialize(current, compiled['mode'])
 
 
 def _apply_step(nodes, step, state):
@@ -878,10 +895,12 @@ def _apply_step(nodes, step, state):
                 result.append(node[step['index']])
         elif kind == 'wildcard':
             result.extend(_select_children(node))
-        elif kind == 'filter':
+        elif kind in ('filter', 'project'):
             candidates = _select_children(node) if isinstance(node, (list, ET.Element)) else [node]
             for candidate in candidates:
-                if _matches_predicate(candidate, step['predicate'], state):
+                if kind == 'project':
+                    _project_members(candidate, step, state, result)
+                elif _matches_predicate(candidate, step['predicate'], state):
                     result.append(candidate)
         elif kind == 'recursive':
             result.extend(_select_recursive(node, step['target'], state, 0))
@@ -893,19 +912,69 @@ def _apply_step(nodes, step, state):
 def _matches_predicate(node, predicate, state):
     if predicate['kind'] == 'not':
         return not _matches_predicate(node, predicate['inner'], state)
+    if predicate.get('direction') == 'name':
+        members = _select_members(node, predicate['path'], state)
+        return any(_matches_member_value(key, predicate, state) for _, key in members)
     values = [node]
     for step in predicate['path']:
         values = _apply_step(values, step, state)
     if predicate['kind'] == 'exists':
         return bool(values)
+    return any(_matches_member_value(value, predicate, state) for value in values)
+
+
+def _matches_member_value(value, predicate, state):
     if predicate['kind'] == 'literal':
-        return any(isinstance(value, str) and predicate['term'] in value for value in values)
+        return isinstance(value, str) and predicate['term'] in value
     if predicate['kind'] == 'token':
-        return any(_matches_token(value, predicate['term'], state) for value in values)
-    return any(
-        _compare_scalar(value, predicate['operator'], predicate['value'])
-        for value in values
-    )
+        if predicate['direction'] == 'name':
+            return value == predicate['term']
+        return _matches_token(value, predicate['term'], state)
+    return _compare_scalar(value, predicate['operator'], predicate['value'])
+
+
+def _select_members(node, path, state):
+    parents = [node]
+    for step in path[:-1]:
+        parents = _apply_step(parents, step, state)
+    last = path[-1]
+    members, seen = [], set()
+    for parent in parents:
+        _visit(state)
+        if not isinstance(parent, dict) or id(parent) in seen:
+            continue
+        seen.add(id(parent))
+        keys = (last['name'],) if last['kind'] == 'property' else parent.keys()
+        for key in keys:
+            _visit(state)
+            if not isinstance(key, str) or key in ('__proto__', 'prototype', 'constructor'):
+                continue
+            if last['kind'] == 'property' and key not in parent:
+                continue
+            if len(members) >= QUERY_MAX_RESULTS:
+                raise ValueError('result limit')
+            members.append((parent, key))
+    return members
+
+
+def _project_members(node, step, state, result):
+    predicate = step['predicate']
+    for parent, key in _select_members(node, predicate['path'], state):
+        if predicate.get('direction') == 'name':
+            if not _matches_member_value(key, predicate, state):
+                continue
+            value = key if step['direction'] == 'name' else parent[key]
+        elif predicate['kind'] == 'exists':
+            value = key if step['direction'] == 'name' else parent[key]
+        else:
+            value = parent[key]
+            if not _matches_member_value(value, predicate, state):
+                continue
+            if step['direction'] == 'name':
+                value = key
+        if len(result) >= QUERY_MAX_RESULTS:
+            raise ValueError('result limit')
+        result.append(value)
 
 
 def _matches_token(value, term, state):
