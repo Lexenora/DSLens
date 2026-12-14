@@ -253,34 +253,47 @@ class SelectorParser {
             return { kind: 'property', name: this.parseQuoted(']') };
         return { kind: 'property', name: this.parseName() };
     }
+    /** Compila o filtro inteiro antes de iniciar o percurso dos dados. */
     parseFilter() {
         this.filters += 1;
         if (this.filters > LIMITS.filters)
             throw new Error('limit');
-        if (!this.consume('@'))
-            throw new Error('invalid filter');
-        const path = this.parsePredicatePath();
-        this.skipSpaces();
-        const operator = this.parseOperator();
-        if (!operator) {
-            this.expect(')]');
-            return { kind: 'filter', predicate: { kind: 'exists', path } };
-        }
-        const value = this.parseScalar();
+        const predicate = this.parsePredicate(0);
         this.skipSpaces();
         this.expect(')]');
-        return { kind: 'filter', predicate: { kind: 'compare', path, operator, value } };
+        return { kind: 'filter', predicate };
     }
-    parsePredicatePath() {
-        const start = this.cursor;
-        while (this.cursor < this.source.length) {
+    /** O prefixo nega a comparaÃ§Ã£o ou existÃªncia completa, inclusive sem ocorrÃªncias. */
+    parsePredicate(depth) {
+        if (depth > LIMITS.steps)
+            throw new Error('limit');
+        this.skipSpaces();
+        if (this.consume('!'))
+            return { kind: 'not', inner: this.parsePredicate(depth + 1) };
+        if (this.consume('(')) {
+            const inner = this.parsePredicate(depth + 1);
             this.skipSpaces();
-            if (/^(?:=|!=|>=|<=|>|<|\)\])/u.test(this.source.slice(this.cursor)))
-                break;
-            this.parseStep();
+            this.expect(')');
+            return inner;
         }
-        const nested = new SelectorParser(this.source.slice(start, this.cursor).trim());
-        return nested.parsePath();
+        this.expect('@');
+        const path = this.parsePredicatePath();
+        const operator = this.parseOperator();
+        if (!operator)
+            return { kind: 'exists', path };
+        return { kind: 'compare', path, operator, value: this.parseScalar() };
+    }
+    /** MantÃ©m o cursor e o orÃ§amento de filtros ao ler passos relativos ao candidato. */
+    parsePredicatePath() {
+        const steps = [];
+        this.skipSpaces();
+        while (this.peek() === '.' || this.peek() === '[') {
+            steps.push(this.parseStep());
+            if (steps.length > LIMITS.steps)
+                throw new Error('limit');
+            this.skipSpaces();
+        }
+        return steps;
     }
     parseIndexOrLegacyFilter() {
         this.expect('[');
@@ -448,6 +461,8 @@ function applyStep(nodes, step, state) {
     return result;
 }
 function matchesPredicate(node, predicate, state) {
+    if (predicate.kind === 'not')
+        return !matchesPredicate(node, predicate.inner, state);
     let values = [node];
     for (const step of predicate.path)
         values = applyStep(values, step, state);
