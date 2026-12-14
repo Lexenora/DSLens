@@ -276,6 +276,18 @@ class SelectorParser {
             this.expect(')');
             return inner;
         }
+        if (this.consume('literal(')) {
+            const path = this.parseValueOperand();
+            this.expect(',');
+            this.skipSpaces();
+            const quote = this.peek();
+            if (quote !== '"' && quote !== "'")
+                throw new Error('expected quoted term');
+            const term = this.parseString(quote);
+            this.skipSpaces();
+            this.expect(')');
+            return { kind: 'literal', path, term };
+        }
         this.expect('@');
         const path = this.parsePredicatePath();
         const operator = this.parseOperator();
@@ -294,6 +306,19 @@ class SelectorParser {
             this.skipSpaces();
         }
         return steps;
+    }
+    parseValueOperand() {
+        this.skipSpaces();
+        const wrapped = this.consume('value(');
+        if (wrapped)
+            this.skipSpaces();
+        this.expect('@');
+        const path = this.parsePredicatePath();
+        if (wrapped) {
+            this.expect(')');
+            this.skipSpaces();
+        }
+        return path;
     }
     parseIndexOrLegacyFilter() {
         this.expect('[');
@@ -468,6 +493,9 @@ function matchesPredicate(node, predicate, state) {
         values = applyStep(values, step, state);
     if (predicate.kind === 'exists')
         return values.length > 0;
+    if (predicate.kind === 'literal') {
+        return values.some((value) => typeof value === 'string' && value.includes(predicate.term));
+    }
     return values.some((value) => compareScalar(value, predicate.operator, predicate.value));
 }
 function compareScalar(actual, operator, expected) {
