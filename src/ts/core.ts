@@ -49,8 +49,9 @@ export interface DslEnvReference {
   readonly env: string;
 }
 
+/** Pedido lógico da DSL. O adaptador escolhe o transporte de HEAD conforme os parâmetros. */
 export interface DslRequest {
-  readonly method: 'GET' | 'POST';
+  readonly method: 'GET' | 'POST' | 'HEAD';
   readonly query: Readonly<Record<string, string | number | boolean>>;
   readonly headers: Readonly<
     Record<string, string | DslEnvReference>
@@ -134,14 +135,14 @@ function validateRequest(value: unknown): DslRequest {
   )
     throw new TypeError('campo request desconhecido');
   const method = input.method ?? 'GET';
-  if (method !== 'GET' && method !== 'POST')
+  if (method !== 'GET' && method !== 'POST' && method !== 'HEAD')
     throw new TypeError('método inválido');
   const query = validateScalarRecord(input.query ?? {});
   const headers = validateHeaders(input.headers ?? {});
   const body = input.body;
   if (body !== undefined) {
     if (
-      method !== 'POST' ||
+      method === 'GET' ||
       !body ||
       typeof body !== 'object' ||
       Array.isArray(body)

@@ -32,6 +32,11 @@ export async function resolveParserExpression(
     return null;
   }
   const request = expression.request;
+  // Até o adaptador de metadados estar disponível, HEAD deve falhar antes de qualquer I/O.
+  if (request?.method === 'HEAD') {
+    callback?.('Metadata transport unavailable', 'error');
+    return null;
+  }
   const url = new URL(expression.url);
   for (const [key, value] of Object.entries(request?.query ?? {}))
     url.searchParams.append(key, String(value));
