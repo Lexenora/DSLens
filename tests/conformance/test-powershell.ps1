@@ -9,6 +9,7 @@ $vectors = Get-Content -LiteralPath (Join-Path $root 'tests\conformance\v1.json'
 $requestVectors = Get-Content -LiteralPath (Join-Path $root 'tests\conformance\request-v2.json') -Raw | ConvertFrom-Json
 $selectorVectors = Get-Content -LiteralPath (Join-Path $root 'tests\conformance\selectors-v3.json') -Raw | ConvertFrom-Json
 $negationVectors = Get-Content -LiteralPath (Join-Path $root 'tests\conformance\selectors-v4.json') -Raw | ConvertFrom-Json
+$textVectors = Get-Content -LiteralPath (Join-Path $root 'tests\conformance\selectors-v4-text.json') -Encoding UTF8 -Raw | ConvertFrom-Json
 $failures = [System.Collections.Generic.List[string]]::new()
 
 foreach ($case in $vectors.cases) {
@@ -45,9 +46,11 @@ foreach ($case in $selectorVectors.cases) {
 foreach ($value in $selectorVectors.invalid) {
   if ($null -ne (resolve_dsl_data -data $selectorVectors.data -path $value)) { $failures.Add("selector inválido aceito: $value") }
 }
-foreach ($case in $negationVectors.cases) {
-  $actual = resolveDslData $negationVectors.data $case.path
-  if ($actual -cne $case.expected) { $failures.Add("v4 $($case.id): esperado=$($case.expected) obtido=$actual") }
+foreach ($catalog in @($negationVectors, $textVectors)) {
+  foreach ($case in $catalog.cases) {
+    $actual = resolveDslData $catalog.data $case.path
+    if ($actual -cne $case.expected) { $failures.Add("v4 $($case.id): esperado=$($case.expected) obtido=$actual") }
+  }
 }
 $observed = [pscustomobject]@{ reads = 0; source = $negationVectors.data }
 $observed | Add-Member -MemberType ScriptProperty -Name items -Value { $this.reads++; $this.source.items }
@@ -55,10 +58,16 @@ $atLimit = 'count(.items[?(' + ('!' * 64) + '@.id)])'
 if ((resolveDslData $observed $atLimit) -cne '3' -or $observed.reads -eq 0) { $failures.Add('v4 limite de 64 prefixos') }
 $observed.reads = 0
 $overLimit = 'count(.items[?(' + ('!' * 65) + '@.id)])'
-foreach ($path in (@($negationVectors.invalid) + $overLimit)) {
+foreach ($path in (@($negationVectors.invalid) + $textVectors.invalid + $overLimit)) {
   if ($null -ne (resolveDslData $observed $path)) { $failures.Add("v4 consulta inválida aceita: $path") }
 }
 if ($observed.reads -ne 0) { $failures.Add('v4 consulta inválida percorreu os dados') }
+$tokenQuery = 'count(.items[?(token(@.v,"lume"))])'
+$repeatedText = ('a ' * 100) + 'lume'
+$repeatedItems = @(1..120 | ForEach-Object { [pscustomobject]@{ v = $repeatedText } })
+if ((resolveDslData ([pscustomobject]@{ items = $repeatedItems }) $tokenQuery) -cne '120') { $failures.Add('v4 reutilização de tokens') }
+$dense = [pscustomobject]@{ items = @([pscustomobject]@{ v = @('x') * 10001 }) }
+if ($null -ne (resolveDslData $dense $tokenQuery)) { $failures.Add('v4 limite de visita em sequência') }
 $xml = _parse_content '<catalog xmlns:x="urn:test"><book id="b1"><title>Ana</title></book><x:book id="b2">Bruno</x:book></catalog>' $null
 $xmlCases = @(
   @{ Path = 'first(.book.@id)'; Expected = 'b1' },
