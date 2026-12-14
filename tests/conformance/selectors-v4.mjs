@@ -21,6 +21,13 @@ export async function verifySelectorsV4(resolve) {
     assert.equal(resolve(observed, path), null);
   }
   assert.equal(reads, 0, 'validação precisa preceder o percurso');
+
+  const text = JSON.parse(await readFile(new URL('./selectors-v4-text.json', import.meta.url), 'utf8'));
+  for (const { id, path, expected } of text.cases) {
+    assert.equal(resolve(text.data, path), expected, id);
+  }
+  for (const path of text.invalid) assert.equal(resolve(observed, path), null, path);
+  assert.equal(reads, 0, 'operando ou termo inválido não pode ler os dados');
 }
 
 // A execução direta testa a fonte sem modificar os bundles versionados.

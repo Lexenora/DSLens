@@ -1,0 +1,43 @@
+{
+  "data": {
+    "items": [
+      {"id":1,"v":"lume"},
+      {"id":2,"v":"vagalume"},
+      {"id":3,"v":"botao\tlume\fativo"},
+      {"id":4,"v":"Lume"},
+      {"id":5,"v":"x-lume"},
+      {"id":6,"v":"a lume"},
+      {"id":7,"v":["lume","a"]},
+      {"id":8,"v":["x lume",7]},
+      {"id":9,"v":7},
+      {"id":10,"v":null},
+      {"id":11},
+      {"id":12,"v":"café"},
+      {"id":13,"v":"café"},
+      {"id":14,"v":"x\rlume\ny"},
+      {"id":15,"v":"lume,"},
+      {"id":16,"v":""}
+    ]
+  },
+  "cases": [
+    {"id":"literal-substring","path":"all(.items[?(literal(@.v,\"lume\"))].id)","expected":"[1,2,3,5,6,14,15]"},
+    {"id":"token-exato","path":"all(.items[?(token(@.v,\"lume\"))].id)","expected":"[1,3,7,14]"},
+    {"id":"token-sequencia-sem-subdividir","path":"all(.items[?(token(@.v,\"x\"))].id)","expected":"[]"},
+    {"id":"token-hifen","path":"all(.items[?(token(value(@.v), 'x-lume'))].id)","expected":"[5]"},
+    {"id":"literal-sem-normalizacao","path":"all(.items[?(literal(value(@.v),\"é\"))].id)","expected":"[13]"},
+    {"id":"token-sem-coercao","path":"all(.items[?(token(@.v,\"7\"))].id)","expected":"[]"},
+    {"id":"valor-multiplo","path":"all(.items[?(literal(@.v[*],\"lume\"))].id)","expected":"[7,8]"},
+    {"id":"negacao-textual","path":"all(.items[?(!token(@.v,\"lume\"))].id)","expected":"[2,4,5,6,8,9,10,11,12,13,15,16]"},
+    {"id":"operando-atual","path":"all(.items[0].v[?(literal(@,\"lume\"))])","expected":"[\"lume\"]"}
+  ],
+  "invalid": [
+    "count(.items[?(token(@.v,\"\"))])",
+    "count(.items[?(token(@.v,\"duas palavras\"))])",
+    "count(.items[?(token(@.v,\"a\tb\"))])",
+    "count(.items[?(literal(@.v,7))])",
+    "count(.items[?(literal(@.v))])",
+    "count(.items[?(token(value(@.v),\"x\",\"y\"))])",
+    "count(.items[?(literal(value(.v),\"x\"))])",
+    "count(.items[?(literal(@.v,\"x\") lixo)])"
+  ]
+}
