@@ -183,7 +183,7 @@ from collections.abc import Iterable
 from datetime import datetime, timedelta
 from typing import Any, Callable, Mapping
 from urllib.parse import urlencode, urlparse
-from urllib.request import HTTPRedirectHandler, Request, build_opener, urlopen
+from urllib.request import HTTPErrorProcessor, HTTPRedirectHandler, Request, build_opener, urlopen
 
 try:
     import yaml
@@ -228,7 +228,7 @@ _DSL_REGEX = re.compile(r'\$\{\s*(["\']).+?\1\s*\}')
 def has_parser_expression(source):
     if not source:
         return False
-    return bool(_DSL_REGEX.search(source))
+    return bool(_DSL_REGEX.search(source)) or _extract_dsl(source) is not None
 
 
 # =========================
@@ -295,7 +295,7 @@ def _validate_request(value):
     }:
         raise ValueError('invalid request')
     method = value.get('method', 'GET')
-    if method not in ('GET', 'POST'):
+    if method not in ('GET', 'POST', 'HEAD'):
         raise ValueError('invalid method')
     query = value.get('query', {})
     headers = value.get('headers', {})
@@ -319,7 +319,7 @@ def _validate_request(value):
             raise ValueError('invalid header')
     body = value.get('body')
     if body is not None:
-        if method != 'POST' or not isinstance(body, dict):
+        if method == 'GET' or not isinstance(body, dict):
             raise ValueError('invalid body')
         if body.get('encoding') not in ('json', 'form', 'text') or 'value' not in body:
             raise ValueError('invalid body')
@@ -379,6 +379,97 @@ def _sanitize_url(url, callback):
         return None
 
 
+_PRIVATE_HEADERS = {'authorization', 'cookie', 'proxy-authorization', 'set-cookie', 'set-cookie2'}
+
+
+def _build_request(url, options, env):
+    parsed = urlparse(url)
+    query = urlencode(options['query'])
+    if query:
+        url = parsed._replace(query='&'.join(filter(None, (parsed.query, query)))).geturl()
+    headers = {'user-agent': 'Mozilla/5.0', 'accept': 'application/json'}
+    private = set()
+    for name, value in options['headers'].items():
+        key = name.lower()
+        if isinstance(value, dict):
+            private.add(key)
+            value = (env or {}).get(value['env'])
+            if not isinstance(value, str):
+                raise ValueError('missing environment value')
+        if key in _PRIVATE_HEADERS:
+            private.add(key)
+        headers[key] = value
+    data = None
+    body = options.get('body')
+    if body:
+        if body['encoding'] == 'json':
+            data = json.dumps(body['value'], separators=(',', ':')).encode()
+            headers.setdefault('content-type', 'application/json')
+        elif body['encoding'] == 'form':
+            data = urlencode(body['value']).encode()
+            headers.setdefault('content-type', 'application/x-www-form-urlencoded')
+        else:
+            data = str(body['value']).encode()
+    method = options['method']
+    if method == 'HEAD' and (private or body is not None):
+        method = 'POST'
+    return Request(url, data=data, headers=headers, method=method), private
+
+
+class _MetadataStatus(HTTPErrorProcessor):
+    """Disponibiliza inclusive 3xx/4xx/5xx sem seguir redirect ou consumir payload."""
+
+    def http_response(self, request, response):
+        return response
+
+    https_response = http_response
+
+
+def _fetch_metadata(url, options, env, callback):
+    started = time.monotonic()
+    try:
+        clean = _sanitize_url(url, callback)
+        if clean is None or urlparse(clean).username is not None:
+            return None
+        request, private = _build_request(clean, options, env)
+        response = build_opener(_MetadataStatus()).open(request, timeout=MAX_NETWORK_TIMEOUT)
+        try:
+            final_url = urlparse(response.geturl())
+            headers = {}
+            for name, value in response.headers.items():
+                key = name.lower()
+                if key in _PRIVATE_HEADERS or key in private:
+                    continue
+                if not re.fullmatch(r"[!#$%&'*+.^_`|~0-9a-z-]+", key) or '\r' in value or '\n' in value:
+                    continue
+                headers[key] = f'{headers[key]}, {value}' if key in headers else value
+            metadata = {
+                'status': response.status,
+                'url': final_url._replace(netloc=final_url.netloc.rsplit('@', 1)[-1],
+                                          query='', fragment='').geturl(),
+                'headers': headers,
+                'redirected': False,
+            }
+            reason = getattr(response, 'reason', None)
+            if isinstance(reason, str):
+                metadata['statusText'] = reason
+            if request.get_method() == 'HEAD' and response.status in (405, 501):
+                _emit('HEAD unsupported by endpoint', 'w', callback)
+        finally:
+            try:
+                response.close()
+            except OSError:
+                _emit('response close failed after headers', 'w', callback)
+        elapsed = int((time.monotonic() - started) * 1000)
+        _emit(f'metadata received, body skipped ({elapsed} ms)', 'i', callback)
+        return metadata
+    except TimeoutError:
+        _emit('metadata request timed out', 'e', callback)
+    except Exception:
+        _emit('metadata request failed', 'e', callback)
+    return None
+
+
 def _fetch_raw(url, callback, request_options=None, env=None):
     url = _sanitize_url(url, callback)
     if not url:
@@ -389,41 +480,9 @@ def _fetch_raw(url, callback, request_options=None, env=None):
     request_options = request_options or {
         'method': 'GET', 'query': {}, 'headers': {}, 'body': None
     }
-    query = urlencode(request_options['query'])
-    if query:
-        url = f'{url}{"&" if "?" in url else "?"}{query}'
 
     def _method_urllib():
-        headers = {'User-Agent': 'Mozilla/5.0', 'Accept': 'application/json'}
-        for name, item in request_options['headers'].items():
-            if isinstance(item, dict):
-                resolved = (env or {}).get(item['env'])
-                if resolved is None:
-                    raise ValueError('missing environment value')
-                headers[name] = resolved
-            else:
-                headers[name] = item
-        data = None
-        body = request_options.get('body')
-        if body:
-            if body['encoding'] == 'json':
-                data = json.dumps(body['value'], separators=(',', ':')).encode()
-                headers.setdefault('Content-Type', 'application/json')
-            elif body['encoding'] == 'form':
-                data = urlencode(body['value']).encode()
-                headers.setdefault('Content-Type', 'application/x-www-form-urlencoded')
-            else:
-                data = str(body['value']).encode()
-        req = Request(
-            url,
-            data=data,
-            headers=headers,
-            method=request_options['method'],
-        )
-        sensitive = any(
-            name.lower() in ('authorization', 'cookie', 'proxy-authorization')
-            for name in headers
-        )
+        req, sensitive = _build_request(url, request_options, env)
         if sensitive:
             class _NoRedirect(HTTPRedirectHandler):
                 def redirect_request(self, *_args, **_kwargs):
@@ -1039,25 +1098,41 @@ def resolve_parser_expression(
         _emit('multiple DSL expressions not allowed', 'e', callback)
         return None
 
-    if len(matches) == 0:
+    dsl = _extract_dsl(source)
+    if not matches and not dsl:
         if '${' in source:
             _emit('malformed DSL', 'e', callback)
             return None
         return source
 
-    dsl = _extract_dsl(source)
     if not dsl:
         return None
-
-    key = base64.b64encode(
-        f'{dsl["url"]}::__::{dsl["path"]}::__::{json.dumps(dsl.get("request"), sort_keys=True)}'.encode()
-    ).decode()
 
     if (
         _now() - __DSL_RUNTIME_START
     ).total_seconds() > MAX_GLOBAL_TIMEOUT:
         _emit('global timeout reached', 'e', callback)
         return None
+
+    options = dsl.get('request')
+    if options and options['method'] == 'HEAD':
+        try:
+            _SelectorParser(dsl['path']).parse()
+        except ValueError:
+            _emit('invalid selector', 'e', callback)
+            return None
+        metadata = _fetch_metadata(dsl['url'], options, env, callback)
+        if metadata is None:
+            return None
+        value = resolve_dsl_data(metadata, dsl['path'], callback)
+        if value and has_parser_expression(value):
+            _emit('nested DSL not allowed', 'e', callback)
+            return None
+        return value
+
+    key = base64.b64encode(
+        f'{dsl["url"]}::__::{dsl["path"]}::__::{json.dumps(dsl.get("request"), sort_keys=True)}'.encode()
+    ).decode()
 
     cached, found = _cache_get(key)
     if found:
