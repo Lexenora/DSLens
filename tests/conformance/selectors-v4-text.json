@@ -31,7 +31,11 @@
     {"id":"token-sem-coercao","path":"all(.items[?(token(@.v,\"7\"))].id)","expected":"[]"},
     {"id":"valor-multiplo","path":"all(.items[?(literal(@.v[*],\"lume\"))].id)","expected":"[7,8]"},
     {"id":"negacao-textual","path":"all(.items[?(!token(@.v,\"lume\"))].id)","expected":"[2,4,5,6,8,9,10,11,12,13,15,16]"},
-    {"id":"operando-atual","path":"all(.items[0].v[?(literal(@,\"lume\"))])","expected":"[\"lume\"]"}
+    {"id":"operando-atual","path":"all(.items[0].v[?(literal(@,\"lume\"))])","expected":"[\"lume\"]"},
+    {"id":"item-inteiro","path":"all(.items[?(@.id=7)]->item)","expected":"[{\"id\":7,\"v\":[\"lume\",\"a\"]}]"},
+    {"id":"item-apos-negacao","path":"all(.items[?(!(@.v))]->item.id)","expected":"[11]"},
+    {"id":"item-com-varias-ocorrencias","path":"all(.items[?(literal(@.v[*],\"\"))]->item.id)","expected":"[7,8]"},
+    {"id":"item-filtro-legado","path":"all(.items[@id=7]->item.id)","expected":"[7]"}
   ],
   "invalid": [
     "count(.items[?(token(@.v,\"\"))])",
@@ -41,6 +45,11 @@
     "count(.items[?(literal(@.v))])",
     "count(.items[?(token(value(@.v),\"x\",\"y\"))])",
     "count(.items[?(literal(value(.v),\"x\"))])",
-    "count(.items[?(literal(@.v,\"x\") lixo)])"
+    "count(.items[?(literal(@.v,\"x\") lixo)])",
+    "count(.items->item)",
+    "count(.items[0]->item)",
+    "count(.items[?(@.id)]->item->item)",
+    "count(.items[?(@.id)]->itemX)",
+    "count(.items[?(@.id)] ->item)"
   ]
 }
