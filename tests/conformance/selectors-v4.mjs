@@ -12,6 +12,15 @@ export async function verifySelectorsV4(resolve) {
   for (const path of vectors.invalid) assert.equal(resolve(vectors.data, path), null, path);
   const tooDeep = '!('.repeat(65) + '@.id' + ')'.repeat(65);
   assert.equal(resolve(vectors.data, 'count(.items[?(' + tooDeep + ')])'), null, 'limite de profundidade');
+  // O limite permite 64 prefixos. A consulta inválida deve falhar antes de ler dados.
+  const atLimit = '!'.repeat(64) + '@.id';
+  assert.equal(resolve(vectors.data, 'count(.items[?(' + atLimit + ')])'), '3');
+  let reads = 0;
+  const observed = { get items() { reads += 1; return vectors.data.items; } };
+  for (const path of [...vectors.invalid, 'count(.items[?(' + tooDeep + ')])']) {
+    assert.equal(resolve(observed, path), null);
+  }
+  assert.equal(reads, 0, 'validação precisa preceder o percurso');
 }
 
 // A execução direta testa a fonte sem modificar os bundles versionados.
