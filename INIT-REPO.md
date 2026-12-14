@@ -132,7 +132,7 @@ Arquivos externos ao repositório NÃO DEVEM ser excluídos.
 
 # 6. Construção do `RCF.md`
 
-O `RCF.md` DEVE ser integralmente criado ou reescrito para:
+Para criar ou reorganizar o conjunto íntegro do RCF, aplique `./.ia.rules/scenarios/governance/rcf/scenario.md`. A entrada e os módulos em conjunto DEVEM:
 
 - aderir ao padrão de `./AGENTS.md`;
 - normatizar todo o projeto;
@@ -169,101 +169,27 @@ A remoção NÃO DEVE eliminar:
 
 # 7. `README.md`
 
-Um `README.md` DEVE existir na raiz.
-
-Quando inexistente, DEVE ser criado.
-
-Quando existente, DEVE ser refatorado somente quando necessário para cumprir este contrato.
-
-Ele DEVE ser ultrassucinto, informativo e não normativo.
+No bootstrap, crie o README quando ausente e revise o existente somente quando necessário. Preserve sua natureza informativa, não normativa. Para aplicar os critérios permanentes, siga a rota de `./.ia.rules/scenarios/governance/readme/scenario.md`. As âncoras abaixo conservam as entradas do bootstrap.
 
 ## 7.1 Descrição
 
-O início do README DEVE conter descrição compacta do repositório, adequada também ao campo **About** do GitHub.
-
-A descrição DEVE:
-
-- identificar claramente o projeto;
-- explicar sua finalidade;
-- evitar prolixidade;
-- não anunciar como implementado o que ainda for apenas planejado.
+Confira se a abertura permite preencher o About do projeto a partir de evidência.
 
 ## 7.2 Referências normativas
 
-O README DEVE conter links para:
-
-- `RCF.md`;
-- `AGENTS.md`.
-
-Cada link DEVE possuir explicação ultrassucinta:
-
-- `RCF.md`: normas, contratos e requisitos do projeto;
-- `AGENTS.md`: processo, precedência e modus operandi da IA no repositório.
+Verifique os links explicados para AGENTS e para a entrada efetiva do RCF.
 
 ## 7.3 Badges e indicadores
 
-O README DEVE conter badges ou indicadores adequados ao contexto do projeto.
-
-Eles DEVEM representar, quando aplicável:
-
-- validações do repositório;
-- status `pass` ou `fail`;
-- licença;
-- linguagens;
-- versões;
-- sistemas operacionais;
-- client-side;
-- server-side;
-- workers;
-- runtimes;
-- builds;
-- cobertura;
-- pacote;
-- release;
-- manutenção;
-- compatibilidade;
-- outros indicadores relevantes.
-
-Badges referentes a capacidades ainda não implementadas DEVEM ser:
-
-- omitidos;
-- ou identificados inequivocamente como planejados, pendentes ou não disponíveis.
-
-Nenhum badge DEVE indicar aprovação, cobertura, compatibilidade ou disponibilidade não verificada.
-
-O badge principal de validação DEVE apontar para o workflow ou mecanismo real correspondente quando este existir.
+Aplique a verificação de fontes e do badge principal prevista na rota de README.
 
 ## 7.4 Evolução dos badges
 
-O RCF DEVE normatizar que badges e indicadores do README:
-
-- DEVEM acompanhar a evolução do escopo;
-- DEVEM ser atualizados quando linguagens, runtimes, plataformas, builds, testes, licenças ou status mudarem;
-- NÃO DEVEM permanecer obsoletos;
-- NÃO DEVEM apresentar informação enganosa;
-- DEVEM ser removidos quando deixarem de representar o estado real.
+Registre no RCF a obrigação de manter os indicadores coerentes com a evolução do produto.
 
 ## 7.5 Autoria e licença
 
-Ao final, o README DEVE conter seção apropriada com:
-
-- nome do autor;
-- link para seu site;
-- e-mail, quando disponível e autorizado;
-- nome da licença;
-- link para o texto integral da licença;
-- texto ultrassucinto de licença ou atribuição comumente usado em cabeçalhos de código.
-
-A IA NÃO DEVE inventar:
-
-- nome;
-- e-mail;
-- site;
-- licença;
-- URL;
-- titularidade.
-
-Dados ausentes DEVEM ser recuperados do repositório ou registrados como pendência.
+Valide o crédito final e a licença à luz dos metadados e registre as pendências de identificação.
 
 # 8. Badges Antes da Implementação
 

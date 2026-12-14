@@ -13,6 +13,11 @@ const path = require("path");
 const ROOT_DIR = path.resolve(__dirname, "..", "..", "..", "..");
 const ZERO_SHA = "0000000000000000000000000000000000000000";
 
+/** Vincula o ZIP documental ao mesmo commit e versão do artefato do produto. */
+function documentationAsset(root, version, revision) {
+  return require("../../content-publication/scripts/documentation-portal").packageDocumentation(root, normalizeReleaseVersion(version), revision);
+}
+
 /** Representa parâmetro inválido do workflow sem confundir uso e falha de infraestrutura. */
 class UsageError extends Error {}
 
@@ -202,6 +207,7 @@ if (require.main === module) {
 }
 
 module.exports = {
+  documentationAsset,
   detectReleaseTrigger,
   finalizeRelease,
   inspectCommitForRelease,

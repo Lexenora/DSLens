@@ -102,8 +102,9 @@
   },
   "agentsUpstream": {
     "schema": 1,
-    "upstreamRepository": "jcempro/agents.md",
+    "upstreamRepository": "Axiotrel/agents.md",
     "predecessorRepositories": [
+      "jcempro/agents.md",
       "JeanCarloEM/agents.md"
     ]
   },
@@ -251,31 +252,41 @@
     "publish": "npm run shared:lifecycle:publish --",
     "release:publish": "npm run agent:release:publish --",
     "agent:workflows": "node .ia.rules/core/runtime/scripts/workflow-manager.js",
-    "agent:rcf:trace": "node .ia.rules/core/runtime/scripts/rcf-trace.js"
+    "agent:rcf:trace": "node .ia.rules/core/runtime/scripts/rcf-trace.js",
+    "agent:units": "node .ia.rules/core/runtime/scripts/unit-manager.js",
+    "agent:long-run": "node .ia.rules/core/runtime/scripts/long-running.js",
+    "agent:visual": "node .ia.rules/core/runtime/scripts/visual-evidence.js",
+    "agent:state": "node .ia.rules/core/runtime/scripts/state-manager.js",
+    "agent:editorial": "node .ia.rules/core/runtime/scripts/editorial-authoring.js",
+    "agent:spoken": "node .ia.rules/core/runtime/scripts/spoken-normalization.js"
   },
   "agentsGovernance": {
     "schema": 1,
     "managedScriptPrefixes": [
       "agent:",
+      "agents:",
       "shared:"
     ],
     "managedScripts": [
+      "update:agents"
+    ],
+    "installableScripts": [
       "build",
       "check",
       "clean",
       "dev-live",
+      "lint",
       "prepare",
       "publish",
       "release",
       "release:publish",
       "release:trigger",
-      "test",
-      "update:agents",
-      "agents:autoupdate",
-      "agents:update"
+      "test"
     ],
     "dependencies": [],
-    "optionalDependencies": []
+    "optionalDependencies": [],
+    "installedScripts": {},
+    "repositoryProfile": "consumer"
   },
   "devDependencies": {
     "esbuild": "^0.25.6",

@@ -10,12 +10,12 @@ const childProcess = require("child_process");
 const crypto = require("crypto");
 const fs = require("fs");
 const https = require("https");
-const os = require("os");
 const path = require("path");
 
 const { createZipFromDirectory, extractZip } = require("./archive");
-const { compareDistributionMaps, findInstalledDistributionMap, readDistributionMap } = require("./distribution-map");
+const { RELEASE_METADATA, compareDistributionMaps, findInstalledDistributionMap, readDistributionMap, readReleaseMetadata } = require("./distribution-map");
 const { applyTemplate } = require("./template-merge");
+const { assertRepositoryGit, assertRepositoryTarget, replaceRepositoryFile, resolveRepositoryBoundary } = require("./repository-boundary");
 const { FORMAT, MARKER, VERSION, convertLegacyLock, isCurrentLock } = require("../../update/migrations/v1-to-v2");
 
 const ROOT_DIR = path.resolve(__dirname, "..", "..", "..", "..");
@@ -27,8 +27,9 @@ const HANDOFF_RUNTIME_FORMAT = "agents-update-runtime/v1";
 const HANDOFF_STATE_ENV = "AGENTS_UPDATE_HANDOFF_STATE";
 const HANDOFF_KEY_ENV = "AGENTS_UPDATE_HANDOFF_KEY";
 const LEGACY_UPDATE_BRIDGE_CONDITION = "legacy-update-bridge";
-const MANAGED_EXTENSIONS = new Set([".js", ".json", ".md", ".py", ".ts", ".txt", ".yml", ".yaml"]);
+const MANAGED_EXTENSIONS = new Set([".js", ".json", ".md", ".py", ".toml", ".ts", ".txt", ".yml", ".yaml"]);
 const PACKAGE_RELATIVE_PATH = "package.json";
+const REPOSITORY_BOUNDARIES = new Map();
 const BOOTSTRAP_MANAGED = new Set([
   "AGENTS.md",
   ".ia.rules/core/contracts.md",
@@ -71,6 +72,15 @@ const LEGACY_MANAGED_FILES = new Set([
   "scripts/.ia.rules/update-agents.js",
   "scripts/lib/archive.js",
 ]);
+const RECOVERABLE_HANDOFF_RUNTIME = [
+  ".ia.rules/core/runtime/scripts/update-agents.js",
+  ".ia.rules/core/runtime/scripts/repository-boundary.js",
+  ".ia.rules/core/runtime/scripts/archive.js",
+  ".ia.rules/core/runtime/scripts/distribution-map.js",
+  ".ia.rules/core/runtime/scripts/template-merge.js",
+  ".ia.rules/core/update/migrations/v1-to-v2.js",
+];
+const LEGACY_SELF_CONTAINED_HANDOFF = "scripts/.agents/autoupdate.js";
 const LEGACY_MANAGED_ROOTS = [
   ".agents/core",
   ".agents/meta",
@@ -129,8 +139,13 @@ function executeUpdatePlan(parsed, rootDir, plan) {
   if (backupPath) {
     console.log(`Backup de divergencias locais: ${backupPath}`);
   }
+  const migratedExtensions = applyLegacyExtensionMigrations(rootDir, plan.extensionMigrations || []);
+  for (const migration of migratedExtensions) {
+    console.log(`Extensao legada preservada: ${migration.source} -> ${migration.target}`);
+  }
   applyPlan(rootDir, plan);
   commitAndPushNormativeUpdate(rootDir, plan);
+  verifyMaterialUpdate(rootDir, plan);
   console.log(`Governanca operacional atualizada de ${plan.source.label}.`);
   return plan;
 }
@@ -186,13 +201,16 @@ async function prepareReleaseHandoff(targetRoot, httpClient = defaultHttpClient,
   const source = await resolveRemoteSource(httpClient, canonicalTarget, options);
   const archive = await httpClient(source.archiveUrl, { binary: true });
   assertArchiveResponse(archive, source);
-  const handoffRoot = fs.mkdtempSync(path.join(os.tmpdir(), "agents-update-handoff-"));
+  const handoffCache = assertRepositoryTarget(repositoryBoundary(canonicalTarget), path.join(".ia.rules", "cache", "update-handoff"), { allowHardlink: true });
+  fs.mkdirSync(handoffCache, { recursive: true });
+  const handoffRoot = fs.mkdtempSync(path.join(handoffCache, "run-"));
   const releaseContainer = path.join(handoffRoot, "release");
   fs.mkdirSync(releaseContainer, { recursive: true });
   try {
     extractZip(archive.body, releaseContainer);
     const remoteRoot = discoverRemoteRoot(releaseContainer);
     const runtime = resolveReleaseRuntime(remoteRoot, releaseContainer);
+    if (runtime.recovery) console.warn(`Handoff recuperado: ${runtime.recovery}`);
     const key = crypto.randomBytes(32).toString("hex");
     const statePath = path.join(handoffRoot, "handoff-state.json");
     const payload = {
@@ -220,28 +238,66 @@ async function prepareReleaseHandoff(targetRoot, httpClient = defaultHttpClient,
 function resolveReleaseRuntime(remoteRoot, releaseRoot = remoteRoot) {
   const source = discoverGovernanceManifest(remoteRoot);
   const descriptor = source.raw && source.raw.handoff;
-  if (!descriptor || descriptor.format !== HANDOFF_RUNTIME_FORMAT || descriptor.schema !== 1 ||
-    !Array.isArray(descriptor.files) || descriptor.files.length === 0 || !descriptor.files.includes(descriptor.entry)) {
-    throw new Error("Release sem descritor de runtime de handoff valido.");
+  try {
+    if (!descriptor || descriptor.format !== HANDOFF_RUNTIME_FORMAT || descriptor.schema !== 1 ||
+      !Array.isArray(descriptor.files) || descriptor.files.length === 0 || !descriptor.files.includes(descriptor.entry)) {
+      throw new Error("Release sem descritor de runtime de handoff valido.");
+    }
+    const declared = new Map(source.manifest.files.map((entry) => [toPosixPath(safeRelativePath(entry.path)), entry]));
+    const runtimeHashes = {};
+    let entryPath = "";
+    for (const value of descriptor.files) {
+      const target = toPosixPath(safeRelativePath(value));
+      const manifestEntry = declared.get(target);
+      if (!manifestEntry || !manifestEntry.sha256) throw new Error(`Runtime de handoff nao manifestado: ${target}`);
+      const origin = safeRelativePath(manifestEntry.source || manifestEntry.path);
+      const absolute = path.join(source.baseRoot, origin);
+      if (!fs.existsSync(absolute) || !fs.statSync(absolute).isFile()) throw new Error(`Runtime de handoff ausente: ${target}`);
+      const actualHash = hashTextContent(fs.readFileSync(absolute));
+      if (actualHash !== String(manifestEntry.sha256).toLocaleLowerCase("en-US")) throw new Error(`Runtime de handoff divergente: ${target}`);
+      if (!isPathInside(releaseRoot, absolute)) throw new Error(`Runtime fora da release: ${target}`);
+      runtimeHashes[toPosixPath(path.relative(releaseRoot, absolute))] = actualHash;
+      if (target === descriptor.entry) entryPath = fs.realpathSync(absolute);
+    }
+    if (!entryPath) throw new Error("Entrypoint de handoff ausente.");
+    return { entryPath, runtimeHashes };
+  } catch (error) {
+    if (/divergente|fora da release/iu.test(String(error.message || ""))) throw error;
+    return reconstructReleaseRuntime(source, releaseRoot, error.message);
   }
-  const declared = new Map(source.manifest.files.map((entry) => [toPosixPath(safeRelativePath(entry.path)), entry]));
+}
+
+/** Reconstrói somente o runtime transitivo canônico existente no mesmo artefato fixado, sem executar código remoto adicional. */
+function reconstructReleaseRuntime(source, releaseRoot, reason) {
   const runtimeHashes = {};
   let entryPath = "";
-  for (const value of descriptor.files) {
-    const target = toPosixPath(safeRelativePath(value));
-    const manifestEntry = declared.get(target);
-    if (!manifestEntry || !manifestEntry.sha256) throw new Error(`Runtime de handoff nao manifestado: ${target}`);
-    const origin = safeRelativePath(manifestEntry.source || manifestEntry.path);
-    const absolute = path.join(source.baseRoot, origin);
-    if (!fs.existsSync(absolute) || !fs.statSync(absolute).isFile()) throw new Error(`Runtime de handoff ausente: ${target}`);
+  let canonicalComplete = true;
+  for (const relativePath of RECOVERABLE_HANDOFF_RUNTIME) {
+    const absolute = path.join(source.baseRoot, safeRelativePath(relativePath));
+    if (!fs.existsSync(absolute) || !fs.statSync(absolute).isFile() || !isPathInside(releaseRoot, absolute)) {
+      canonicalComplete = false;
+      break;
+    }
     const actualHash = hashTextContent(fs.readFileSync(absolute));
-    if (actualHash !== String(manifestEntry.sha256).toLocaleLowerCase("en-US")) throw new Error(`Runtime de handoff divergente: ${target}`);
-    if (!isPathInside(releaseRoot, absolute)) throw new Error(`Runtime fora da release: ${target}`);
     runtimeHashes[toPosixPath(path.relative(releaseRoot, absolute))] = actualHash;
-    if (target === descriptor.entry) entryPath = fs.realpathSync(absolute);
+    if (relativePath === RECOVERABLE_HANDOFF_RUNTIME[0]) entryPath = fs.realpathSync(absolute);
   }
-  if (!entryPath) throw new Error("Entrypoint de handoff ausente.");
-  return { entryPath, runtimeHashes };
+  if (canonicalComplete) return { entryPath, recovery: "runtime-canônico reconstruído do artefato fixado", runtimeHashes };
+
+  const bridgeEntry = source.manifest.files.find((entry) => toPosixPath(entry.path) === LEGACY_SELF_CONTAINED_HANDOFF);
+  const bridgePath = path.join(source.baseRoot, LEGACY_SELF_CONTAINED_HANDOFF);
+  if (bridgeEntry && fs.existsSync(bridgePath) && fs.statSync(bridgePath).isFile() && isPathInside(releaseRoot, bridgePath)) {
+    const actualHash = hashTextContent(fs.readFileSync(bridgePath));
+    if (bridgeEntry.sha256 && actualHash !== String(bridgeEntry.sha256).toLocaleLowerCase("en-US")) {
+      throw new Error(`Runtime de handoff divergente: ${LEGACY_SELF_CONTAINED_HANDOFF}`);
+    }
+    return {
+      entryPath: fs.realpathSync(bridgePath),
+      recovery: "bridge legado autocontido e manifestado",
+      runtimeHashes: { [toPosixPath(path.relative(releaseRoot, bridgePath))]: actualHash },
+    };
+  }
+  throw new Error(`${reason} Recuperacao de handoff indisponivel: runtime canônico e bridge legado ausentes.`);
 }
 
 /** Executa resumeFromHandoff no fluxo deste módulo; centraliza contrato reutilizável e preserva validações do chamador. */
@@ -255,12 +311,14 @@ function resumeFromHandoff(statePath, options = {}) {
   const previousLock = readUpdateLock(payload.targetRoot);
   const changes = compareRemoteFiles(payload.targetRoot, remoteFiles, previousLock);
   const distributionTransition = planDistributionTransition(payload.targetRoot, payload.governanceRoot);
+  const extensionMigrations = planLegacyExtensionMigrations(payload.targetRoot, remoteFiles);
   const lock = createUpdateLock(payload.source, remoteFiles, changes);
   if (distributionTransition) lock.distributionMap = distributionTransition;
   const plan = {
-    changed: changes.some((change) => change.action !== "unchanged"),
+    changed: changes.some((change) => change.action !== "unchanged") || extensionMigrations.length > 0,
     changes,
     distributionTransition,
+    extensionMigrations,
     remoteRoot: payload.releaseRoot,
     source: payload.source,
     lock,
@@ -282,7 +340,11 @@ function verifyHandoffState(statePath, key, currentScript = __filename) {
   const releaseRoot = realDirectory(payload.releaseRoot, "releaseRoot");
   const governanceRoot = realDirectory(payload.governanceRoot, "governanceRoot");
   const targetRoot = realDirectory(payload.targetRoot, "targetRoot");
-  if (releaseRoot === targetRoot || isPathInside(targetRoot, releaseRoot) || isPathInside(releaseRoot, targetRoot)) throw new Error("Roots de release e target nao estao segregados.");
+  if (releaseRoot === targetRoot || isPathInside(releaseRoot, targetRoot)) throw new Error("Roots de release e target nao estao segregados.");
+  if (isPathInside(targetRoot, releaseRoot)) {
+    const authorizedCache = path.join(targetRoot, ".ia.rules", "cache", "update-handoff");
+    if (!isPathInside(authorizedCache, releaseRoot)) throw new Error("Release de handoff aninhada fora do cache autorizado.");
+  }
   const canonicalState = fs.realpathSync(statePath);
   if (!isPathInside(path.dirname(canonicalState), releaseRoot)) throw new Error("Estado e release nao pertencem ao mesmo handoff temporario.");
   if (!isPathInside(releaseRoot, governanceRoot)) throw new Error("Raiz de governanca fora da release.");
@@ -333,7 +395,9 @@ async function buildUpdatePlan(rootDir, httpClient = defaultHttpClient, options 
   const source = await resolveRemoteSource(httpClient, rootDir, options);
   const archive = await httpClient(source.archiveUrl, { binary: true });
   assertArchiveResponse(archive, source);
-  const tempRoot = fs.mkdtempSync(path.join(os.tmpdir(), "agents-update-"));
+  const updateCache = assertRepositoryTarget(repositoryBoundary(rootDir), path.join(".ia.rules", "cache", "update-plan"), { allowHardlink: true });
+  fs.mkdirSync(updateCache, { recursive: true });
+  const tempRoot = fs.mkdtempSync(path.join(updateCache, "run-"));
 
   try {
     extractZip(archive.body, tempRoot);
@@ -342,13 +406,15 @@ async function buildUpdatePlan(rootDir, httpClient = defaultHttpClient, options 
     const previousLock = readUpdateLock(rootDir);
     const changes = compareRemoteFiles(rootDir, remoteFiles, previousLock);
     const distributionTransition = planDistributionTransition(rootDir, remoteRoot);
+    const extensionMigrations = planLegacyExtensionMigrations(rootDir, remoteFiles);
     const lock = createUpdateLock(source, remoteFiles, changes);
     if (distributionTransition) lock.distributionMap = distributionTransition;
 
     return {
-      changed: changes.some((change) => change.action !== "unchanged"),
+      changed: changes.some((change) => change.action !== "unchanged") || extensionMigrations.length > 0,
       changes,
       distributionTransition,
+      extensionMigrations,
       remoteRoot,
       source,
       lock,
@@ -474,10 +540,14 @@ function githubCliJsonResponse(url) {
 /** Executa selectReleaseZipAsset no fluxo deste módulo; centraliza contrato reutilizável e preserva validações do chamador. */
 function selectReleaseZipAsset(release) {
   const assets = Array.isArray(release && release.assets) ? release.assets : [];
-  const candidates = assets.filter((asset) => {
-    const name = String(asset.name || "").toLocaleLowerCase("en-US");
-    return name.endsWith(".zip") && asset.browser_download_url;
-  });
+  const canonicalName = `agents-${release.tag_name}.zip`;
+  const canonical = assets.filter(asset => asset.name === canonicalName);
+  if (canonical.length === 1 && canonical[0].browser_download_url) return canonical[0];
+  if (canonical.length) throw new Error("Anexo normativo da tag duplicado ou sem URL.");
+
+  const documents = assets.filter(asset => /^documentation-v.+\.(?:zip|pkzip)$/iu.test(asset.name));
+  const candidates = assets.filter(asset => /\.zip$/iu.test(asset.name) && asset.browser_download_url && !documents.includes(asset));
+  if (!candidates.length && documents.length) throw new Error("Release contém documentação sem ZIP normativo.");
 
   if (candidates.length > 1) {
     throw new Error("Release latest possui múltiplos ZIPs normativos possíveis.");
@@ -579,7 +649,9 @@ function discoverGovernanceManifest(remoteRoot) {
   for (const candidate of candidates) {
     if (!fs.existsSync(candidate.filePath)) continue;
     const raw = JSON.parse(fs.readFileSync(candidate.filePath, "utf8"));
-    return { ...candidate, manifest: parseGovernanceManifest(raw, candidate.label), raw };
+    const manifest = parseGovernanceManifest(raw, candidate.label);
+    const metadata = readReleaseMetadata(candidate.baseRoot, raw);
+    return { ...candidate, manifest: metadata ? parseGovernanceManifest({ canonicalUpdate: metadata }, candidate.label) : manifest, raw };
   }
   throw new Error("Manifesto remoto de atualizacao ausente.");
 }
@@ -657,7 +729,8 @@ function addRemoteFile(files, remoteRoot, relativePath, targetRelativePath = rel
     throw new Error(`Arquivo normativo remoto ausente: ${toPosixPath(safeRel)}`);
   }
 
-  if (!MANAGED_EXTENSIONS.has(path.extname(sourcePath).toLocaleLowerCase("en-US"))) {
+  if (!MANAGED_EXTENSIONS.has(path.extname(sourcePath).toLocaleLowerCase("en-US")) &&
+    !(toPosixPath(safeRel) === RELEASE_METADATA.version && toPosixPath(targetRelativePath) === RELEASE_METADATA.version)) {
     throw new Error(`Tipo normativo não permitido: ${toPosixPath(safeRel)}`);
   }
 
@@ -677,27 +750,41 @@ function addRemoteFile(files, remoteRoot, relativePath, targetRelativePath = rel
 function compareRemoteFiles(rootDir, remoteFiles, previousLock = null) {
   const changes = [];
   const remotePaths = new Set(remoteFiles.map((entry) => toPosixPath(entry.relativePath)));
+  const relativePaths = remoteFiles.map((entry) => toPosixPath(entry.relativePath));
+  const committedBases = readGitBlobs(rootDir, relativePaths.map((relativePath) => `HEAD:${relativePath}`));
+  const indexedBases = readGitBlobs(rootDir, relativePaths.map((relativePath) => `:${relativePath}`));
 
-  for (const entry of remoteFiles) {
+  for (const [position, entry] of remoteFiles.entries()) {
     const localPath = path.join(rootDir, entry.relativePath);
     const localContent = fs.existsSync(localPath) ? fs.readFileSync(localPath) : null;
     const applied = resolveManagedContent(entry, localContent);
+    const committedBase = committedBases[position];
+    const indexedBase = indexedBases[position];
+    const committed = resolveManagedContent(entry, committedBase || localContent);
+    const indexed = resolveManagedContent(entry, indexedBase || committedBase || localContent);
     const content = applied.content;
     const same = localContent && hashTextContent(localContent) === hashTextContent(content);
+    const committedSame = committedBase && hashTextContent(committedBase) === hashTextContent(committed.content);
     changes.push({
-      action: same ? "unchanged" : localContent ? "update" : "add",
+      action: same && committedSame ? "unchanged" : localContent ? "update" : "add",
+      commitContent: committed.content,
       content,
+      indexContent: indexed.content,
       kind: entry.kind,
+      remoteContent: entry.content,
+      remoteDescriptor: entry.descriptor,
       relativePath: entry.relativePath,
       rollback: applied.rollback,
     });
   }
 
-  for (const localRel of listManagedCleanupPaths(rootDir, previousLock)) {
+  for (const localRel of listManagedCleanupPaths(rootDir, previousLock, remotePaths)) {
     if (toPosixPath(localRel) !== toPosixPath(LOCK_FILE) && toPosixPath(localRel) !== PACKAGE_RELATIVE_PATH &&
       !remotePaths.has(toPosixPath(localRel)) && fs.existsSync(path.join(rootDir, localRel))) {
       changes.push({
         action: "remove",
+        commitContent: null,
+        indexContent: null,
         relativePath: localRel,
       });
     }
@@ -733,13 +820,85 @@ function listPreviouslyManagedFiles(lock) {
 }
 
 /** Executa listManagedCleanupPaths no fluxo deste módulo; centraliza contrato reutilizável e preserva validações do chamador. */
-function listManagedCleanupPaths(rootDir, lock) {
+function listManagedCleanupPaths(rootDir, lock, remotePaths = new Set()) {
+  const preserved = preservedDistributionPaths(rootDir);
   return [...new Set([
     ...BOOTSTRAP_MANAGED,
     ...LEGACY_MANAGED_FILES,
-    ...listLegacyManagedTreeFiles(rootDir),
+    ...listLegacyManagedTreeFiles(rootDir).filter((relativePath) => {
+      const normalized = toPosixPath(relativePath);
+      if (!normalized.startsWith(".agents/")) return false;
+      return remotePaths.has(`.ia.rules/${normalized.slice(".agents/".length)}`);
+    }),
     ...listPreviouslyManagedFiles(lock),
-  ])].filter((relativePath) => !isLocalExtensionPath(relativePath) && toPosixPath(relativePath).toLocaleLowerCase("en-US") !== "agents.local.md");
+  ])].filter((relativePath) => !isLocalExtensionPath(relativePath) &&
+    toPosixPath(relativePath).toLocaleLowerCase("en-US") !== "agents.local.md" &&
+    !isPreservedDistributionPath(relativePath, preserved));
+}
+
+/** Recupera paths locais/extensíveis declarados pelo mapa instalado sem atribuir-lhes autoria gerenciada. */
+function preservedDistributionPaths(rootDir) {
+  try {
+    const map = findInstalledDistributionMap(rootDir);
+    if (!map || !Array.isArray(map.entries)) return [];
+    return map.entries.filter((entry) => entry.property === "local" || entry.property === "extension" ||
+      entry.updatePolicy === "preserve-local" || entry.removalPolicy === "preserve")
+      .map((entry) => toPosixPath(entry.path));
+  } catch {
+    return [];
+  }
+}
+
+/** Testa path ou descendente de diretório preservado conforme declaração histórica. */
+function isPreservedDistributionPath(relativePath, preserved) {
+  const normalized = toPosixPath(relativePath).toLocaleLowerCase("en-US");
+  return preserved.some((entry) => {
+    const declared = toPosixPath(entry).toLocaleLowerCase("en-US");
+    return declared.endsWith("/") ? normalized.startsWith(declared) : normalized === declared;
+  });
+}
+
+/** Lê uma camada Git sem alterar index ou worktree; ausência legítima retorna null. */
+function readGitBlob(rootDir, spec) {
+  return readGitBlobs(rootDir, [spec])[0];
+}
+
+/** Lê blobs Git em lote, preservando bytes e a ordem dos specs; ausência legítima retorna null. */
+function readGitBlobs(rootDir, specs) {
+  if (!specs.length) return [];
+  if (specs.some((spec) => /[\r\n]/u.test(String(spec)))) throw new Error("SPEC_GIT_INVALIDO");
+  assertRepositoryGit(repositoryBoundary(rootDir), ["cat-file", "--batch"]);
+  const result = childProcess.spawnSync("git", ["-C", rootDir, "cat-file", "--batch"], {
+    encoding: null,
+    input: Buffer.from(`${specs.join("\n")}\n`, "utf8"),
+    maxBuffer: 64 * 1024 * 1024,
+    windowsHide: true,
+  });
+  if (result.error || result.status !== 0) {
+    throw new Error(`git cat-file --batch falhou: ${result.error ? result.error.message : Buffer.from(result.stderr || "").toString("utf8")}`);
+  }
+  const output = Buffer.from(result.stdout);
+  const blobs = [];
+  let offset = 0;
+  for (const spec of specs) {
+    const end = output.indexOf(10, offset);
+    if (end < 0) throw new Error(`RESPOSTA_GIT_LOTE_TRUNCADA:${spec}`);
+    const header = output.subarray(offset, end).toString("utf8");
+    offset = end + 1;
+    if (header.endsWith(" missing")) {
+      blobs.push(null);
+      continue;
+    }
+    const match = /^[a-f0-9]{40,64}\s+blob\s+(\d+)$/u.exec(header);
+    if (!match) throw new Error(`RESPOSTA_GIT_LOTE_INVALIDA:${spec}`);
+    const size = Number(match[1]);
+    if (!Number.isSafeInteger(size) || size < 0 || offset + size >= output.length) throw new Error(`RESPOSTA_GIT_LOTE_TRUNCADA:${spec}`);
+    blobs.push(Buffer.from(output.subarray(offset, offset + size)));
+    offset += size;
+    if (output[offset] !== 10) throw new Error(`RESPOSTA_GIT_LOTE_INVALIDA:${spec}`);
+    offset += 1;
+  }
+  return blobs;
 }
 
 /** Varre namespaces estruturais que eram integralmente gerenciados antes de .ia.rules. */
@@ -762,6 +921,121 @@ function listLegacyManagedTreeFiles(rootDir) {
     }
   }
   return result.sort((a, b) => a.localeCompare(b, "en"));
+}
+
+/** Planeja a realocação conservativa de extensões reconhecidas em raízes predecessoras. */
+function planLegacyExtensionMigrations(rootDir, remoteFiles = []) {
+  const remotePaths = new Set(remoteFiles.map((entry) => toPosixPath(entry.relativePath)));
+  const roots = [
+    [".agents/hooks", ".ia.rules/hooks"],
+    [".agents/local", ".ia.rules/local"],
+    ["scripts/.agents/hooks", ".ia.rules/hooks"],
+    ["scripts/.agents/local", ".ia.rules/local"],
+  ];
+  const candidates = [];
+  for (const [sourceRoot, targetRoot] of roots) {
+    const absoluteSource = path.join(rootDir, sourceRoot);
+    if (!fs.existsSync(absoluteSource) || !fs.statSync(absoluteSource).isDirectory()) continue;
+    for (const source of listTreeFiles(absoluteSource)) {
+      const suffix = toPosixPath(path.relative(absoluteSource, source));
+      candidates.push({ source: toPosixPath(path.relative(rootDir, source)), target: toPosixPath(path.posix.join(targetRoot, suffix)) });
+    }
+  }
+  for (const source of [".agents/agents.local.md", "scripts/.agents/agents.local.md"]) {
+    if (fs.existsSync(path.join(rootDir, source)) && fs.statSync(path.join(rootDir, source)).isFile()) {
+      candidates.push({ source, target: "agents.local.md" });
+    }
+  }
+  for (const source of listLegacyManagedTreeFiles(rootDir)) {
+    const normalized = toPosixPath(source);
+    const canonical = normalized.startsWith(".agents/") ? `.ia.rules/${normalized.slice(".agents/".length)}` : "";
+    if (!canonical || remotePaths.has(canonical) || LEGACY_MANAGED_FILES.has(normalized)) continue;
+    candidates.push({ source: normalized, target: `.ia.rules/local/inherited/${normalized}` });
+  }
+
+  const uniqueBySource = new Map();
+  for (const entry of candidates) {
+    if (!uniqueBySource.has(entry.source)) uniqueBySource.set(entry.source, entry);
+  }
+  const unique = [...uniqueBySource.values()];
+  return unique.map((entry) => {
+    const content = fs.readFileSync(path.join(rootDir, safeRelativePath(entry.source)));
+    const intended = path.join(rootDir, safeRelativePath(entry.target));
+    let target = entry.target;
+    let collision = false;
+    if (fs.existsSync(intended) && hashBuffer(fs.readFileSync(intended)) !== hashBuffer(content)) {
+      collision = true;
+      const inherited = path.posix.join(".ia.rules/local/inherited", entry.source);
+      target = `${inherited}.${hashBuffer(content).slice(0, 12)}`;
+    }
+    const targetPath = path.join(rootDir, safeRelativePath(target));
+    if (fs.existsSync(targetPath) && hashBuffer(fs.readFileSync(targetPath)) === hashBuffer(content)) {
+      return { ...entry, collision, content, target, targetExists: true };
+    }
+    return { ...entry, collision, content, target, targetExists: false };
+  }).sort((a, b) => a.source.localeCompare(b.source, "en"));
+}
+
+/** Lista arquivos regulares sem seguir links; links locais desconhecidos permanecem intocados para classificação. */
+function listTreeFiles(rootDir) {
+  const files = [];
+  const pending = [rootDir];
+  while (pending.length) {
+    const current = pending.pop();
+    for (const entry of fs.readdirSync(current, { withFileTypes: true })) {
+      const absolute = path.join(current, entry.name);
+      if (entry.isSymbolicLink()) continue;
+      if (entry.isDirectory()) pending.push(absolute);
+      else if (entry.isFile()) files.push(absolute);
+    }
+  }
+  return files.sort((a, b) => a.localeCompare(b, "en"));
+}
+
+/** Aplica migrações locais com rollback em memória e registra origem/hash sem alterar o conteúdo herdado. */
+function applyLegacyExtensionMigrations(rootDir, migrations) {
+  if (!migrations.length) return [];
+  const created = [];
+  const removed = [];
+  const manifestPath = path.join(rootDir, ".ia.rules", "local", "inherited", "extensions.json");
+  const previousManifest = fs.existsSync(manifestPath) ? fs.readFileSync(manifestPath) : null;
+  try {
+    for (const migration of migrations) {
+      const source = assertRepositoryTarget(repositoryBoundary(rootDir), safeRelativePath(migration.source), { allowHardlink: true });
+      const target = assertRepositoryTarget(repositoryBoundary(rootDir), safeRelativePath(migration.target), { allowHardlink: true });
+      if (!migration.targetExists) {
+        replaceRepositoryFile(repositoryBoundary(rootDir), migration.target, migration.content);
+        created.push(target);
+      }
+      if (hashBuffer(fs.readFileSync(target)) !== hashBuffer(migration.content)) throw new Error(`MIGRACAO_EXTENSAO_DIVERGENTE:${migration.source}`);
+      removed.push({ content: migration.content, source });
+      fs.rmSync(source, { force: true });
+      removeEmptyLegacyParents(rootDir, path.dirname(source));
+    }
+    const previous = previousManifest ? JSON.parse(previousManifest.toString("utf8")) : { schema: 1, entries: [] };
+    const bySource = new Map((Array.isArray(previous.entries) ? previous.entries : []).map((entry) => [entry.source, entry]));
+    for (const migration of migrations) {
+      bySource.set(migration.source, {
+        collision: migration.collision,
+        inherited: true,
+        sha256: hashBuffer(migration.content),
+        source: migration.source,
+        target: migration.target,
+      });
+    }
+    fs.mkdirSync(path.dirname(manifestPath), { recursive: true });
+    replaceRepositoryFile(repositoryBoundary(rootDir), path.relative(rootDir, manifestPath), `${JSON.stringify({ schema: 1, entries: [...bySource.values()].sort((a, b) => a.source.localeCompare(b.source, "en")) }, null, 2)}\n`);
+    return migrations;
+  } catch (error) {
+    for (const entry of removed.reverse()) {
+      fs.mkdirSync(path.dirname(entry.source), { recursive: true });
+      replaceRepositoryFile(repositoryBoundary(rootDir), path.relative(rootDir, entry.source), entry.content);
+    }
+    for (const target of created.reverse()) fs.rmSync(target, { force: true });
+    if (previousManifest) replaceRepositoryFile(repositoryBoundary(rootDir), path.relative(rootDir, manifestPath), previousManifest);
+    else fs.rmSync(manifestPath, { force: true });
+    throw error;
+  }
 }
 
 /** Executa backupDivergentManagedFiles no fluxo deste módulo; centraliza contrato reutilizável e preserva validações do chamador. */
@@ -788,8 +1062,11 @@ function backupDivergentManagedFiles(rootDir, plan, options = {}) {
   const repository = sanitizeBackupName(path.basename(rootDir)) || "repository";
   const version = sanitizeBackupName(plan.source && plan.source.ref) || "unknown";
   const backupRoot = options.backupRoot || path.join(rootDir, "agents-governance-backups");
+  assertRepositoryTarget(repositoryBoundary(rootDir), backupRoot, { allowHardlink: true });
   const dayRoot = path.join(backupRoot, day);
-  const stagingRoot = fs.mkdtempSync(path.join(os.tmpdir(), "agents-governance-backup-stage-"));
+  const stagingBase = assertRepositoryTarget(repositoryBoundary(rootDir), path.join(backupRoot, ".staging"), { allowHardlink: true });
+  fs.mkdirSync(stagingBase, { recursive: true });
+  const stagingRoot = fs.mkdtempSync(path.join(stagingBase, "run-"));
   const targetZip = path.join(dayRoot, `agents-update-${repository}-${version}-${instant}.zip`);
 
   try {
@@ -829,11 +1106,29 @@ function mergePackageManifest(localContent, remoteContent) {
   const merged = { ...localPackage };
   const localScripts = localPackage.scripts && typeof localPackage.scripts === "object" ? localPackage.scripts : {};
   const remoteScripts = remotePackage.scripts && typeof remotePackage.scripts === "object" ? remotePackage.scripts : {};
+  const previousGovernance = localPackage["agentsGovernance"] && typeof localPackage["agentsGovernance"] === "object"
+    ? localPackage["agentsGovernance"]
+    : {};
+  const previousInstalled = previousGovernance.installedScripts && typeof previousGovernance.installedScripts === "object"
+    ? previousGovernance.installedScripts
+    : {};
+  const installedScripts = {};
 
   merged.scripts = { ...localScripts };
   for (const [name, command] of Object.entries(remoteScripts)) {
     if (isManagedScriptName(name, policy)) {
       merged.scripts[name] = command;
+    }
+  }
+  for (const name of policy.installableScripts) {
+    const remoteCommand = remoteScripts[name];
+    if (typeof remoteCommand !== "string") throw new Error(`Script instalavel ausente no pacote distribuido: ${name}.`);
+    const localCommand = localScripts[name];
+    const previousHash = String(previousInstalled[name] || "");
+    const localHash = typeof localCommand === "string" ? hashTextContent(Buffer.from(localCommand, "utf8")) : "";
+    if (typeof localCommand !== "string" || (previousHash && localHash === previousHash)) {
+      merged.scripts[name] = remoteCommand;
+      installedScripts[name] = hashTextContent(Buffer.from(remoteCommand, "utf8"));
     }
   }
 
@@ -843,7 +1138,14 @@ function mergePackageManifest(localContent, remoteContent) {
     /^[A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+$/u.test(String(remotePackage["agentsUpstream"].upstreamRepository || ""))) {
     merged["agentsUpstream"] = remotePackage["agentsUpstream"];
   }
-  merged["agentsGovernance"] = policy;
+  merged["agentsGovernance"] = {
+    ...policy,
+    installedScripts,
+    repositoryProfile: previousGovernance.repositoryProfile === "canonical-constructor" ? "canonical-constructor" : "consumer",
+    ...(typeof previousGovernance.productVerifyScript === "string" && previousGovernance.productVerifyScript.trim()
+      ? { productVerifyScript: previousGovernance.productVerifyScript.trim() }
+      : {}),
+  };
   return Buffer.from(`${JSON.stringify(merged, null, 2)}\n`, "utf8");
 }
 
@@ -873,6 +1175,7 @@ function readGovernancePolicy(remotePackage) {
     schema: 1,
     managedScriptPrefixes: policy.managedScriptPrefixes.map(String),
     managedScripts: policy.managedScripts.map(String),
+    installableScripts: Array.isArray(policy.installableScripts) ? policy.installableScripts.map(String) : [],
     dependencies: policy.dependencies.map(String),
     optionalDependencies: policy.optionalDependencies.map(String),
   };
@@ -908,7 +1211,9 @@ function isRecognizedLegacyGovernanceFile(relativePath) {
 
 /** Executa applyPlan no fluxo deste módulo; centraliza contrato reutilizável e preserva validações do chamador. */
 function applyPlan(rootDir, plan) {
-  const backupRoot = fs.mkdtempSync(path.join(os.tmpdir(), "agents-update-backup-"));
+  const transactionCache = assertRepositoryTarget(repositoryBoundary(rootDir), path.join(".ia.rules", "cache", "update-transaction"), { allowHardlink: true });
+  fs.mkdirSync(transactionCache, { recursive: true });
+  const backupRoot = fs.mkdtempSync(path.join(transactionCache, "run-"));
   const touched = [];
   const lockTarget = path.join(rootDir, LOCK_FILE);
   try {
@@ -933,23 +1238,22 @@ function applyPlan(rootDir, plan) {
   }
 }
 
-/** Executa applyTransactionalChange no fluxo deste módulo; centraliza contrato reutilizável e preserva validações do chamador. */
+/** Preserva bytes/modo para rollback e troca/remove só a entrada local validada, sem escrever em aliases. */
 function applyTransactionalChange(rootDir, backupRoot, change, touched) {
-  const target = path.join(rootDir, change.relativePath);
+  const target = assertRepositoryTarget(repositoryBoundary(rootDir), change.relativePath, { allowHardlink: true });
   const backup = path.join(backupRoot, change.relativePath);
   const existed = fs.existsSync(target);
   if (existed) {
     fs.mkdirSync(path.dirname(backup), { recursive: true });
     fs.copyFileSync(target, backup);
   }
-  touched.push({ backup, existed, relativePath: change.relativePath });
+  touched.push({ backup, existed, mode: existed ? fs.statSync(target).mode : null, relativePath: change.relativePath });
   if (change.action === "remove") {
     fs.rmSync(target, { force: true });
     removeEmptyLegacyParents(rootDir, path.dirname(target));
     return;
   }
-  fs.mkdirSync(path.dirname(target), { recursive: true });
-  fs.writeFileSync(target, change.content);
+  replaceRepositoryFile(repositoryBoundary(rootDir), change.relativePath, change.content);
 }
 
 /** Remove somente diretórios vazios dos dois namespaces legados oficialmente reconhecidos. */
@@ -967,17 +1271,45 @@ function removeEmptyLegacyParents(rootDir, startPath) {
   }
 }
 
-/** Executa restoreTransactionalChanges no fluxo deste módulo; centraliza contrato reutilizável e preserva validações do chamador. */
+/** Restaura em ordem inversa por substituição privada; cópia sobre inode existente propagaria efeitos a snapshots. */
 function restoreTransactionalChanges(rootDir, backupRoot, touched) {
   for (const entry of [...touched].reverse()) {
-    const target = path.join(rootDir, entry.relativePath);
+    const target = assertRepositoryTarget(repositoryBoundary(rootDir), entry.relativePath, { allowHardlink: true });
     if (entry.existed) {
-      fs.mkdirSync(path.dirname(target), { recursive: true });
-      fs.copyFileSync(entry.backup, target);
+      replaceRepositoryFile(repositoryBoundary(rootDir), entry.relativePath, fs.readFileSync(entry.backup), entry.mode);
     } else {
       fs.rmSync(target, { force: true });
     }
   }
+}
+
+/** Verifica independentemente worktree, HEAD, index, lock e migrações após a finalização. */
+function verifyMaterialUpdate(rootDir, plan) {
+  const relativePaths = plan.changes.map((change) => toPosixPath(change.relativePath));
+  const committedFiles = readGitBlobs(rootDir, relativePaths.map((relativePath) => `HEAD:${relativePath}`));
+  const indexedFiles = readGitBlobs(rootDir, relativePaths.map((relativePath) => `:${relativePath}`));
+  for (const [position, change] of plan.changes.entries()) {
+    const target = path.join(rootDir, change.relativePath);
+    const worktree = fs.existsSync(target) && fs.statSync(target).isFile() ? fs.readFileSync(target) : null;
+    const expected = change.action === "remove" ? null : change.content;
+    const expectedCommit = change.action === "remove" ? null : change.commitContent === undefined ? expected : change.commitContent;
+    const expectedIndex = change.action === "remove" ? null : change.indexContent === undefined ? expected : change.indexContent;
+    if (!buffersEquivalent(worktree, expected)) throw new Error(`VALIDACAO_FINAL_WORKTREE_DIVERGENTE:${change.relativePath}`);
+    const committed = committedFiles[position];
+    if (!buffersEquivalent(committed, expectedCommit)) throw new Error(`VALIDACAO_FINAL_HEAD_DIVERGENTE:${change.relativePath}`);
+    const indexed = indexedFiles[position];
+    if (!buffersEquivalent(indexed, expectedIndex)) throw new Error(`VALIDACAO_FINAL_INDEX_DIVERGENTE:${change.relativePath}`);
+  }
+  const lock = readUpdateLock(rootDir);
+  if (!lock || !isCurrentLock(lock)) throw new Error("VALIDACAO_FINAL_LOCK_INVALIDO");
+  for (const migration of plan.extensionMigrations || []) {
+    const source = path.join(rootDir, migration.source);
+    const target = path.join(rootDir, migration.target);
+    if (fs.existsSync(source) || !fs.existsSync(target) || hashBuffer(fs.readFileSync(target)) !== hashBuffer(migration.content)) {
+      throw new Error(`VALIDACAO_FINAL_EXTENSAO_DIVERGENTE:${migration.source}`);
+    }
+  }
+  return true;
 }
 
 /** Executa commitAndPushNormativeUpdate no fluxo deste módulo; centraliza contrato reutilizável e preserva validações do chamador. */
@@ -991,34 +1323,255 @@ function commitAndPushNormativeUpdate(rootDir, plan) {
     return;
   }
 
-  const upstream = resolveUpstream(rootDir);
-  assertNoPendingLocalCommits(rootDir, upstream);
-  // FIX-BUG: consumidor pode ignorar .ia.rules; paths gerenciados validados pelo manifesto devem ser staged mesmo assim.
-  runGit(rootDir, ["add", "-f", "--", ...paths]);
-
-  const staged = runGit(rootDir, ["diff", "--cached", "--name-only"]).stdout
-    .trim()
-    .split(/\r?\n/u)
-    .filter(Boolean)
-    .map(toPosixPath);
-  const allowed = new Set(paths.map(toPosixPath));
-  const invalid = staged.filter((entry) => !allowed.has(entry));
-
-  if (invalid.length > 0) {
-    throw new Error(`Staging normativo contem path proibido: ${invalid.join(", ")}`);
+  const branch = currentBranchName(rootDir);
+  if (!branch) throw new Error("BRANCH_ATUAL_AUSENTE");
+  let upstream = resolveUpstream(rootDir);
+  if (upstream) {
+    const configuredRemote = runGit(rootDir, ["config", "--get", `branch.${branch}.remote`]).stdout.trim() || "origin";
+    runGit(rootDir, ["fetch", configuredRemote]);
+    upstream = resolveUpstream(rootDir);
   }
+  const head = runGit(rootDir, ["rev-parse", "HEAD"]).stdout.trim();
+  const message = `ajuste: sincroniza governanca ${plan.source.ref}`;
+  const localChanges = commitChangesForParent(rootDir, plan, paths, head, false);
+  const localCommit = createPlumbingCommit(rootDir, head, localChanges, message);
+  runGit(rootDir, ["update-ref", `refs/heads/${branch}`, localCommit, head]);
+  updateRealIndex(rootDir, plan, paths);
 
-  if (staged.length === 0) {
+  if (!upstream) {
+    runGit(rootDir, ["push", "-u", "origin", branch]);
     return;
   }
 
-  runGit(rootDir, ["commit", "-m", `ajuste: sincroniza governanca ${plan.source.ref}`]);
-
-  if (upstream) {
+  const pending = Number(runGit(rootDir, ["rev-list", "--count", `${upstream}..${head}`]).stdout.trim()) > 0;
+  if (!pending) {
     runGit(rootDir, ["push"]);
-  } else {
-    runGit(rootDir, ["push", "-u", "origin", currentBranchName(rootDir)]);
+    return;
   }
+
+  const upstreamCommit = runGit(rootDir, ["rev-parse", upstream]).stdout.trim();
+  const remoteChanges = commitChangesForParent(rootDir, plan, paths, upstreamCommit, true);
+  const remoteCommit = createPlumbingCommit(rootDir, upstreamCommit, remoteChanges, message);
+  const mergeBase = runGit(rootDir, ["merge-base", head, upstreamCommit]).stdout.trim();
+  const localChanged = gitChangedPaths(rootDir, mergeBase, localCommit);
+  const remoteChanged = gitChangedPaths(rootDir, mergeBase, remoteCommit);
+  assertReconcilableGitChanges(rootDir, localChanged, remoteChanged, localCommit, remoteCommit, new Set(paths));
+  const remoteOnly = remoteChanged.filter((relativePath) => !localChanged.includes(relativePath));
+  const remoteOnlyChanges = planRemoteOnlyWorktreeChanges(rootDir, head, remoteCommit, remoteOnly);
+  const remoteName = runGit(rootDir, ["config", "--get", `branch.${branch}.remote`]).stdout.trim() || "origin";
+  const mergeRef = runGit(rootDir, ["config", "--get", `branch.${branch}.merge`]).stdout.trim() || `refs/heads/${branch}`;
+  runGit(rootDir, ["push", remoteName, `${remoteCommit}:${mergeRef}`]);
+
+  applyRemoteOnlyWorktreeChanges(rootDir, remoteOnlyChanges);
+  const localModes = gitPathModes(rootDir, localCommit);
+  const localContents = readGitBlobs(rootDir, localChanged.map((relativePath) => `${localCommit}:${relativePath}`));
+  const localOverlay = localChanged.map((relativePath, position) => ({
+    content: localContents[position],
+    mode: localModes.get(relativePath) || "100644",
+    relativePath,
+  }));
+  const reconciledTree = createPlumbingTree(rootDir, remoteCommit, localOverlay);
+  const mergeCommit = runGit(rootDir, ["commit-tree", reconciledTree, "-p", localCommit, "-p", remoteCommit, "-m", `${message} (reconcilia commits locais)`]).stdout.trim();
+  runGit(rootDir, ["update-ref", `refs/heads/${branch}`, mergeCommit, localCommit]);
+}
+
+/** Materializa somente os paths autorizados sobre um parent, sem tocar index/worktree nem incluir alterações alheias. */
+function createPlumbingCommit(rootDir, parent, changes, message) {
+  const tree = createPlumbingTree(rootDir, parent, changes);
+  return runGit(rootDir, ["commit-tree", tree, "-p", parent, "-m", message]).stdout.trim();
+}
+
+/** Produz uma árvore isolada sobre o parent sem tocar index ou worktree reais. */
+function createPlumbingTree(rootDir, parent, changes) {
+  const gitDirRaw = runGit(rootDir, ["rev-parse", "--git-dir"]).stdout.trim();
+  const gitDir = path.isAbsolute(gitDirRaw) ? gitDirRaw : path.join(rootDir, gitDirRaw);
+  const indexPath = path.join(gitDir, `agents-update-index-${process.pid}-${crypto.randomBytes(6).toString("hex")}`);
+  try {
+    runGitWithEnv(rootDir, ["read-tree", parent], { GIT_INDEX_FILE: indexPath });
+    updateIndexEntries(rootDir, indexPath, changes);
+    return runGitWithEnv(rootDir, ["write-tree"], { GIT_INDEX_FILE: indexPath }).stdout.trim();
+  } finally {
+    fs.rmSync(indexPath, { force: true });
+  }
+}
+
+/** Lista paths alterados entre duas árvores sem depender de quoting textual do Git. */
+function gitChangedPaths(rootDir, base, tip) {
+  return runGit(rootDir, ["diff", "--name-only", "-z", base, tip, "--"]).stdout
+    .split("\0").filter(Boolean).map(toPosixPath).sort((a, b) => a.localeCompare(b, "en"));
+}
+
+/** Recusa somente conflito concorrente real fora dos paths gerenciados que o plano sabe mesclar. */
+function assertReconcilableGitChanges(rootDir, localPaths, remotePaths, localCommit, remoteCommit, managedPaths) {
+  const remote = new Set(remotePaths);
+  const conflicts = localPaths.filter((entry) => remote.has(entry) && !managedPaths.has(entry));
+  const localContents = readGitBlobs(rootDir, conflicts.map((relativePath) => `${localCommit}:${relativePath}`));
+  const remoteContents = readGitBlobs(rootDir, conflicts.map((relativePath) => `${remoteCommit}:${relativePath}`));
+  for (const [position, relativePath] of conflicts.entries()) {
+    const localContent = localContents[position];
+    const remoteContent = remoteContents[position];
+    if (!buffersEquivalent(localContent, remoteContent)) throw new Error(`CONFLITO_GIT_NAO_GERENCIADO:${relativePath}`);
+  }
+}
+
+/** Planeja materialização remota somente quando index e worktree ainda equivalem ao HEAD local. */
+function planRemoteOnlyWorktreeChanges(rootDir, head, remoteCommit, relativePaths) {
+  const headContents = readGitBlobs(rootDir, relativePaths.map((relativePath) => `${head}:${relativePath}`));
+  const indexContents = readGitBlobs(rootDir, relativePaths.map((relativePath) => `:${relativePath}`));
+  const remoteContents = readGitBlobs(rootDir, relativePaths.map((relativePath) => `${remoteCommit}:${relativePath}`));
+  return relativePaths.map((relativePath, position) => {
+    const headContent = headContents[position];
+    const indexContent = indexContents[position];
+    const target = path.join(rootDir, relativePath);
+    const worktreeContent = fs.existsSync(target) && fs.statSync(target).isFile() ? fs.readFileSync(target) : null;
+    if (!buffersEquivalent(headContent, indexContent) || !buffersEquivalent(headContent, worktreeContent)) {
+      throw new Error(`CONFLITO_GIT_LOCAL_NAO_COMMITADO:${relativePath}`);
+    }
+    const content = remoteContents[position];
+    return { action: content === null ? "remove" : headContent === null ? "add" : "update", content, relativePath };
+  });
+}
+
+/** Aplica paths exclusivamente remotos de modo transacional e atualiza só suas entradas do index. */
+function applyRemoteOnlyWorktreeChanges(rootDir, changes) {
+  if (!changes.length) return;
+  const transactionCache = assertRepositoryTarget(repositoryBoundary(rootDir), path.join(".ia.rules", "cache", "update-transaction"), { allowHardlink: true });
+  fs.mkdirSync(transactionCache, { recursive: true });
+  const backupRoot = fs.mkdtempSync(path.join(transactionCache, "remote-"));
+  const touched = [];
+  const indexRaw = runGit(rootDir, ["rev-parse", "--git-path", "index"]).stdout.trim();
+  const indexPath = path.isAbsolute(indexRaw) ? indexRaw : path.join(rootDir, indexRaw);
+  const indexBackup = fs.readFileSync(indexPath);
+  try {
+    const modes = gitPathModes(rootDir, "HEAD");
+    for (const change of changes) {
+      applyTransactionalChange(rootDir, backupRoot, change, touched);
+    }
+    updateIndexEntries(rootDir, indexPath, changes.map((change) => ({
+      ...change,
+      mode: modes.get(toPosixPath(change.relativePath)) || "100644",
+    })));
+  } catch (error) {
+    restoreTransactionalChanges(rootDir, backupRoot, touched);
+    fs.writeFileSync(indexPath, indexBackup);
+    throw error;
+  } finally {
+    fs.rmSync(backupRoot, { force: true, recursive: true });
+  }
+}
+
+/** Compara ausência, binário e texto com neutralização exclusiva de EOL de checkout. */
+function buffersEquivalent(left, right) {
+  if (left === null || left === undefined || right === null || right === undefined) return left == null && right == null;
+  const leftBuffer = Buffer.from(left);
+  const rightBuffer = Buffer.from(right);
+  if (leftBuffer.includes(0) || rightBuffer.includes(0)) return leftBuffer.equals(rightBuffer);
+  return normalizeText(leftBuffer.toString("utf8")) === normalizeText(rightBuffer.toString("utf8"));
+}
+
+/** Projeta o conteúdo de commit contra HEAD ou upstream, preservando campos compartilhados próprios de cada base. */
+function commitChangesForParent(rootDir, plan, paths, parent, remoteProjection) {
+  const modes = gitPathModes(rootDir, parent);
+  const bases = readGitBlobs(rootDir, paths.map((relativePath) => `${parent}:${relativePath}`));
+  return paths.map((relativePath, position) => {
+    const change = plan.changes.find((entry) => toPosixPath(entry.relativePath) === relativePath);
+    const base = bases[position];
+    let content = change ? change.commitContent : fs.existsSync(path.join(rootDir, relativePath)) ? fs.readFileSync(path.join(rootDir, relativePath)) : null;
+    if (remoteProjection && change && ["package", "template"].includes(change.kind)) {
+      content = resolveManagedContent({
+        content: change.remoteContent,
+        descriptor: change.remoteDescriptor,
+        kind: change.kind,
+        relativePath: change.relativePath,
+      }, base).content;
+    } else if (relativePath === GITIGNORE_RELATIVE_PATH) {
+      content = mergeManagedGitignore(base || Buffer.from(""), managedGitignorePaths(plan));
+    }
+    return { content, mode: modes.get(relativePath) || "100644", relativePath };
+  });
+}
+
+/** Atualiza somente entradas gerenciadas no index real, preservando staging alheio e mesclando o staging compartilhado. */
+function updateRealIndex(rootDir, plan, paths) {
+  const indexRaw = runGit(rootDir, ["rev-parse", "--git-path", "index"]).stdout.trim();
+  const indexPath = path.isAbsolute(indexRaw) ? indexRaw : path.join(rootDir, indexRaw);
+  const modes = gitPathModes(rootDir, "HEAD");
+  const changes = paths.map((relativePath) => {
+    const change = plan.changes.find((entry) => toPosixPath(entry.relativePath) === relativePath);
+    const content = relativePath === GITIGNORE_RELATIVE_PATH
+      ? mergeManagedGitignore(readGitBlob(rootDir, `:${relativePath}`) || readGitBlob(rootDir, `HEAD:${relativePath}`) || Buffer.from(""), managedGitignorePaths(plan))
+      : change ? change.indexContent : fs.existsSync(path.join(rootDir, relativePath)) ? fs.readFileSync(path.join(rootDir, relativePath)) : null;
+    return { content, mode: modes.get(relativePath) || "100644", relativePath };
+  });
+  updateIndexEntries(rootDir, indexPath, changes);
+}
+
+/** Insere/remove entradas autorizadas em lote; conteúdo nunca trafega por argumento nem inclui path externo ao plano. */
+function updateIndexEntries(rootDir, indexPath, changes) {
+  if (!changes.length) return;
+  const env = { GIT_INDEX_FILE: indexPath };
+  const boundary = repositoryBoundary(rootDir);
+  const cache = assertRepositoryTarget(boundary, path.join(".ia.rules", "cache", "update-transaction"), { allowHardlink: true });
+  fs.mkdirSync(cache, { recursive: true });
+  const staging = fs.mkdtempSync(path.join(cache, "index-"));
+  const materialized = [];
+  const seen = new Set();
+  try {
+    for (const [position, change] of changes.entries()) {
+      const relativePath = toPosixPath(safeRelativePath(change.relativePath));
+      if (/[	\r\n]/u.test(relativePath) || seen.has(relativePath)) throw new Error(`PATH_INDEX_INVALIDO:${relativePath}`);
+      seen.add(relativePath);
+      if (change.content === null || change.content === undefined) continue;
+      const blobPath = assertRepositoryTarget(boundary, path.join(staging, `${String(position).padStart(6, "0")}.blob`), { allowHardlink: true });
+      fs.writeFileSync(blobPath, change.content);
+      materialized.push({ blobPath, relativePath });
+    }
+
+    const hashes = materialized.length
+      ? runGitWithEnv(rootDir, ["hash-object", "-w", "--no-filters", "--stdin-paths"], env, false,
+        `${materialized.map((entry) => toPosixPath(path.relative(rootDir, entry.blobPath))).join("\n")}\n`).stdout.trim().split(/\r?\n/u)
+      : [];
+    if (hashes.length !== materialized.length || hashes.some((hash) => !/^[a-f0-9]{40,64}$/u.test(hash))) {
+      throw new Error("HASH_INDEX_LOTE_INVALIDO");
+    }
+
+    const hashByPath = new Map(materialized.map((entry, position) => [entry.relativePath, hashes[position]]));
+    const zero = "0".repeat(hashes[0] ? hashes[0].length : 40);
+    const indexInfo = changes.map((change) => {
+      const relativePath = toPosixPath(safeRelativePath(change.relativePath));
+      const blob = hashByPath.get(relativePath);
+      return blob
+        ? `${change.mode || "100644"} ${blob}\t${relativePath}`
+        : `0 ${zero}\t${relativePath}`;
+    }).join("\n");
+    runGitWithEnv(rootDir, ["update-index", "--index-info"], env, false, `${indexInfo}\n`);
+  } finally {
+    fs.rmSync(staging, { force: true, recursive: true });
+  }
+}
+
+/** Resolve todos os modos do parent em uma leitura, mantendo executabilidade sem um processo Git por path. */
+function gitPathModes(rootDir, parent) {
+  const result = runGit(rootDir, ["ls-tree", "-r", "-z", parent]);
+  const modes = new Map();
+  for (const record of result.stdout.split("\0").filter(Boolean)) {
+    const match = /^(\d{6})\s+\S+\s+[a-f0-9]+\t([\s\S]+)$/u.exec(record);
+    if (match) modes.set(toPosixPath(match[2]), match[1]);
+  }
+  return modes;
+}
+
+/** Executa Git com ambiente adicional e input binário sem expor conteúdo em argumentos ou logs. */
+function runGitWithEnv(rootDir, args, extraEnv, optional = false, input = undefined) {
+  assertRepositoryGit(repositoryBoundary(rootDir), args);
+  const result = childProcess.spawnSync("git", ["-C", rootDir, ...args], {
+    encoding: "utf8",
+    env: { ...process.env, ...extraEnv },
+    input,
+    windowsHide: true,
+  });
+  if (result.status !== 0 && !optional) throw new Error(`git ${args.join(" ")} falhou: ${result.stderr || result.stdout}`);
+  return result;
 }
 
 /** Executa prepareUpdateAnalogFiles no fluxo deste módulo; centraliza contrato reutilizável e preserva validações do chamador. */
@@ -1026,22 +1579,39 @@ function prepareUpdateAnalogFiles(rootDir, plan) {
   const changed = listChangedNormativePaths(plan);
   const analogs = [];
   if (changed.some((relativePath) => toPosixPath(relativePath).startsWith(".ia.rules/")) &&
-    ensureGitignoreAllowsManagedRules(rootDir)) {
+    ensureGitignoreAllowsManagedRules(rootDir, managedGitignorePaths(plan))) {
     analogs.push(GITIGNORE_RELATIVE_PATH);
   }
   return analogs;
 }
 
 /** Executa ensureGitignoreAllowsManagedRules no fluxo deste módulo; centraliza contrato reutilizável e preserva validações do chamador. */
-function ensureGitignoreAllowsManagedRules(rootDir) {
+function ensureGitignoreAllowsManagedRules(rootDir, managedPaths) {
   const gitignorePath = path.join(rootDir, GITIGNORE_RELATIVE_PATH);
-  const eol = fs.existsSync(gitignorePath) && fs.readFileSync(gitignorePath, "utf8").includes("\r\n") ? "\r\n" : "\n";
-  const current = fs.existsSync(gitignorePath) ? fs.readFileSync(gitignorePath, "utf8") : "";
+  const current = fs.existsSync(gitignorePath) ? fs.readFileSync(gitignorePath) : Buffer.from("");
+  const next = mergeManagedGitignore(current, managedPaths);
+  if (hashTextContent(current) === hashTextContent(next)) return false;
+  replaceRepositoryFile(repositoryBoundary(rootDir), GITIGNORE_RELATIVE_PATH, next);
+  return true;
+}
+
+/** Mescla somente o bloco gerenciado no .gitignore e preserva exterior e EOL da camada recebida. */
+function mergeManagedGitignore(content, managedPaths) {
+  const current = Buffer.from(content || "").toString("utf8");
+  const eol = current.includes("\r\n") ? "\r\n" : "\n";
+  const files = [...new Set((managedPaths || []).map(toPosixPath)
+    .filter((relativePath) => relativePath.startsWith(".ia.rules/") && !relativePath.endsWith("/")))]
+    .sort((left, right) => left.localeCompare(right, "en"));
+  const directories = [...new Set(files.flatMap((relativePath) => {
+    const parts = relativePath.split("/").slice(0, -1);
+    return parts.map((_part, position) => `${parts.slice(0, position + 1).join("/")}/`);
+  }))].sort((left, right) => left.split("/").length - right.split("/").length || left.localeCompare(right, "en"));
   const block = [
     "# BEGIN agents-governance managed",
-    "# Permite versionar o nucleo gerenciado atualizado por update:agents.",
-    "!/.ia.rules/",
-    "!/.ia.rules/**",
+    "# Permite versionar somente paths gerenciados recebidos por update:agents.",
+    "/.ia.rules/**",
+    ...directories.map((relativePath) => `!/${relativePath}`),
+    ...files.map((relativePath) => `!/${relativePath}`),
     "/.ia.rules/cache/",
     "/.ia.rules/local/",
     "/.ia.rules/agents-update.lock.json",
@@ -1052,9 +1622,13 @@ function ensureGitignoreAllowsManagedRules(rootDir) {
   const next = pattern.test(current)
     ? current.replace(pattern, `${current.startsWith("# BEGIN agents-governance managed") ? "" : eol}${block}${eol}`)
     : `${current.trimEnd()}${current.trimEnd() ? eol + eol : ""}${block}${eol}`;
-  if (normalizeText(current) === normalizeText(next)) return false;
-  fs.writeFileSync(gitignorePath, next, "utf8");
-  return true;
+  return Buffer.from(next, "utf8");
+}
+
+/** Deriva a allowlist persistente do manifesto recebido, excluindo remoções e extensões locais. */
+function managedGitignorePaths(plan) {
+  return plan.changes.filter((change) => change.action !== "remove" && !isLocalExtensionPath(change.relativePath))
+    .map((change) => toPosixPath(change.relativePath));
 }
 
 /** Executa listChangedNormativePaths no fluxo deste módulo; centraliza contrato reutilizável e preserva validações do chamador. */
@@ -1066,6 +1640,7 @@ function listChangedNormativePaths(plan) {
 
 /** Executa resolveUpstream no fluxo deste módulo; centraliza contrato reutilizável e preserva validações do chamador. */
 function resolveUpstream(rootDir) {
+  repositoryBoundary(rootDir);
   const upstream = childProcess.spawnSync("git", [
     "-C",
     rootDir,
@@ -1084,19 +1659,6 @@ function resolveUpstream(rootDir) {
   return upstream.stdout.trim();
 }
 
-/** Executa assertNoPendingLocalCommits no fluxo deste módulo; centraliza contrato reutilizável e preserva validações do chamador. */
-function assertNoPendingLocalCommits(rootDir, upstream) {
-  if (!upstream) {
-    return;
-  }
-
-  const count = runGit(rootDir, ["rev-list", "--count", `${upstream}..HEAD`]).stdout.trim();
-
-  if (Number(count) > 0) {
-    throw new Error("Ha commits locais pendentes; push normativo exclusivo bloqueado.");
-  }
-}
-
 /** Executa currentBranchName no fluxo deste módulo; centraliza contrato reutilizável e preserva validações do chamador. */
 function currentBranchName(rootDir) {
   return runGit(rootDir, ["branch", "--show-current"]).stdout.trim();
@@ -1104,6 +1666,7 @@ function currentBranchName(rootDir) {
 
 /** Executa runGit no fluxo deste módulo; centraliza contrato reutilizável e preserva validações do chamador. */
 function runGit(rootDir, args) {
+  assertRepositoryGit(repositoryBoundary(rootDir), args);
   const result = childProcess.spawnSync("git", ["-C", rootDir, ...args], {
     encoding: "utf8",
   });
@@ -1115,6 +1678,13 @@ function runGit(rootDir, args) {
   return result;
 }
 
+/** Mantém uma única fronteira física validada por raiz durante a execução corrente. */
+function repositoryBoundary(rootDir) {
+  const key = path.resolve(rootDir);
+  if (!REPOSITORY_BOUNDARIES.has(key)) REPOSITORY_BOUNDARIES.set(key, resolveRepositoryBoundary(key));
+  return REPOSITORY_BOUNDARIES.get(key);
+}
+
 /** Executa printPlan no fluxo deste módulo; centraliza contrato reutilizável e preserva validações do chamador. */
 function printPlan(plan, mode) {
   console.log(`agent:autoupdate ${mode}: ${plan.source.label}`);
@@ -1123,6 +1693,9 @@ function printPlan(plan, mode) {
     if (change.action !== "unchanged") {
       console.log(`${change.action}: ${toPosixPath(change.relativePath)}`);
     }
+  }
+  for (const migration of plan.extensionMigrations || []) {
+    console.log(`migrate-extension: ${migration.source} -> ${migration.target}`);
   }
 
   if (!plan.changed) {
@@ -1297,6 +1870,9 @@ module.exports = {
   mergePackageManifest,
   normalizeGovernanceRelativePath,
   parseArgs,
+  planLegacyExtensionMigrations,
+  applyLegacyExtensionMigrations,
+  commitAndPushNormativeUpdate,
   prepareUpdateAnalogFiles,
   prepareReleaseHandoff,
   resolveReleaseRuntime,
@@ -1306,4 +1882,5 @@ module.exports = {
   resumeFromHandoff,
   signHandoffPayload,
   verifyHandoffState,
+  verifyMaterialUpdate,
 };

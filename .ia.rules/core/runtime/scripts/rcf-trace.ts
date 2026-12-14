@@ -211,8 +211,10 @@ function finalize(rootDir, fullCommit, options = {}) {
 
 /** Valida formato, mapa, hash integral existente, marcador final e round trip causal. */
 function validate(rootDir, options = {}) {
-  const map = readMap(rootDir, options.mapPath);
+  const map = options.map || readMap(rootDir, options.mapPath);
   const byRcf = new Map();
+  const structure = require("../../../scenarios/content-publication/scripts/documentation-portal").workingRcf(rootDir);
+  for (const file of structure.files) byRcf.set(file, []);
   const changedByCommit = new Map();
   for (const entry of map.entries) {
     if (!entry.id || !entry.rcf || !entry.sentenceSha256 || !Array.isArray(entry.artifacts) ||
@@ -249,6 +251,40 @@ function validate(rootDir, options = {}) {
   return { entries: map.entries.length, material };
 }
 
+/** Transfere apenas sentenças idênticas a módulos indexados. Valida o mapa inteiro antes de gravá-lo. */
+function relocate(rootDir, previous) {
+  const structure = require("../../../scenarios/content-publication/scripts/documentation-portal").workingRcf(rootDir);
+  if (!structure.modular) throw new Error("RCF_MODULAR_NECESSARIO");
+  const map = readMap(rootDir);
+  const old = map.entries.filter(entry => entry.rcf === previous);
+  if (!old.length) throw new Error("RCF_ORIGEM_NAO_MAPEADA:" + previous);
+  const locations = new Map();
+  for (const file of structure.files) {
+    const parsed = materialLines(fs.readFileSync(path.join(rootDir, file), "utf8"));
+    for (const line of parsed.material) {
+      const id = sentenceId(previous, line.text);
+      if (!locations.has(id)) locations.set(id, []);
+      locations.get(id).push({ file, line });
+    }
+  }
+  let moved = 0;
+  for (const entry of old) {
+    const matches = locations.get(entry.id);
+    if (matches?.length !== 1) throw new Error("RCF_MIGRACAO_AMBIGUA_OU_INCOMPLETA:" + entry.id);
+    const [{ file, line }] = matches;
+    if (file !== previous) {
+      entry.rcf = file;
+      entry.id = sentenceId(file, line.text);
+      moved++;
+    }
+    entry.line = line.index + 1;
+  }
+  if (new Set(map.entries.map(entry => entry.id)).size !== map.entries.length) throw new Error("RCF_MIGRACAO_COLISAO");
+  validate(rootDir, { map });
+  writeMap(defaultMapPath(rootDir), map);
+  return { moved };
+}
+
 /** Interpreta opções repetíveis sem depender de pacote externo ou shell específico. */
 function parseArgs(argv) {
   const options = { artifacts: [], lines: [] };
@@ -273,6 +309,7 @@ function main(argv = process.argv.slice(2), runtime = {}) {
   if (command === "prepare") return prepare(rootDir, rcfPath, options.artifacts, { ft: options.ft, lines: options.lines });
   if (command === "finalize") return finalize(rootDir, options.commit || "", {});
   if (command === "validate") return validate(rootDir, {});
+  if (command === "relocate") return relocate(rootDir, rcfPath);
   throw new Error(`RCF_COMANDO_INVALIDO:${command}`);
 }
 
@@ -285,4 +322,4 @@ if (require.main === module) {
   }
 }
 
-module.exports = { finalize, isMaterialLine, main, materialLines, migrateConstructor, prepare, sentenceId, stripMarker, validate };
+module.exports = { finalize, isMaterialLine, main, materialLines, migrateConstructor, prepare, relocate, sentenceId, stripMarker, validate };

@@ -14,4 +14,19 @@ function resolveExistingReleaseTrigger(existingVersion, requestedVersion, publis
   return published ? "replace" : "conflict";
 }
 
-module.exports = { resolveExistingReleaseTrigger };
+/** Mantém o ZIP documental fora da seleção por extensão dos atualizadores legados. */
+function documentationArchiveName(version) {
+  return `documentation-v${version}.pkzip`;
+}
+
+/** Confirma no GitHub que todos os ativos obrigatórios terminaram o upload. */
+function assertReleaseAssets(version, assets, code = "ASSETS_RELEASE_INCOMPLETOS") {
+  for (const name of [`agents-v${version}.zip`, "release-note.txt", documentationArchiveName(version)]) {
+    if (!Array.isArray(assets) || !assets.some((asset) => asset.name === name && asset.size > 0 && String(asset.state).toLowerCase() === "uploaded")) {
+      throw new Error(`${code}:${name}`);
+    }
+  }
+  if (assets.filter(asset => /\.zip$/iu.test(asset.name)).length !== 1) throw new Error(`${code}:ZIP_NORMATIVO_AMBIGUO`);
+}
+
+module.exports = { assertReleaseAssets, documentationArchiveName, resolveExistingReleaseTrigger };

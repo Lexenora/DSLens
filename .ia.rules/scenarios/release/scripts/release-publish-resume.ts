@@ -41,7 +41,8 @@ function isResumable(version) {
 /** Executa assertPreflight no fluxo deste módulo; centraliza contrato reutilizável e preserva validações do chamador. */
 function assertPreflight(preflight) {
   if (preflight.branch !== preflight.expectedBranch) throw new Error(`BRANCH_RELEASE_INVALIDA:${preflight.branch || "(vazia)"}`);
-  if (preflight.dirty.length) throw new Error(`WORKTREE_NAO_LIMPO:${preflight.dirty.join(",")}`);
+  const unsafeDirty = preflight.dirty.filter((line) => !/^(?:.. |. )(?:dist(?:[\\/]|$)|index\.json$)/u.test(line));
+  if (unsafeDirty.length) throw new Error(`WORKTREE_NAO_LIMPO:${unsafeDirty.join(",")}`);
   if (preflight.localTag) throw new Error(`VERSAO_JA_PUBLICADA:${preflight.tag}`);
   if (!preflight.workflow) throw new Error("WORKFLOW_RELEASE_AUSENTE:.github/workflows/release.yml");
 }
@@ -92,8 +93,9 @@ function waitForRemoteRelease(version, triggerCommit, options) {
   const dev = run("git", ["rev-parse", `${options.remote}/${options.branch}`]).stdout.trim();
   const primaryCommit = run("git", ["rev-parse", `${options.remote}/${primary}`]).stdout.trim();
   if (dev !== primaryCommit) throw new Error(`CONVERGENCIA_REMOTA_PENDENTE:dev=${dev};${primary}=${primaryCommit}`);
-  const release = JSON.parse(run("gh", ["release", "view", `v${version}`, "--json", "url,tagName,isDraft,isPrerelease"], { timeout: 120000 }).stdout);
+  const release = JSON.parse(run("gh", ["release", "view", `v${version}`, "--json", "url,tagName,isDraft,isPrerelease,assets"], { timeout: 120000 }).stdout);
   if (release.tagName !== `v${version}` || release.isDraft || release.isPrerelease) throw new Error(`RELEASE_REMOTO_INVALIDO:v${version}`);
+  require("../../../core/runtime/scripts/release-trigger-policy").assertReleaseAssets(version, release.assets, "ASSETS_RELEASE_INCOMPLETOS");
   return { primary, releaseUrl: release.url, workflowRun: Number(runId) };
 }
 
@@ -174,4 +176,4 @@ if (require.main === module) {
   }
 }
 
-module.exports = { isResumable, main, runTransient };
+module.exports = { assertPreflight, isResumable, main, runTransient };

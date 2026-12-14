@@ -18,7 +18,11 @@ O papel Final DEVE:
 4. manter configuração, estado, cache e artefato local fora do núcleo gerenciado;
 5. validar integração, atualização futura, remoção e ausência de regressão.
 
+O papel Final não autoriza atravessar a raiz Git associada à solicitação. Dependência, upstream, submódulo, worktree, nested repo ou projeto irmão PODE ser inspecionado somente quando necessário, mas permanece fora de toda mutação e operação Git até receber prompt próprio sob sua própria governança.
+
 Particularidade do produto pertence ao RCF/cenário do consumidor; particularidade operacional pertence à extensão local. Nenhuma delas reescreve contrato global.
+
+Agent primário conserva síntese, decisão sensível e resposta. Skill, Subagent, Script, Hook ou MCP/ferramenta aplicável DEVE ser carregado pela rota direta do índice, manter autoridade e privilégio do papel ativo e declarar capacidade ausente sem simulação. Instalação, conexão, contratação ou envio de dados a terceiro exige autorização expressa quando não decorrer inequivocamente da solicitação atual.
 
 ## 3. Lacuna e upstream
 
