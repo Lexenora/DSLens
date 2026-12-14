@@ -28,6 +28,12 @@ export async function verifySelectorsV4(resolve) {
   }
   for (const path of text.invalid) assert.equal(resolve(observed, path), null, path);
   assert.equal(reads, 0, 'operando ou termo inválido não pode ler os dados');
+
+  const query = 'count(.items[?(token(@.v,"lume"))])';
+  const repeatedText = 'a '.repeat(100) + 'lume';
+  const items = Array.from({ length: 120 }, () => ({ v: repeatedText }));
+  assert.equal(resolve({ items }, query), '120', 'tokenização reutilizada na mesma consulta');
+  assert.equal(resolve({ items: [{ v: Array(10001).fill('x') }] }, query), null, 'limite da sequência');
 }
 
 // A execução direta testa a fonte sem modificar os bundles versionados.
