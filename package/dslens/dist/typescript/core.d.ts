@@ -16,8 +16,9 @@ export type DslCallback = (message: string, type: string) => void;
 export interface DslEnvReference {
     readonly env: string;
 }
+/** Pedido lógico da DSL. O adaptador escolhe o transporte de HEAD conforme os parâmetros. */
 export interface DslRequest {
-    readonly method: 'GET' | 'POST';
+    readonly method: 'GET' | 'POST' | 'HEAD';
     readonly query: Readonly<Record<string, string | number | boolean>>;
     readonly headers: Readonly<Record<string, string | DslEnvReference>>;
     readonly body?: {

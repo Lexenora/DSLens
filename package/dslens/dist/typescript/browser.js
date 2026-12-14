@@ -6,73 +6,139 @@
  */
 export * from './core.js';
 import { parseDslExpression, resolveDslData, } from './core.js';
-/** Obtém JSON por GET e resolve o path com o núcleo síncrono. */
+const privateHeader = /^(?:authorization|proxy-authorization|cookie|set-cookie2?)$/iu;
+function notify(callback, message, severity) {
+    try {
+        callback?.(message, severity);
+    }
+    catch {
+        // A telemetria é opcional e não interfere na resolução.
+    }
+}
+function readMetadata(response, sensitiveNames) {
+    const headers = Object.create(null);
+    response.headers.forEach((value, name) => {
+        const key = name.toLowerCase();
+        if (!privateHeader.test(key) && !sensitiveNames.has(key))
+            headers[key] = value;
+    });
+    const metadata = { status: response.status, headers };
+    if (typeof response.statusText === 'string')
+        metadata.statusText = response.statusText;
+    if (typeof response.redirected === 'boolean')
+        metadata.redirected = response.redirected;
+    if (response.url) {
+        const url = new URL(response.url);
+        // O redirect pode acrescentar credenciais, query assinada ou fragmento privado.
+        if (url.protocol === 'http:' || url.protocol === 'https:')
+            metadata.url = url.origin + url.pathname;
+    }
+    return metadata;
+}
+/** Resolve JSON em GET/POST e somente os metadados observáveis no modo HEAD. */
 export async function resolveParserExpression(source, options = {}, callback) {
     const expression = parseDslExpression(source);
     if (!expression) {
-        callback?.('Invalid DSL expression', 'error');
+        notify(callback, 'Invalid DSL expression', 'error');
         return null;
     }
     const request = expression.request;
-    const url = new URL(expression.url);
-    for (const [key, value] of Object.entries(request?.query ?? {}))
-        url.searchParams.append(key, String(value));
-    const headers = {
-        accept: 'application/json',
-    };
-    for (const [key, value] of Object.entries(request?.headers ?? {})) {
-        if (typeof value === 'string')
-            headers[key] = value;
-        else {
-            const resolved = options.env?.[value.env];
-            if (resolved === undefined) {
-                callback?.('Environment value unavailable', 'error');
+    const metadataOnly = request?.method === 'HEAD';
+    const controller = new AbortController();
+    const abort = () => controller.abort();
+    const started = Date.now();
+    let timedOut = false;
+    const timeout = setTimeout(() => {
+        timedOut = true;
+        abort();
+    }, options.timeoutMs ?? 30_000);
+    const external = options.signal;
+    if (external?.aborted)
+        abort();
+    else
+        external?.addEventListener('abort', abort, { once: true });
+    try {
+        if (controller.signal.aborted)
+            throw new Error('aborted');
+        const url = new URL(expression.url);
+        for (const [key, value] of Object.entries(request?.query ?? {}))
+            url.searchParams.append(key, String(value));
+        const headers = new Headers({ accept: 'application/json' });
+        const sensitiveNames = new Set();
+        for (const [key, value] of Object.entries(request?.headers ?? {})) {
+            if (privateHeader.test(key) || typeof value !== 'string')
+                sensitiveNames.add(key.toLowerCase());
+            const resolved = typeof value === 'string' ? value : options.env?.[value.env];
+            if (typeof resolved !== 'string') {
+                notify(callback, 'Environment value unavailable', 'error');
                 return null;
             }
-            headers[key] = resolved;
+            headers.set(key, resolved);
         }
-    }
-    let body;
-    if (request?.body) {
-        if (request.body.encoding === 'json') {
-            body = JSON.stringify(request.body.value);
-            headers['content-type'] ??= 'application/json';
+        let body;
+        if (request?.body) {
+            const { encoding, value } = request.body;
+            if (encoding === 'json') {
+                body = JSON.stringify(value);
+                if (!headers.has('content-type'))
+                    headers.set('content-type', 'application/json');
+            }
+            else if (encoding === 'form') {
+                if (!value || typeof value !== 'object')
+                    return null;
+                body = new URLSearchParams(Object.entries(value).map(([k, v]) => [k, String(v)])).toString();
+                if (!headers.has('content-type'))
+                    headers.set('content-type', 'application/x-www-form-urlencoded');
+            }
+            else
+                body = String(value);
         }
-        else if (request.body.encoding === 'form') {
-            if (!request.body.value ||
-                typeof request.body.value !== 'object')
-                return null;
-            body = new URLSearchParams(Object.entries(request.body.value).map(([key, value]) => [key, String(value)])).toString();
-            headers['content-type'] ??= 'application/x-www-form-urlencoded';
-        }
-        else
-            body = String(request.body.value);
-    }
-    const controller = new AbortController();
-    const timeout = setTimeout(() => controller.abort(), options.timeoutMs ?? 30_000);
-    const signal = options.signal ?? controller.signal;
-    try {
+        const privatePost = metadataOnly && (body !== undefined || sensitiveNames.size > 0);
         const response = await (options.fetcher ?? fetch)(url, {
-            method: request?.method ?? 'GET',
-            signal,
+            method: privatePost ? 'POST' : request?.method ?? 'GET',
+            signal: controller.signal,
             headers,
             ...(body === undefined ? {} : { body }),
-            redirect: (Object.keys(headers).some((key) => /^(authorization|cookie|proxy-authorization)$/iu.test(key))) ?
-                'error'
-                : 'follow',
+            redirect: privatePost || sensitiveNames.size ? 'error' : 'follow',
         });
+        if (metadataOnly) {
+            try {
+                const metadata = readMetadata(response, sensitiveNames);
+                if (!privatePost && (response.status === 405 || response.status === 501))
+                    notify(callback, 'HEAD unsupported by endpoint', 'warning');
+                notify(callback, `Metadata received in ${Date.now() - started} ms`, 'info');
+                return resolveDslData(metadata, expression.path, callback);
+            }
+            finally {
+                if (response.body) {
+                    try {
+                        void response.body.cancel().catch(() => { });
+                    }
+                    catch {
+                        // Um stream já encerrado mantém seus metadados válidos.
+                    }
+                    notify(callback, 'Response body cancellation requested', 'info');
+                }
+                else
+                    notify(callback, 'Response body absent', 'info');
+            }
+        }
         if (!response.ok) {
-            callback?.('Source request failed', 'error');
+            notify(callback, 'Source request failed', 'error');
             return null;
         }
         return resolveDslData(await response.json(), expression.path, callback);
     }
     catch {
-        callback?.('Source resolution failed', 'error');
+        let reason = 'Source resolution failed';
+        if (controller.signal.aborted)
+            reason = timedOut ? 'Source request timed out' : 'Source request aborted';
+        notify(callback, reason, 'error');
         return null;
     }
     finally {
         clearTimeout(timeout);
+        external?.removeEventListener('abort', abort);
     }
 }
 //# sourceMappingURL=browser.js.map

@@ -94,13 +94,13 @@ function validateRequest(value) {
     if (Object.keys(input).some((key) => !['method', 'query', 'headers', 'body'].includes(key)))
         throw new TypeError('campo request desconhecido');
     const method = input.method ?? 'GET';
-    if (method !== 'GET' && method !== 'POST')
+    if (method !== 'GET' && method !== 'POST' && method !== 'HEAD')
         throw new TypeError('método inválido');
     const query = validateScalarRecord(input.query ?? {});
     const headers = validateHeaders(input.headers ?? {});
     const body = input.body;
     if (body !== undefined) {
-        if (method !== 'POST' ||
+        if (method === 'GET' ||
             !body ||
             typeof body !== 'object' ||
             Array.isArray(body))
@@ -125,7 +125,7 @@ function validateRequest(value) {
 function validateScalarRecord(value) {
     if (!value || typeof value !== 'object' || Array.isArray(value))
         throw new TypeError('query inválida');
-    const result = {};
+    const result = Object.create(null);
     for (const [key, item] of Object.entries(value)) {
         if (!['string', 'number', 'boolean'].includes(typeof item))
             throw new TypeError('query não escalar');
@@ -136,7 +136,7 @@ function validateScalarRecord(value) {
 function validateHeaders(value) {
     if (!value || typeof value !== 'object' || Array.isArray(value))
         throw new TypeError('headers inválido');
-    const result = {};
+    const result = Object.create(null);
     for (const [key, item] of Object.entries(value)) {
         if (BLOCKED_HEADERS.has(key.toLowerCase()))
             throw new TypeError('header controlado pelo runtime');

@@ -171,7 +171,7 @@ function validateRequest(value: unknown): DslRequest {
 function validateScalarRecord(value: unknown) {
   if (!value || typeof value !== 'object' || Array.isArray(value))
     throw new TypeError('query inválida');
-  const result: Record<string, string | number | boolean> = {};
+  const result: Record<string, string | number | boolean> = Object.create(null);
   for (const [key, item] of Object.entries(value)) {
     if (!['string', 'number', 'boolean'].includes(typeof item))
       throw new TypeError('query não escalar');
@@ -183,7 +183,7 @@ function validateScalarRecord(value: unknown) {
 function validateHeaders(value: unknown) {
   if (!value || typeof value !== 'object' || Array.isArray(value))
     throw new TypeError('headers inválido');
-  const result: Record<string, string | DslEnvReference> = {};
+  const result: Record<string, string | DslEnvReference> = Object.create(null);
   for (const [key, item] of Object.entries(value)) {
     if (BLOCKED_HEADERS.has(key.toLowerCase()))
       throw new TypeError('header controlado pelo runtime');

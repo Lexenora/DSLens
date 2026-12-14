@@ -104,13 +104,13 @@ function validateRequest(value) {
   ))
     throw new TypeError("campo request desconhecido");
   const method = input.method ?? "GET";
-  if (method !== "GET" && method !== "POST")
+  if (method !== "GET" && method !== "POST" && method !== "HEAD")
     throw new TypeError("m\xE9todo inv\xE1lido");
   const query = validateScalarRecord(input.query ?? {});
   const headers = validateHeaders(input.headers ?? {});
   const body = input.body;
   if (body !== void 0) {
-    if (method !== "POST" || !body || typeof body !== "object" || Array.isArray(body))
+    if (method === "GET" || !body || typeof body !== "object" || Array.isArray(body))
       throw new TypeError("body inv\xE1lido");
     const bodyObject = body;
     if (!["json", "form", "text"].includes(String(bodyObject.encoding)))
@@ -132,7 +132,7 @@ function validateRequest(value) {
 function validateScalarRecord(value) {
   if (!value || typeof value !== "object" || Array.isArray(value))
     throw new TypeError("query inv\xE1lida");
-  const result = {};
+  const result = /* @__PURE__ */ Object.create(null);
   for (const [key, item] of Object.entries(value)) {
     if (!["string", "number", "boolean"].includes(typeof item))
       throw new TypeError("query n\xE3o escalar");
@@ -143,7 +143,7 @@ function validateScalarRecord(value) {
 function validateHeaders(value) {
   if (!value || typeof value !== "object" || Array.isArray(value))
     throw new TypeError("headers inv\xE1lido");
-  const result = {};
+  const result = /* @__PURE__ */ Object.create(null);
   for (const [key, item] of Object.entries(value)) {
     if (BLOCKED_HEADERS.has(key.toLowerCase()))
       throw new TypeError("header controlado pelo runtime");

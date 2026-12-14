@@ -505,4 +505,4 @@ autorizacao_codigo=humana|base=8e71824|escopo=implementação e testes locais em
 dependencias=FT-20261214005, FT-20261214006, FT-20261214007, FT-20261214008, FT-20260810-003
 contexto=.ia.rules/state/contexts/FT-20261214001/FT-20261214009.md
 
-PROXIMO=Implementar e testar em dev as quatro FTs autorizadas a partir de 8e71824. Unidade ativa: HEAD no adaptador TS compartilhado, depois paridade Python/PowerShell, seletores, Rust e integração do portal/demo conforme plano.
+PROXIMO=Implementar e testar em dev as quatro FTs autorizadas a partir de 8e71824. HEAD na fachada TS verificado em fonte, pacote ESM/CJS e loopback. Unidade ativa: HEAD na fachada Python com o verificador tests/conformance/head_http_python.py. Depois PowerShell e navegador, seletores, Rust e integração do portal/demo conforme plano.

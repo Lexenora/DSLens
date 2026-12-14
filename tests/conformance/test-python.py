@@ -9,6 +9,7 @@ import importlib.util
 import inspect
 import json
 import threading
+from head_http_python import verify_head
 from http.server import BaseHTTPRequestHandler, HTTPServer
 from pathlib import Path
 
@@ -134,4 +135,5 @@ finally:
 if failures:
     raise SystemExit('\n'.join(failures))
 
+verify_head(module)
 print(f"PASS python conformance ({len(vectors['cases']) + len(vectors['detection'])} casos)")

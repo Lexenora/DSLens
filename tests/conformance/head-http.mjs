@@ -28,8 +28,8 @@ function metadataTransport(status, headers = {}) {
 
 /** Compara a API distribuída com o contrato de metadados e os controles legados. */
 export async function verifyHead(resolve) {
-  const run = (request, path, options) =>
-    resolve('${"' + origin + '";' + JSON.stringify(request) + '}' + path, options);
+  const run = (request, path, options, callback) =>
+    resolve('${"' + origin + '";' + JSON.stringify(request) + '}' + path, options, callback);
   const head = { method: 'HEAD' };
   const missing = metadataTransport(404);
   assert.equal(await run({ ...head, query: { page: 2 } }, '.status', missing), '404');
@@ -53,6 +53,7 @@ export async function verifyHead(resolve) {
   const [{ url, init }] = privatePost.calls;
   assert.equal(init.method, 'POST');
   assert.equal(init.body, '{"id":7}');
+  assert.equal(new Headers(init.headers).get('content-type'), 'application/json');
   assert.equal(new Headers(init.headers).get('x-key'), 'fixture-value');
   assert.equal(init.redirect, 'error');
   assert.equal(url.href, origin);
@@ -63,6 +64,63 @@ export async function verifyHead(resolve) {
     assert.equal(await run({ ...head, headers }, '.status', { ...secured, env: { KEY: 'value' } }), '200');
     assert.equal(secured.calls[0].init.method, 'POST');
     assert.equal(secured.calls[0].init.redirect, 'error');
+  }
+
+  for (const status of [405, 501]) {
+    const unavailable = metadataTransport(status);
+    const warnings = [];
+    assert.equal(await run(head, '.status', unavailable, (message, level) => {
+      if (level === 'warning') warnings.push(message);
+    }), String(status));
+    assert.equal(unavailable.calls.length, 1);
+    assert.equal(warnings.length, 1);
+  }
+
+  const filtered = {
+    fetcher: async () => ({
+      status: 200,
+      url: 'https://user:fixture@example.invalid/items?token=fixture#fragment',
+      headers: new Headers({ authorization: 'fixture', 'set-cookie': 'private=fixture', 'x-key': 'fixture' }),
+      body: null,
+    }),
+    env: { KEY: 'fixture' },
+  };
+  assert.equal(await run(head, '.url', filtered), origin);
+  for (const key of ['authorization', 'set-cookie', 'x-key']) {
+    assert.equal(await run({ ...head, headers: { 'X-Key': { env: 'KEY' } } },
+      '.headers.["' + key + '"]', filtered), null);
+  }
+
+  const external = new AbortController();
+  let deadline;
+  try {
+    const waiting = (_url, { signal }) => new Promise((_resolve, reject) => {
+      signal.addEventListener('abort', () => reject(new Error('fixture')), { once: true });
+    });
+    deadline = setTimeout(() => external.abort(), 1000);
+    assert.equal(await run(head, '.status', { timeoutMs: 10, signal: external.signal, fetcher: waiting }), null);
+    assert.equal(external.signal.aborted, false, 'timeout deve funcionar com sinal externo');
+  } finally {
+    clearTimeout(deadline);
+  }
+
+  let finishCancel;
+  let release;
+  let cancellations = 0;
+  const pending = new Promise(resolveCancel => { finishCancel = resolveCancel; });
+  const delayed = {
+    fetcher: async () => ({
+      status: 404, url: origin, headers: new Headers(),
+      body: { cancel() { cancellations += 1; return pending; } },
+    }),
+  };
+  try {
+    const expired = new Promise(resolveWait => { release = setTimeout(() => resolveWait('expired'), 1000); });
+    assert.equal(await Promise.race([run(head, '.status', delayed), expired]), '404');
+    assert.equal(cancellations, 1);
+  } finally {
+    clearTimeout(release);
+    finishCancel();
   }
 
   for (const method of ['GET', 'POST']) {
