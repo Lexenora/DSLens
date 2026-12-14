@@ -10,6 +10,7 @@ $requestVectors = Get-Content -LiteralPath (Join-Path $root 'tests\conformance\r
 $selectorVectors = Get-Content -LiteralPath (Join-Path $root 'tests\conformance\selectors-v3.json') -Raw | ConvertFrom-Json
 $negationVectors = Get-Content -LiteralPath (Join-Path $root 'tests\conformance\selectors-v4.json') -Raw | ConvertFrom-Json
 $textVectors = Get-Content -LiteralPath (Join-Path $root 'tests\conformance\selectors-v4-text.json') -Encoding UTF8 -Raw | ConvertFrom-Json
+$occurrences = Get-Content -LiteralPath (Join-Path $root 'tests\conformance\selectors-v4-occurrences.json') -Encoding UTF8 -Raw | ConvertFrom-Json
 $failures = [System.Collections.Generic.List[string]]::new()
 
 foreach ($case in $vectors.cases) {
@@ -46,7 +47,7 @@ foreach ($case in $selectorVectors.cases) {
 foreach ($value in $selectorVectors.invalid) {
   if ($null -ne (resolve_dsl_data -data $selectorVectors.data -path $value)) { $failures.Add("selector inválido aceito: $value") }
 }
-foreach ($catalog in @($negationVectors, $textVectors)) {
+foreach ($catalog in @($negationVectors, $textVectors, $occurrences)) {
   foreach ($case in $catalog.cases) {
     $actual = resolveDslData $catalog.data $case.path
     if ($actual -cne $case.expected) { $failures.Add("v4 $($case.id): esperado=$($case.expected) obtido=$actual") }
@@ -58,10 +59,31 @@ $atLimit = 'count(.items[?(' + ('!' * 64) + '@.id)])'
 if ((resolveDslData $observed $atLimit) -cne '3' -or $observed.reads -eq 0) { $failures.Add('v4 limite de 64 prefixos') }
 $observed.reads = 0
 $overLimit = 'count(.items[?(' + ('!' * 65) + '@.id)])'
-foreach ($path in (@($negationVectors.invalid) + $textVectors.invalid + $overLimit)) {
+foreach ($path in (@($negationVectors.invalid) + $textVectors.invalid + $occurrences.invalid + $overLimit)) {
   if ($null -ne (resolveDslData $observed $path)) { $failures.Add("v4 consulta inválida aceita: $path") }
 }
 if ($observed.reads -ne 0) { $failures.Add('v4 consulta inválida percorreu os dados') }
+$reads = [Collections.Generic.List[string]]::new()
+$props = [pscustomobject]@{}
+$props | Add-Member ScriptProperty tag { $reads.Add('tag'); 'sol' }
+$props | Add-Member ScriptProperty cor { $reads.Add('cor'); 'azul' }
+$owners = [pscustomobject]@{ items = @([pscustomobject]@{ props = $props }) }
+$byName = '.items[?(token(name(@.props[*]),"tag"))]'
+if ((resolveDslData $owners ('all(' + $byName + '->name)')) -cne '["tag"]' -or $reads.Count -ne 0) { $failures.Add('nome leu o valor') }
+if ((resolveDslData $owners ('all(' + $byName + '->value)')) -cne '["sol"]' -or ($reads -join ',') -cne 'tag') { $failures.Add('leitura por nome') }
+$reads.Clear()
+if ((resolveDslData $owners 'all(.items[?(@.props[*]="sol")]->value)') -cne '["sol"]' -or ($reads -join ',') -cne 'tag,cor') { $failures.Add('releitura por valor') }
+$map = [ordered]@{ tag = @('azul', 'sol'); nulo = $null }
+$owners = [pscustomobject]@{ items = @($map) }
+if ((resolveDslData $owners 'all(.items[?(@.["tag"])]->value)') -cne '[["azul","sol"]]') { $failures.Add('projeção de sequência em mapa') }
+if ($null -ne (resolveDslData $owners 'first(.items[?(@.nulo)]->value)')) { $failures.Add('primeiro valor nulo') }
+$many = [ordered]@{}
+foreach ($i in 1..512) { $many["k$i"] = $i }
+$owners = [pscustomobject]@{ items = @($many, $many) }
+$countNames = 'count(.items[?(@[*])]->name)'
+if ((resolveDslData $owners $countNames) -cne '1024') { $failures.Add('limite inclusivo de resultados') }
+$many.extra = $true
+if ($null -ne (resolveDslData $owners $countNames)) { $failures.Add('excesso acumulado de resultados') }
 $tokenQuery = 'count(.items[?(token(@.v,"lume"))])'
 $repeatedText = ('a ' * 100) + 'lume'
 $repeatedItems = @(1..120 | ForEach-Object { [pscustomobject]@{ v = $repeatedText } })
