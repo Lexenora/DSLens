@@ -1,0 +1,27 @@
+{
+  "schemaVersion": 1,
+  "data": {
+    "items": [
+      {"id":7,"optional":null,"tags":["a","b"],"text":""},
+      {"id":8,"optional":"","tags":["b"],"text":"abc"},
+      {"id":9,"tags":[],"text":"ABC"}
+    ]
+  },
+  "cases": [
+    {"id":"not-grouped-comparison","path":"all(.items[?(!(@.id=7))].id)","expected":"[8,9]"},
+    {"id":"not-ungrouped-comparison","path":"all(.items[?(!@.id = 7)].id)","expected":"[8,9]"},
+    {"id":"not-exists","path":"all(.items[?(!(@.optional))].id)","expected":"[9]"},
+    {"id":"not-equals-null","path":"all(.items[?(!(@.optional = null))].id)","expected":"[8,9]"},
+    {"id":"not-empty-string","path":"all(.items[?(!(@.text = \"\"))].id)","expected":"[8,9]"},
+    {"id":"not-multivalue","path":"all(.items[?(!(@.tags[*] = \"a\"))].id)","expected":"[8,9]"},
+    {"id":"double-negation","path":"all(.items[?(!(!(@.id = 7)))].id)","expected":"[7]"},
+    {"id":"not-count","path":"count(.items[?(!(@.id > 7))])","expected":"1"},
+    {"id":"legacy-ne","path":"all(.items[?(@.id != 7)].id)","expected":"[8,9]"}
+  ],
+  "invalid": [
+    "count(.items[?(!)])",
+    "count(.items[?(!(@.id = 7)])",
+    "count(.items[?(!(@.id = 7) @.text)])",
+    "count(.items[?(!@.id == 7)])"
+  ]
+}

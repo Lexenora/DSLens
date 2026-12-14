@@ -268,6 +268,8 @@ try {
     for (const input of requestVectors.invalid)
       if (parseDslExpression(input) !== null)
         throw new Error(`request inválido aceito: ${input}`);
+    const { verifySelectorsV4 } = await import('../../tests/conformance/selectors-v4.mjs');
+    await verifySelectorsV4(resolveDslData);
     const selectorVectors = JSON.parse(
       await readFile('tests/conformance/selectors-v3.json', 'utf8'),
     );

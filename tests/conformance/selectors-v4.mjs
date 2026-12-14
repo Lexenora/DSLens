@@ -1,0 +1,27 @@
+/* Origem: https://github.com/jcempro/DSLens | Autor: JeanCarloEM | MPL-2.0 https://mozilla.org/MPL/2.0/ */
+import assert from 'node:assert/strict';
+import { readFile } from 'node:fs/promises';
+import { pathToFileURL } from 'node:url';
+
+/** Executa o catálogo pela API pública, incluindo consultas inválidas com resultado distinguível de zero. */
+export async function verifySelectorsV4(resolve) {
+  const vectors = JSON.parse(await readFile(new URL('./selectors-v4.json', import.meta.url), 'utf8'));
+  for (const { id, path, expected } of vectors.cases) {
+    assert.equal(resolve(vectors.data, path), expected, id);
+  }
+  for (const path of vectors.invalid) assert.equal(resolve(vectors.data, path), null, path);
+  const tooDeep = '!('.repeat(65) + '@.id' + ')'.repeat(65);
+  assert.equal(resolve(vectors.data, 'count(.items[?(' + tooDeep + ')])'), null, 'limite de profundidade');
+}
+
+// A execução direta testa a fonte sem modificar os bundles versionados.
+if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
+  const { build } = await import('esbuild');
+  const { outputFiles } = await build({ entryPoints: ['src/ts/core.ts'], format: 'esm', bundle: true, write: false });
+  const api = await import('data:text/javascript;base64,' + Buffer.from(outputFiles[0].contents).toString('base64'));
+  await verifySelectorsV4(api.resolveDslData);
+  const v3 = JSON.parse(await readFile(new URL('./selectors-v3.json', import.meta.url), 'utf8'));
+  for (const { id, path, expected } of v3.cases) assert.equal(api.resolveDslData(v3.data, path), expected, id);
+  for (const path of v3.invalid) assert.equal(api.resolveDslData(v3.data, path), null, path);
+  console.log('SELECTORS_V4_OK');
+}
