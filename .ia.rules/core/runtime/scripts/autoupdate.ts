@@ -20,7 +20,8 @@ async function main(argv = process.argv.slice(2), options = {}) {
   global.SOURCE_OWNER = policy.upstreamRepository.split("/")[0];
   global.SOURCE_REPO = policy.upstreamRepository.split("/")[1];
   const result = await withVirtualUpstream(policy, rootDir, async () => require(BACKEND_PATH).main(argv, options));
-  const migration = planPackageMigration(rootDir, policy);
+  // O handoff pode ter instalado a política do sucessor junto com o novo pacote.
+  const migration = planPackageMigration(rootDir, readSuccessorPolicy(rootDir));
   if (migration.changed && (argv.includes("--dry-run") || argv.includes("--check"))) {
     console.log("migrate: package.json aliases para agent:autoupdate");
     if (argv.includes("--check")) process.exitCode = 2;
