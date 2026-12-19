@@ -87,6 +87,35 @@ export async function verifySelectorsV4(resolve) {
   assert.equal(reads, 0, 'projeção inválida não pode ler os dados');
 
   verifyOwnData(resolve);
+  await verifyRegex(resolve);
+}
+
+/** O orçamento cobre todas as ocorrências e rejeita a consulta inteira antes de emitir resultados. */
+async function verifyRegex(resolve) {
+  const vectors = JSON.parse(await readFile(new URL('./selectors-v4-regex.json', import.meta.url), 'utf8'));
+  for (const { id, path, expected } of vectors.cases) {
+    assert.equal(resolve(vectors.data, path), expected, id);
+  }
+  let reads = 0;
+  const observed = new Proxy({}, {
+    getOwnPropertyDescriptor() { reads++; return undefined; },
+    has() { reads++; return false; },
+  });
+  for (const path of [...vectors.invalid, ...['(a+)+$', 'x*y*', 'a{10000}', 'a?'.repeat(7), 'segredo[']
+    .map(pattern => '  count(.items[?(regex(@.n,"' + pattern + '",""))])')]) {
+    const messages = [];
+    assert.equal(resolve(observed, path, (msg, level) => messages.push([msg, level])), null);
+    assert.deepEqual(messages, [['INVALID_PATH regex ' + path.indexOf('regex('), 'error']]);
+  }
+  assert.equal(reads, 0, 'consulta regex inválida percorreu os dados');
+  const path = 'all([?(regex(@,"^a+$",""))])';
+  assert.equal(resolve(['a', 'aa', 'x'], path), '["a","aa"]');
+  for (const data of [['a', 'a'.repeat(10000)], Array(10).fill('a'.repeat(600))]) {
+    const messages = [];
+    assert.equal(resolve(data, path, msg => messages.push(msg)), null);
+    assert.deepEqual(messages, ['REGEX_LIMIT regex ' + path.indexOf('regex(')]);
+  }
+  assert.equal(resolve(vectors.data, 'count(.items[?(!regex(@.n,"x",""))]->value)'), null);
 }
 
 /** Prova que a seleção, a comparação e a materialização não executam código do dado. */

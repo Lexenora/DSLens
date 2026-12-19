@@ -83,6 +83,10 @@ async function browserCases(origin) {
         check(longText, 'all(.r[?(@.i)]->value)', '[]');
         check(longText, 'all([?(literal(@.i,"sol"))]->value)', '["sol"]');
         check(catalog, 'all(..@{https://example.test/ns}id)', '["ns-c"]');
+        check(catalog, 'all(.livro[?(regex(@.@class,"^BOTAO","i"))].@id)', '["a","c"]');
+        check(catalog, 'all(.livro[?(regex(name(@.titulo),"^TITULO$","i"))]->value)', '["sol","sol","lua","sol"]');
+        check(catalog, 'all(.livro[?(!regex(@.titulo.text(),"sol",""))].@id)', '["b","d"]');
+        check(catalog, 'count(.livro[?(regex(@.text(),"(a+)+$",""))])', null);
         check(dense, 'count(.row[?(@.k)]->value)', '1024');
         check(dense, 'count(.row[?(@.k)]->item)', '1');
         const extra = dense.firstChild.appendChild(dense.firstChild.firstChild.cloneNode(true));
