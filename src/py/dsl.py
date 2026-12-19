@@ -179,7 +179,6 @@ import re
 import threading
 import time
 import xml.etree.ElementTree as ET
-from collections.abc import Iterable
 from datetime import datetime, timedelta
 from typing import Any, Callable, Mapping
 from urllib.parse import urlencode, urlparse
@@ -570,29 +569,6 @@ def _parse_content(raw, callback):
 # =========================
 
 
-def _get_prop(obj, name):
-    try:
-        if isinstance(obj, dict):
-            return obj.get(name)
-
-        if isinstance(obj, list):
-            return None
-
-        if isinstance(obj, ET.Element):
-            nodes = obj.findall(name)
-            if nodes:
-                return nodes
-            if name in obj.attrib:
-                return obj.attrib.get(name)
-            return (
-                None  # FIX-BUG: evita retorno implícito inconsistente
-            )
-
-        return getattr(obj, name, None)
-    except Exception:
-        return None
-
-
 def _is_selector_start(path):
     return bool(re.match(r'^(?:[.\[]|(?:first|all|count|exists)\()', path or ''))
 
@@ -864,24 +840,50 @@ class _SelectorParser:
         return self.source[self.cursor] if self.cursor < len(self.source) else ''
 
 
+def _is_scalar(value):
+    """Reconhece apenas escalares nativos sem consultar __class__ do dado."""
+    kind = type(value)
+    return value is None or kind is str or kind is int or kind is float or kind is bool
+
+
+def _is_data(value):
+    """Aceita coleções com armazenamento nativo, sem atributos de instância."""
+    return (_is_scalar(value) or issubclass(type(value), (dict, list))
+            or type(value) is ET.Element)
+
+
+def _own_items(node, state, name=None):
+    """Lê os pares nativos sem índices, igualdade de chaves externas ou métodos virtuais."""
+    for key, value in dict.items(node):
+        _visit(state)
+        if type(key) is not str or key in ('__proto__', 'prototype', 'constructor'):
+            continue
+        if (name is None or key == name) and _is_data(value):
+            yield key, value
+            if name is not None:
+                return
+
+
 def _evaluate_selector(data, path):
+    """Compila antes de tocar nos dados e conserva as ocorrências projetadas."""
     compiled = _SelectorParser(path).parse()
     state = {'visited': 0, 'tokens_by_text': {}}
-    current = [data]
+    current = [data] if _is_data(data) else []
     for step in compiled['steps']:
         current = _apply_step(current, step, state)
     if not any(step['kind'] == 'project' for step in compiled['steps']):
-        current = _dedupe(current)[:QUERY_MAX_RESULTS]
+        current = _dedupe(current)
     return _materialize(current, compiled['mode'])
 
 
 def _apply_step(nodes, step, state):
+    """Aplica um passo à sequência ordenada, limitando o resultado antes de deduplicar."""
     result = []
     for node in nodes:
         _visit(state)
         kind = step['kind']
         if kind == 'property':
-            result.extend(_select_property(node, step['name']))
+            result.extend(_select_property(node, step['name'], state))
         elif kind == 'attribute':
             value = _select_attribute(node, step['name'])
             if value is not None:
@@ -891,12 +893,15 @@ def _apply_step(nodes, step, state):
             if value is not None:
                 result.append(value)
         elif kind == 'index':
-            if isinstance(node, list) and step['index'] < len(node):
-                result.append(node[step['index']])
+            if issubclass(type(node), list) and step['index'] < list.__len__(node):
+                value = list.__getitem__(node, step['index'])
+                if _is_data(value):
+                    result.append(value)
         elif kind == 'wildcard':
-            result.extend(_select_children(node))
+            result.extend(_select_children(node, state))
         elif kind in ('filter', 'project'):
-            candidates = _select_children(node) if isinstance(node, (list, ET.Element)) else [node]
+            collection = issubclass(type(node), list) or type(node) is ET.Element
+            candidates = _select_children(node, state) if collection else [node]
             for candidate in candidates:
                 if kind == 'project':
                     _project_members(candidate, step, state, result)
@@ -910,11 +915,12 @@ def _apply_step(nodes, step, state):
 
 
 def _matches_predicate(node, predicate, state):
+    """Avalia o predicado no escopo de um candidato."""
     if predicate['kind'] == 'not':
         return not _matches_predicate(node, predicate['inner'], state)
     if predicate.get('direction') == 'name':
         members = _select_members(node, predicate['path'], state)
-        return any(_matches_member_value(key, predicate, state) for _, key in members)
+        return any(_matches_member_value(key, predicate, state) for key, _ in members)
     values = [node]
     for step in predicate['path']:
         values = _apply_step(values, step, state)
@@ -924,8 +930,9 @@ def _matches_predicate(node, predicate, state):
 
 
 def _matches_member_value(value, predicate, state):
+    """Compara nome ou dado sem converter objetos."""
     if predicate['kind'] == 'literal':
-        return isinstance(value, str) and predicate['term'] in value
+        return type(value) is str and predicate['term'] in value
     if predicate['kind'] == 'token':
         if predicate['direction'] == 'name':
             return value == predicate['term']
@@ -934,6 +941,7 @@ def _matches_member_value(value, predicate, state):
 
 
 def _select_members(node, path, state):
+    """Enumera testemunhas próprias na ordem de visita de cada mapa."""
     parents = [node]
     for step in path[:-1]:
         parents = _apply_step(parents, step, state)
@@ -941,50 +949,38 @@ def _select_members(node, path, state):
     members, seen = [], set()
     for parent in parents:
         _visit(state)
-        if not isinstance(parent, dict) or id(parent) in seen:
+        if not issubclass(type(parent), dict) or id(parent) in seen:
             continue
         seen.add(id(parent))
-        keys = (last['name'],) if last['kind'] == 'property' else parent.keys()
-        for key in keys:
-            _visit(state)
-            if not isinstance(key, str) or key in ('__proto__', 'prototype', 'constructor'):
-                continue
-            if last['kind'] == 'property' and key not in parent:
-                continue
+        name = last['name'] if last['kind'] == 'property' else None
+        for item in _own_items(parent, state, name):
             if len(members) >= QUERY_MAX_RESULTS:
                 raise ValueError('result limit')
-            members.append((parent, key))
+            members.append(item)
     return members
 
 
 def _project_members(node, step, state, result):
+    """Projeta o nome ou dado da mesma ocorrência que satisfez o filtro."""
     predicate = step['predicate']
-    for parent, key in _select_members(node, predicate['path'], state):
-        if predicate.get('direction') == 'name':
-            if not _matches_member_value(key, predicate, state):
-                continue
-            value = key if step['direction'] == 'name' else parent[key]
-        elif predicate['kind'] == 'exists':
-            value = key if step['direction'] == 'name' else parent[key]
-        else:
-            value = parent[key]
-            if not _matches_member_value(value, predicate, state):
-                continue
-            if step['direction'] == 'name':
-                value = key
+    for key, value in _select_members(node, predicate['path'], state):
+        subject = key if predicate.get('direction') == 'name' else value
+        if predicate['kind'] != 'exists' and not _matches_member_value(subject, predicate, state):
+            continue
         if len(result) >= QUERY_MAX_RESULTS:
             raise ValueError('result limit')
-        result.append(value)
+        result.append(key if step['direction'] == 'name' else value)
 
 
 def _matches_token(value, term, state):
-    if isinstance(value, list):
-        for member in value:
+    """Compara itens da lista ou tokens literais sem executar iteradores externos."""
+    if issubclass(type(value), list):
+        for member in list.__iter__(value):
             _visit(state)
-            if isinstance(member, str) and member == term:
+            if type(member) is str and member == term:
                 return True
         return False
-    if not isinstance(value, str):
+    if type(value) is not str:
         return False
     cache = state['tokens_by_text']
     if value not in cache:
@@ -997,12 +993,14 @@ def _matches_token(value, term, state):
 
 
 def _compare_scalar(actual, operator, expected):
-    actual = _normalize_scalar(actual)
-    if operator == '=':
-        return actual == expected
-    if operator == '!=':
-        return actual != expected
-    if not isinstance(actual, (int, float)) or not isinstance(expected, (int, float)):
+    """Distingue booleanos de números e evita comparações de objetos."""
+    if not _is_scalar(actual):
+        return False
+    numeric = type(actual) in (int, float) and type(expected) in (int, float)
+    if operator in ('=', '!='):
+        equal = (numeric or type(actual) is type(expected)) and actual == expected
+        return equal if operator == '=' else not equal
+    if not numeric:
         return False
     return {
         '>': actual > expected,
@@ -1012,16 +1010,11 @@ def _compare_scalar(actual, operator, expected):
     }[operator]
 
 
-def _normalize_scalar(value):
-    if value is None or isinstance(value, (str, int, float, bool)):
-        return value
-    return str(value)
-
-
-def _select_property(node, name):
-    if isinstance(node, dict):
-        return [node[name]] if name in node else []
-    if isinstance(node, ET.Element):
+def _select_property(node, name, state):
+    """Seleciona uma chave própria ou um elemento XML."""
+    if issubclass(type(node), dict):
+        return [value for _, value in _own_items(node, state, name)]
+    if type(node) is ET.Element:
         return [
             child for child in list(node)
             if child.tag == name or _xml_expanded_name(child.tag) == name
@@ -1030,7 +1023,8 @@ def _select_property(node, name):
 
 
 def _select_attribute(node, name):
-    if not isinstance(node, ET.Element):
+    """Lê o atributo do elemento XML."""
+    if type(node) is not ET.Element:
         return None
     for key, value in node.attrib.items():
         if key == name or _xml_expanded_name(key) == name:
@@ -1039,42 +1033,52 @@ def _select_attribute(node, name):
 
 
 def _select_text(node):
-    if isinstance(node, ET.Element):
+    """Lê texto XML ou um escalar nativo."""
+    if type(node) is ET.Element:
         return ''.join(node.itertext())
-    if isinstance(node, (str, int, float, bool)):
+    if node is not None and _is_scalar(node):
         return str(node)
     return None
 
 
-def _select_children(node):
-    if isinstance(node, list):
-        return list(node)
-    if isinstance(node, dict):
-        return [node[key] for key in node]
-    if isinstance(node, ET.Element):
+def _select_children(node, state):
+    """Percorre membros de dados sem métodos virtuais da coleção."""
+    if issubclass(type(node), list):
+        result = []
+        for item in list.__iter__(node):
+            _visit(state)
+            if _is_data(item):
+                result.append(item)
+        return result
+    if issubclass(type(node), dict):
+        return [value for _, value in _own_items(node, state)]
+    if type(node) is ET.Element:
         return list(node)
     return []
 
 
 def _select_recursive(node, target, state, depth):
+    """Visita descendentes respeitando a profundidade permitida."""
     if depth > QUERY_MAX_RECURSIVE_DEPTH:
         raise ValueError('recursive limit')
     result = list(_apply_step([node], target, state))
-    for child in _select_children(node):
+    for child in _select_children(node, state):
         result.extend(_select_recursive(child, target, state, depth + 1))
     return result
 
 
 def _visit(state):
+    """Interrompe a operação quando esgota o limite de visitas."""
     state['visited'] += 1
     if state['visited'] > QUERY_MAX_VISITED_NODES:
         raise ValueError('visited limit')
 
 
 def _dedupe(values):
+    """Conserva a primeira ocorrência por identidade ou escalar tipado."""
     seen, result = set(), []
     for value in values:
-        key = id(value) if isinstance(value, (dict, list, ET.Element)) else (type(value).__name__, value)
+        key = (type(value), value) if _is_scalar(value) else id(value)
         if key in seen:
             continue
         seen.add(key)
@@ -1083,118 +1087,40 @@ def _dedupe(values):
 
 
 def _materialize(values, mode):
+    """Copia somente os dados necessários antes de converter o resultado."""
     if mode == 'exists':
         return 'true' if values else 'false'
     if mode == 'count':
         return str(len(values))
-    if mode == 'all':
-        return json.dumps([_json_value(value) for value in values], separators=(',', ':'), sort_keys=True)
-    if mode == 'first':
-        return None if not values or values[0] is None else str(_text_value(values[0]))
-    if not values:
+    state = {'visited': 0}
+    if mode == 'all' or (mode != 'first' and len(values) > 1):
+        items = [_json_value(value, state, 0) for value in values]
+        return json.dumps(items, separators=(',', ':'), sort_keys=True)
+    if not values or values[0] is None:
         return None
-    if len(values) > 1:
-        return json.dumps([_json_value(value) for value in values], separators=(',', ':'), sort_keys=True)
-    return None if values[0] is None else str(_text_value(values[0]))
+    return str(_json_value(values[0], state, 0))
 
 
-def _json_value(value):
-    if isinstance(value, ET.Element):
+def _json_value(value, state, depth):
+    """Materializa dados próprios com limites compartilhados entre as ocorrências."""
+    if depth > QUERY_MAX_RECURSIVE_DEPTH:
+        raise ValueError('recursive limit')
+    if type(value) is ET.Element:
         return ''.join(value.itertext())
-    if isinstance(value, list):
-        return [_json_value(item) for item in value]
-    if isinstance(value, dict):
-        return {key: _json_value(value[key]) for key in sorted(value)}
-    return value
-
-
-def _text_value(value):
-    if isinstance(value, ET.Element):
-        return ''.join(value.itertext())
+    if issubclass(type(value), list):
+        items = []
+        for item in list.__iter__(value):
+            _visit(state)
+            items.append(_json_value(item, state, depth + 1) if _is_data(item) else None)
+        return items
+    if issubclass(type(value), dict):
+        return {key: _json_value(item, state, depth + 1)
+                for key, item in _own_items(value, state)}
     return value
 
 
 def _xml_expanded_name(name):
     return name
-
-
-def _navigate(obj, path, callback):
-    if not path:
-        return obj
-
-    tokens = re.findall(
-        r'[^.\[\]]+(?:\[[^\]]+\])*', re.sub(r'^\.', '', path)
-    )  # FIX-BUG: tokenização segura
-    current = obj
-
-    for token in tokens:
-        if current is None:
-            return None
-
-        # index
-        m = re.match(r'^(.+?)\[(\d+)\]$', token) or re.match(
-            r'^\[(\d+)\]$', token
-        )
-        if m:
-            if len(m.groups()) == 2:
-                name, idx = m.group(1), int(m.group(2))
-                current = _get_prop(current, name)
-            else:
-                idx = int(m.group(1))
-
-            if not isinstance(current, Iterable) or isinstance(
-                current, (str, bytes)
-            ):
-                return None  # FIX-BUG: comportamento equivalente ao PS IEnumerable
-
-            if idx >= len(current):
-                return None
-
-            current = current[idx]
-            continue
-
-        # filtro
-        m = re.match(
-            r'^(.+?)\[@(.+?)=["\'](.+?)["\']\]$', token
-        ) or re.match(r'^\[@(.+?)=["\'](.+?)["\']\]$', token)
-
-        if m:
-            if len(m.groups()) == 3:
-                name, attr, val = m.group(1), m.group(2), m.group(3)
-                current = _get_prop(current, name)
-            else:
-                attr, val = m.group(1), m.group(2)
-
-            if not isinstance(current, Iterable) or isinstance(
-                current, (str, bytes)
-            ):
-                return None  # FIX-BUG: comportamento equivalente ao PS IEnumerable
-
-            found = None
-            for item in current:
-                try:
-                    v = None
-                    if isinstance(item, ET.Element):
-                        v = item.attrib.get(attr)
-                    elif isinstance(item, dict):
-                        v = item.get(attr)
-
-                    if v is not None and str(v) == val:
-                        found = item
-                        break
-                except Exception:
-                    pass
-
-            if found is None:
-                return None
-
-            current = found
-            continue
-
-        # acesso simples
-        current = _get_prop(current, token)
-
-    return current
 
 
 def resolve_dsl_data(data, path, callback=None):
