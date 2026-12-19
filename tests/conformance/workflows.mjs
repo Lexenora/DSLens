@@ -57,4 +57,5 @@ assert.deepEqual(rust.steps.map(s => s.run).filter(Boolean), [
   'cargo test --locked --features http --manifest-path src/rust/Cargo.toml',
   'cargo build --locked --features http --manifest-path src/rust/Cargo.toml',
   'python -I -B tests/conformance/rust_native.py',
+  'python -I -B tests/conformance/rust_python.py',
 ]);

@@ -78,3 +78,5 @@ jobs:
         run: cargo build --locked --features http --manifest-path src/rust/Cargo.toml
       - name: Verify native artifacts
         run: python -I -B tests/conformance/rust_native.py
+      - name: Test Python consumer
+        run: python -I -B tests/conformance/rust_python.py
