@@ -1,0 +1,48 @@
+/* Origem: https://github.com/Lexenora/DSLens | Autor: JeanCarloEM | MPL-2.0 https://mozilla.org/MPL/2.0/ */
+$touch: 2.8rem;
+
+:root {
+  color-scheme: dark;
+  --bg: #101820;
+  --panel: #172532;
+  --text: #e6eef4;
+  --muted: #afc2ce;
+  --line: #344754;
+  --accent: #7fe5cd;
+  --focus: #ffd589;
+  font: 100%/1.6 system-ui, sans-serif;
+  background: var(--bg);
+  color: var(--text);
+}
+@media (prefers-color-scheme: light) {
+  :root {
+    color-scheme: light;
+    --bg: #f6f9fa;
+    --panel: #fff;
+    --text: #152a3b;
+    --muted: #3d5768;
+    --line: #bccdd5;
+    --accent: #066350;
+    --focus: #953903;
+  }
+}
+* { box-sizing: border-box; }
+body { max-width: 78rem; margin: auto; padding: 0 clamp(1rem, 4vw, 4rem); overflow-wrap: anywhere; }
+header, nav { display: flex; align-items: center; flex-wrap: wrap; gap: .4rem 1.4rem; }
+header { justify-content: space-between; padding-block: 1rem; }
+strong { font-size: 1.3rem; }
+a {
+  color: var(--accent);
+  text-underline-offset: .22em;
+  &:hover { color: var(--focus); }
+}
+nav a, .hero a { display: inline-flex; align-items: center; min-height: $touch; }
+:focus-visible { outline: .2rem solid var(--focus); outline-offset: .2rem; }
+.skip { position: absolute; top: -8rem; padding: .5rem; background: var(--panel); }
+.skip:focus { top: .5rem; }
+section, footer { border-top: 1px solid var(--line); padding-block: clamp(2rem, 4vw, 3.5rem); }
+h1, h2, h3 { margin: 0; line-height: 1.15; letter-spacing: -.035em; }
+h2 { font-size: clamp(1.65rem, 4vw, 2.25rem); }
+p, footer { color: var(--muted); }
+article, pre { min-width: 0; background: var(--panel); padding: 1rem; border: 1px solid var(--line); border-radius: .65rem; }
+pre { white-space: pre-wrap; overflow-wrap: anywhere; }

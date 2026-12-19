@@ -1,10 +1,12 @@
 /* Origem: https://github.com/Lexenora/DSLens | Autor: JeanCarloEM | MPL-2.0 https://mozilla.org/MPL/2.0/ */
+@use 'dslens:base';
+
 body { max-width: 58rem; }
 h1 { font-size: clamp(2rem, 6vw, 4rem); }
 section { padding-block: 1.8rem; }
 label { display: block; font-weight: 650; }
 input, button {
-  min-height: 2.8rem;
+  min-height: base.$touch;
   padding: .55rem .9rem;
   border: 1px solid var(--accent);
   border-radius: .5rem;

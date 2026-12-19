@@ -1,11 +1,9 @@
 /* Origem: https://github.com/jcempro/DSLens | Autor: JeanCarloEM | MPL-2.0 https://mozilla.org/MPL/2.0/ */
 import { createServer } from 'node:http';
-import { readFile, lstat, realpath } from 'node:fs/promises';
 import { extname, resolve, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import boundary from '../../.ia.rules/core/runtime/scripts/repository-boundary.js';
+import { readAsset, siteTarget } from './asset-file.mjs';
 
-const root = boundary.resolveRepositoryBoundary(fileURLToPath(new URL('../../', import.meta.url)));
 const entry = '/demo/offline/index.html';
 const offlineFiles = [
   entry, '/demo/offline/main.js', '/demo/offline/style.css', '/demo/shared/demo-core.js',
@@ -23,20 +21,13 @@ const types = new Map([
   ['.yaml', 'application/yaml; charset=utf-8'],
 ]);
 
-async function readAsset(relative) {
-  const file = boundary.assertRepositoryTarget(root, relative);
-  const info = await lstat(file);
-  if (!info.isFile() || info.nlink !== 1 || await realpath(file) !== file) throw Error('PREVIEW_FILE');
-  return readFile(file);
-}
-
 /** A demo tem uma lista fechada. Nunca publicar o checkout como raiz HTTP. */
 export async function createPreview(offline) {
   const assets = new Map();
   if (offline) {
     for (const path of offlineFiles) assets.set(path, await readAsset(path.slice(1)));
   }
-  const site = boundary.assertRepositoryTarget(root, 'site/dist');
+  const site = siteTarget('site/dist');
   return createServer(async (request, response) => {
     if (!['GET', 'HEAD'].includes(request.method)) {
       response.writeHead(405, { allow: 'GET, HEAD' }).end();

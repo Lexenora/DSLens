@@ -1,10 +1,10 @@
 /* Origem: https://github.com/Lexenora/DSLens | Autor: JeanCarloEM | MPL-2.0 https://mozilla.org/MPL/2.0/ */
-import { readFile } from 'node:fs/promises';
+import { readAsset } from './asset-file.mjs';
 import { compileStyles } from '../../site/styles.mjs';
 import { transform } from 'esbuild';
 import { resolveEcmascriptPolicy } from '../build/ecmascript-target.mjs';
 
-// Só os arquivos textuais da Home passam pela transformação. Preservar o produto e as fixtures.
+// Só os arquivos textuais da Home e das duas consultas passam pela transformação. Preservar o produto e as fixtures.
 const client = new Map([
   ['site/src/assets/query.ts', 'ts'],
   ['site/src/assets/query.scss', 'css'],
@@ -35,17 +35,20 @@ export function compactHtml(html) {
 
 /** Mantém os módulos separados e o código de exemplo dentro dos blocos pre. */
 export async function sourceBytes(source) {
-  const data = await readFile(source);
+  const data = await readAsset(source);
   if (source === 'site/src/assets/signal.svg')
     return Buffer.from(data.toString('utf8').replaceAll('\r\n', '\n'));
-  if (source === 'site/src/index.html') {
+  if (['site/src/index.html', 'site/src/demos/json.html', 'site/src/demos/github.html'].includes(source)) {
     const html = data.toString('utf8').replaceAll('\r\n', '\n');
     return Buffer.from(compactHtml(html));
   }
   const loader = client.get(source);
   if (!loader) return data;
   const { target } = resolveEcmascriptPolicy(new Date().getUTCFullYear());
-  const { code } = await transform(loader === 'css' ? compileStyles(data) : data, {
+  const input = loader === 'css'
+    ? compileStyles(data, await readAsset('site/src/assets/_base.scss'))
+    : data;
+  const { code } = await transform(input, {
     loader, minify: true, charset: 'utf8',
     ...(loader === 'css' ? {} : { format: 'esm', target: target.toLowerCase() }),
     banner: '/* Origem: https://github.com/Lexenora/DSLens | Autor: JeanCarloEM | MPL-2.0 https://mozilla.org/MPL/2.0/ */',

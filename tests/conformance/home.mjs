@@ -5,7 +5,7 @@ import { createPreview } from '../../scripts/site/preview.mjs';
 import { execFileSync } from 'node:child_process';
 import { compileStyles } from '../../site/styles.mjs';
 import { compactHtml } from '../../scripts/site/home-assets.mjs';
-import { measureHome } from './home-assets.mjs';
+import { measureHome, measureQueries } from './home-assets.mjs';
 import { readFile } from 'node:fs/promises';
 import { resolveEcmascriptPolicy } from '../../scripts/build/ecmascript-target.mjs';
 
@@ -35,6 +35,16 @@ const css = await read('assets/site.css');
 assert.match(css, /min-height:\s*2\.8rem/u);
 assert.match(css, /min-width:\s*52rem/u);
 assert.doesNotMatch(css, /\$touch|\$wide|sourceMappingURL/u);
+const queryCss = await read('assets/query.css');
+for (const sheet of [css, queryCss]) {
+  assert.match(sheet, /:focus-visible/u);
+  assert.match(sheet, /prefers-color-scheme:\s*light/u);
+  assert.match(sheet, /min-height:\s*2\.8rem/u);
+}
+assert.doesNotMatch(queryCss, /#examples|\.grid|#panel/u);
+assert.throws(() => compileStyles("@use 'dslens:other';", 'a { color: blue; }'));
+assert.throws(() => compileStyles("@use 'dslens:base';"));
+console.log('QUERIES_OK', await measureQueries(site));
 const main = await read('assets/home.js');
 assert.deepEqual([...html.matchAll(/<script[^>]*src="([^"]+)"/gu)].map(match => match[1]), ['./assets/home.js']);
 assert.match(main, /import\("\.\/site\.js"\)/u);

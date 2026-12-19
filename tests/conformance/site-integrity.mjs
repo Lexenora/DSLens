@@ -1,8 +1,8 @@
 /* Origem: https://github.com/Lexenora/DSLens | Autor: JeanCarloEM | MPL-2.0 https://mozilla.org/MPL/2.0/ */
 import assert from 'node:assert/strict';
-import { cp, mkdtemp, readFile, realpath, rm, unlink, writeFile } from 'node:fs/promises';
+import { cp, link, mkdtemp, readFile, realpath, rm, unlink, writeFile } from 'node:fs/promises';
 import { join, resolve } from 'node:path';
-import { verifyPlugin, verifySite } from '../../scripts/site/verify.mjs';
+import { sourceBytes, verifyPlugin, verifySite } from '../../scripts/site/verify.mjs';
 import { loadHistory } from '../../scripts/site/portal.mjs';
 
 const data = loadHistory(false);
@@ -20,6 +20,17 @@ const cache = resolve('.runtime');
 assert.equal(await realpath(cache), cache);
 const root = await mkdtemp(join(cache, 'site-integrity-'));
 try {
+  // Dois nomes para o mesmo arquivo temporário não podem servir de insumo ao build.
+  const sample = join(root, 'sample.scss');
+  const alias = join(root, 'alias.scss');
+  await writeFile(sample, 'a { color: red; }', { flag: 'wx' });
+  assert.deepEqual(await sourceBytes(sample), await readFile(sample));
+  await link(sample, alias);
+  for (const path of [sample, alias])
+    await assert.rejects(sourceBytes(path), { code: 'HARDLINK_NAO_AUTORIZADO' });
+  await unlink(alias);
+  await unlink(sample);
+  await assert.rejects(sourceBytes(root), /SITE_FILE/u);
   await cp('site/dist', root, { recursive: true });
   for (const name of ['index.html', 'assets/home.js', 'assets/site.js', 'fixtures/users.json',
     'demos/github.html', 'demos/json.html', 'assets/query.js', 'assets/query.css',

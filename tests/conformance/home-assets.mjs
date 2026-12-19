@@ -30,3 +30,33 @@ export async function measureHome(site) {
   assert.ok(cold > 0 && cold <= 10522 && total <= 25694, 'Home acima da referência ' + cold + '/' + total);
   return { cold, total };
 }
+
+/** Orçamento por rota sem cache. Manter a mesma aproximação de 300 bytes por resposta. */
+export async function measureQueries(site) {
+  const assets = [
+    'assets/plugin/dslens-plugin.css', 'assets/query.css', 'assets/plugin/dslens.browser.min.js',
+    'assets/plugin/dslens-plugin.browser.min.js', 'assets/query.js',
+  ];
+  const size = async path => (await readFile(site + path)).length + 300;
+  const shared = (await Promise.all(assets.map(size))).reduce((sum, bytes) => sum + bytes, 0);
+  const costs = {};
+  for (const page of ['json', 'github']) {
+    const path = 'demos/' + page + '.html';
+    const html = await readFile(site + path, 'utf8');
+    const source = (await readFile('site/src/' + path, 'utf8')).replaceAll('\r\n', '\n');
+    const literals = text => text.match(/<pre\b[^>]*>[\s\S]*?<\/pre>/gu);
+    assert.deepEqual(literals(html), literals(source));
+    assert.ok(!html.includes('\r') && html.length < source.length);
+    const urls = [...html.matchAll(/<(?:link|script)\b[^>]*?(?:href|src)="([^"]+)"/gu)];
+    assert.deepEqual(urls.map(match => match[1]), assets.map(asset => '../' + asset));
+    assert.deepEqual(urls.slice(2).map(match => match[0].split(' src=')[0]),
+      ['<script defer', '<script defer', '<script type="module"']);
+    assert.ok(urls.at(-1).index < html.indexOf('</head>'));
+    const cold = shared + await size(path);
+    // O corpo variável da API pública não faz parte dos ativos do site.
+    const total = cold + (page === 'json' ? await size('fixtures/users.json') : 0);
+    assert.ok(cold <= 40600 && total <= 41000, path + ' acima do orçamento ' + cold + '/' + total);
+    costs[page] = { cold, total };
+  }
+  return costs;
+}
