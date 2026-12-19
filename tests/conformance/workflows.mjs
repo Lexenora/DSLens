@@ -77,8 +77,53 @@ for (const scope of [tests, job, clients, compiler, step, installCheck]) {
   assert.notEqual(String(scope.env?.DSLENS_TEST_REAL), '1',
     'CI determinística não usa APIs reais');
 }
-assert.ok(release.on?.release?.types?.includes('published'),
-  'workflow npm não reage a release publicada');
+// O fluxo de distribuição npm só consome uma release já publicada e conferida.
+assert.deepEqual(Object.keys(release.on).sort(), ['release', 'workflow_dispatch']);
+assert.deepEqual(release.on.release, { types: ['published'] });
+assert.equal(release.on.workflow_dispatch.inputs.tag.required, true);
+assert.equal(release.on.workflow_dispatch.inputs.tag.type, 'string');
+assert.deepEqual(release.permissions, { contents: 'read' });
+assert.deepEqual(release.concurrency, {
+  group: 'npm-release-${{ github.event.release.tag_name || inputs.tag }}',
+  'cancel-in-progress': false,
+});
+assert.deepEqual(Object.keys(release.jobs).sort(), ['publish', 'verify']);
+const { verify, publish } = release.jobs;
+assert.equal(verify.permissions, undefined);
+assert.equal(publish.needs, 'verify');
+assert.deepEqual(publish.permissions, { contents: 'read', 'id-token': 'write' });
+for (const task of [verify, publish]) {
+  assert.equal(task['runs-on'], 'ubuntu-latest');
+  assert.ok(task['timeout-minutes'] > 0 && task['timeout-minutes'] <= 25);
+  assert.equal(task.steps[0].uses, 'actions/checkout@v6');
+  assert.deepEqual(task.steps[0].with, { ref: '${{ github.sha }}', 'persist-credentials': false });
+  assert.equal(task.steps[1].uses, 'actions/setup-node@v6');
+  assert.equal(task.steps[1].with['node-version'], '20.19.0');
+  for (const scope of [release, task, ...task.steps]) {
+    for (const key of ['if', 'continue-on-error', 'shell'])
+      assert.ok(!Object.hasOwn(scope, key), 'desvio do fluxo de publicação npm');
+    if (scope !== task.steps.at(-1)) assert.equal(scope.env, undefined);
+  }
+}
+assert.equal(verify.steps.length, 3);
+assert.equal(verify.steps[2].run, 'node scripts/release/npm-event.mjs');
+assert.deepEqual(verify.steps[2].env, {
+  GH_TOKEN: '${{ github.token }}',
+  RELEASE_TAG: '${{ github.event.release.tag_name || inputs.tag }}',
+  RELEASE_ID: '${{ github.event.release.id }}',
+});
+assert.equal(publish.steps[1].with['registry-url'], 'https://registry.npmjs.org');
+assert.equal(publish.steps[2].uses, 'actions/setup-python@v6');
+assert.equal(publish.steps[2].with['python-version'], '3.11');
+assert.deepEqual(publish.steps.slice(3).map(item => item.run), [
+  'npm ci --ignore-scripts', siteInstall, 'npm ci --ignore-scripts --no-audit --no-fund',
+  'node scripts/release/npm-release.mjs --ci',
+]);
+assert.equal(publish.steps[5]['working-directory'], 'tests/conformance/frameworks');
+assert.deepEqual(publish.steps.at(-1).env, {
+  CI: 'true', DSLENS_FRAMEWORKS: '1', DSLENS_BROWSER_EXECUTABLE: 'google-chrome',
+  NODE_AUTH_TOKEN: '${{ secrets.NPM_TOKEN }}',
+});
 assert.deepEqual(Object.keys(pages.on), ['workflow_dispatch'],
   'publicação Pages deve ser exclusivamente manual');
 assert.deepEqual(pages.permissions, { contents: 'read' });

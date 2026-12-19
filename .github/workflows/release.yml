@@ -11,36 +11,67 @@ on:
   workflow_dispatch:
     inputs:
       tag:
-        description: Tag existente que deve coincidir com package.json
+        description: Selecione a tag publicada em Run workflow e informe aqui a mesma tag (vX.Y.Z)
         required: true
         type: string
 
 permissions:
   contents: read
-  id-token: write
 
 concurrency:
   group: npm-release-${{ github.event.release.tag_name || inputs.tag }}
   cancel-in-progress: false
 
 jobs:
-  publish:
+  verify:
     runs-on: ubuntu-latest
-    timeout-minutes: 15
-    env:
-      CI: 'true'
-      GITHUB_REF_NAME: ${{ github.event.release.tag_name || inputs.tag }}
-      NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
+    timeout-minutes: 5
     steps:
       - uses: actions/checkout@v6
         with:
-          ref: ${{ github.event.release.tag_name || inputs.tag }}
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - uses: actions/setup-node@v6
+        with:
+          node-version: '20.19.0'
+      - name: Verify published release and commit
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RELEASE_TAG: ${{ github.event.release.tag_name || inputs.tag }}
+          RELEASE_ID: ${{ github.event.release.id }}
+        run: node scripts/release/npm-event.mjs
+
+  publish:
+    needs: verify
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
       - uses: actions/setup-node@v6
         with:
           node-version: '20.19.0'
           registry-url: https://registry.npmjs.org
           cache: npm
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.11'
       - name: Install
         run: npm ci --ignore-scripts
-      - name: Publish verified package
-        run: npm run release -- --ci
+      - name: Install site compiler
+        run: npm ci --prefix site --ignore-scripts --no-audit --no-fund
+      - name: Install browser test clients
+        working-directory: tests/conformance/frameworks
+        run: npm ci --ignore-scripts --no-audit --no-fund
+      - name: Test and publish verified tarball
+        env:
+          CI: 'true'
+          DSLENS_FRAMEWORKS: '1'
+          DSLENS_BROWSER_EXECUTABLE: google-chrome
+          NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
+        run: node scripts/release/npm-release.mjs --ci

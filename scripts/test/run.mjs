@@ -67,6 +67,7 @@ try {
   run('workflow-syntax', process.execPath, ['tests/conformance/workflows.mjs']);
   run('npm-archive', process.execPath, ['tests/conformance/npm-archive.mjs']);
   run('npm-registry', process.execPath, ['tests/conformance/npm-registry.mjs']);
+  run('npm-event', process.execPath, ['tests/conformance/npm-event.mjs']);
   run('cargo-cases', process.execPath, ['tests/conformance/cargo-cases.mjs']);
   run('tests-cases', process.execPath, ['tests/conformance/tests-cases.mjs']);
   run('tests-operator', process.execPath, ['tests/conformance/tests-operator.mjs']);
