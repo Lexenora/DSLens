@@ -35,7 +35,28 @@ const cases = document.querySelector<HTMLButtonElement>('#cases')!;
 const results = document.querySelector('#results')!;
 const report = document.querySelector('#report')!;
 const panel = document.querySelector<HTMLElement>('section section')!;
-let remaining = 3;
+const earlier = document.querySelector('#earlier')!;
+const limit = 3;
+let remaining = limit;
+let latest = '';
+
+function clearReports() {
+  results.replaceChildren();
+  earlier.replaceChildren();
+  latest = '';
+}
+
+// Manter cada leitura separada. Não preencher lacunas do registro atual com dados antigos.
+function archiveReport() {
+  if (!results.childElementCount) return;
+  const details = document.createElement('details');
+  const title = document.createElement('summary');
+  title.textContent = 'Consulta anterior · ' + latest;
+  details.append(title, ...Array.from(results.children));
+  earlier.prepend(details);
+  latest = '';
+}
+
 const native = new Map<string, number>();
 const expected = new Map<string, number>();
 
@@ -48,6 +69,7 @@ function post(route: '/cases' | '/start') {
 
 cases.addEventListener('click', async () => {
   if (!remaining || refresh.disabled || cases.disabled || expected.size !== 4) return;
+  archiveReport();
   remaining--;
   refresh.disabled = cases.disabled = true;
   report.textContent = 'Conferindo os registros da primeira tentativa…';
@@ -60,7 +82,11 @@ cases.addEventListener('click', async () => {
     const pending = new Map([...expected, ...native]);
     let available = 0;
     for (const item of records) {
-      if (!pending.has(item.name) || pending.get(item.name) !== item.id) throw Error('CASES');
+      if (!pending.has(item.name) || pending.get(item.name) !== item.id) {
+        // Uma troca de identidade invalida também as leituras já arquivadas.
+        clearReports();
+        throw Error('CASES');
+      }
       pending.delete(item.name);
       const details = document.createElement('details');
       const title = document.createElement('summary');
@@ -113,7 +139,9 @@ cases.addEventListener('click', async () => {
     }
     if ([...expected.keys()].some(name => pending.has(name))) throw Error('CASES');
     results.replaceChildren(fragment);
-    report.textContent = 'Registros disponíveis em ' + available + ' de ' + records.length + ' perfis consultados.';
+    latest = (limit - remaining) + ' de ' + limit + ' · ' + new Date().toISOString();
+    report.textContent = 'Consulta ' + latest + ' · Registros disponíveis em ' + available + ' de ' +
+      records.length + ' perfis consultados.';
   } catch {
     results.replaceChildren();
     report.textContent = 'Registros indisponíveis ou divergentes. Consulte os perfis no GitHub.';
@@ -159,10 +187,10 @@ async function progress(id: number) {
       list.append(row);
     }
     panel.hidden = expected.size !== 4;
-    if (results.childElementCount) {
+    if (results.childElementCount || earlier.childElementCount) {
       const current = new Map([...expected, ...native]);
       if (panel.hidden || [...previous].some(([name, key]) => current.get(name) !== key)) {
-        results.replaceChildren();
+        clearReports();
         report.textContent = 'Consultas restantes · ' + remaining;
       } else {
         report.textContent = 'Registros da consulta anterior. Consultas restantes · ' + remaining;
@@ -175,7 +203,7 @@ async function progress(id: number) {
   } catch {
     list.replaceChildren();
     report.replaceChildren();
-    results.replaceChildren();
+    clearReports();
     status.textContent = 'Consulta indisponível ou dados divergentes. Confira a tentativa no GitHub.';
   } finally {
     refresh.disabled = false;

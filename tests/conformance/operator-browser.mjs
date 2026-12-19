@@ -6,7 +6,7 @@ import { join, resolve } from 'node:path';
 import { promisify } from 'node:util';
 import { startOperator } from '../../scripts/test/operator.mjs';
 
-async function exercise() {
+async function exercise(scenario) {
   const find = selector => document.querySelector(selector);
   const check = (ok, name) => { if (!ok) throw Error(name); };
   const wait = async predicate => {
@@ -71,73 +71,101 @@ async function exercise() {
   find('#refresh').click();
   await wait(() => count === 4 && !find('#refresh').disabled);
   check(find('#results details') && find('#report').textContent.includes('consulta anterior. Consultas restantes · 2'), 'atualização');
+  // A segunda consulta tem menos dados. A terceira falha sem entregar registros.
+  const previous = find('#results details');
+  find('#cases').click();
+  find('#cases').click();
+  await wait(() => !find('#refresh').disabled);
+  check(find('#earlier details details') === previous && !find('#earlier details').open, 'histórico separado');
+  check(find('#earlier summary').textContent.includes('Consulta anterior · 1 de 3 · '), 'leitura identificada');
+  check(!find('#results pre') && find('#report').textContent.includes('0 de 4 perfis'), 'sem mistura');
+  check(find('#report').textContent.includes('Consultas restantes · 1'), 'limite parcial');
+  find('#cases').click();
+  await wait(() => !find('#refresh').disabled);
+  check(find('#report').textContent.includes('indisponíveis') && !find('#results details'), 'falha atual');
+  check(find('#cases').disabled && find('#report').textContent.includes('Consultas restantes · 0'), 'limite');
+  if (scenario !== 'interrupted') {
+    check(!find('#earlier details') && !find('#results details'), 'descarte por perfil divergente');
+    return 'OPERATOR_BROWSER_OK';
+  }
+  check(find('#earlier').childElementCount === 2 && find('#earlier summary').textContent.includes('2 de 3'), 'ordem');
+  find('#earlier > details:last-child > summary').click();
+  check(previous.closest('#earlier > details').open && previous.textContent.includes('CHILD_EXIT') &&
+    find('#earlier').textContent.includes('FAIL · C e C++ · 3 s'), 'falhas anteriores');
+  check(!document.body.textContent.includes('private'), 'mensagem sanitizada');
+  check(document.documentElement.scrollWidth <= document.documentElement.clientWidth, 'histórico estreito');
   find('#refresh').click();
   await wait(() => find('#status').textContent.includes('divergentes'));
-  check(!find('li') && !find('#results pre') && count === 5, 'revisão');
+  check(!find('li') && !find('#results pre') && !find('#earlier details') && count === 5, 'revisão');
   return 'OPERATOR_BROWSER_OK';
 }
 
 const root = resolve('.runtime');
 assert.equal(await realpath(root), root);
-const profile = await mkdtemp(join(root, 'chrome-operator-'));
-let starts = 0;
-let reads = 0;
-const revision = 'a'.repeat(40);
-const { server, url } = await startOperator({ revision, start() {
-  starts++;
-  return { id: 123, attempt: 1, revision, verified: true };
-}, cases() {
-  reads++;
-  return ['20.19.0', '22'].flatMap(version => ['3.11', '3.14'].map(py => 'Node ' + version + ' / Python ' + py))
-    .map((name, i) => ({ name, id: 1234 + i, execution: 'example', exit: i ? 0 : 1,
-      installation: [{ result: 'SKIP' }, { result: 'FAIL' }, { result: 'PASS', version: '1.2.3', files: 183 },
-        { result: 'INCOMPLETE' }][i], stages: [{
-      name: 'build', result: i ? 'PASS' : 'FAIL', exit: i ? 0 : 1, duration: 1, cause: i ? 'none' : 'CHILD_EXIT', profile: 'node',
-    }] })).concat([{ name: 'Rust / ubuntu-latest', id: 1238, cargo: [
-      { result: 'PASS', profile: 'Test local profile', name: 'tests::case' },
-      { result: 'PASS', profile: 'Test HTTP on loopback', name: 'tests::case' },
-    ], integrations: ['CLI e biblioteca', 'Python', 'Node', 'C e C++', 'Processo', 'Distribuição instalada']
-      .map((title, i) => i < 4 ? { title, result: i === 3 ? 'FAIL' : 'PASS', duration: 3000 } : { title, result: 'SKIP' }) }]);
-} });
-try {
-  // Apenas no teste, carregar o simulador antes do módulo real sob a mesma política do operador.
-  const [handle] = server.listeners('request');
-  server.removeListener('request', handle);
-  let report;
-  let pending;
-  server.on('request', async (req, res) => {
-    if (req.url === '/check.js') {
-      res.writeHead(200, { 'Content-Type': 'text/javascript' }).end(
-        "const hold=document.createElement('script');hold.src='/hold.js';document.head.append(hold);" +
-        'const report=await (' + exercise.toString() + ')().catch(e=>e.message);' +
-        'await fetch("/report",{method:"POST",body:report})');
-      return;
-    }
-    if (req.url === '/hold.js' && !report) { pending = res; return; }
-    if (req.url === '/report') {
-      report = '';
-      for await (const data of req) report += data;
-      res.end();
-      pending?.writeHead(200, { 'Content-Type': 'text/javascript' }).end();
-      return;
-    }
-    if (req.url === '/') {
-      const end = res.end.bind(res);
-      res.end = html => end(html.toString().replace('./start.js', './check.js'));
-    }
-    await handle(req, res);
-  });
-  await promisify(execFile)(process.env.DSLENS_BROWSER_EXECUTABLE, [
-    '--headless', '--dump-dom', '--no-first-run', '--disable-extensions', '--disable-sync',
-    '--disable-background-networking', '--no-proxy-server', '--user-data-dir=' + profile,
-    '--host-resolver-rules=MAP * ~NOTFOUND, EXCLUDE 127.0.0.1', '--window-size=320,850', url,
-  ], { timeout: 30000, windowsHide: true }).catch(() => { throw Error('OPERATOR_CHROME'); });
-  assert.equal(report, 'OPERATOR_BROWSER_OK');
-  assert.equal(starts, 1);
-  assert.equal(reads, 1);
-  console.log(report);
-} finally {
-  server.closeAllConnections();
-  server.close();
-  await rm(profile, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 });
+for (const scenario of ['interrupted', 'node', 'rust']) {
+  const profile = await mkdtemp(join(root, 'chrome-operator-'));
+  let starts = 0;
+  let reads = 0;
+  const revision = 'a'.repeat(40);
+  const { server, url } = await startOperator({ revision, start() {
+    starts++;
+    return { id: 123, attempt: 1, revision, verified: true };
+  }, cases() {
+    reads++;
+    if (reads === 3 && scenario === 'interrupted') throw Error('private');
+    return ['20.19.0', '22'].flatMap(version => ['3.11', '3.14'].map(py => 'Node ' + version + ' / Python ' + py))
+      .map((name, i) => reads === 2 ? { name, id: 1234 + i } : ({
+        name, id: reads === 3 && scenario === 'node' && i === 2 ? 9000 : 1234 + i,
+        execution: 'example', exit: i ? 0 : 1,
+        installation: [{ result: 'SKIP' }, { result: 'FAIL' }, { result: 'PASS', version: '1.2.3', files: 183 },
+          { result: 'INCOMPLETE' }][i], stages: [{
+        name: 'build', result: i ? 'PASS' : 'FAIL', exit: i ? 0 : 1, duration: 1, cause: i ? 'none' : 'CHILD_EXIT', profile: 'node',
+      }] })).concat(reads === 2 ? [] : [{ name: 'Rust / ubuntu-latest', id: reads === 3 && scenario === 'rust' ? 9000 : 1238, cargo: [
+        { result: 'PASS', profile: 'Test local profile', name: 'tests::case' },
+        { result: 'PASS', profile: 'Test HTTP on loopback', name: 'tests::case' },
+      ], integrations: ['CLI e biblioteca', 'Python', 'Node', 'C e C++', 'Processo', 'Distribuição instalada']
+        .map((title, i) => i < 4 ? { title, result: i === 3 ? 'FAIL' : 'PASS', duration: 3000 } : { title, result: 'SKIP' }) }]);
+  } });
+  try {
+    // Apenas no teste, carregar o simulador antes do módulo real sob a mesma política do operador.
+    const [handle] = server.listeners('request');
+    server.removeListener('request', handle);
+    let report;
+    let pending;
+    server.on('request', async (req, res) => {
+      if (req.url === '/check.js') {
+        res.writeHead(200, { 'Content-Type': 'text/javascript' }).end(
+          "const hold=document.createElement('script');hold.src='/hold.js';document.head.append(hold);" +
+          'const report=await (' + exercise.toString() + ')(' + JSON.stringify(scenario) + ').catch(e=>e.message);' +
+          'await fetch("/report",{method:"POST",body:report})');
+        return;
+      }
+      if (req.url === '/hold.js' && !report) { pending = res; return; }
+      if (req.url === '/report') {
+        report = '';
+        for await (const data of req) report += data;
+        res.end();
+        pending?.writeHead(200, { 'Content-Type': 'text/javascript' }).end();
+        return;
+      }
+      if (req.url === '/') {
+        const end = res.end.bind(res);
+        res.end = html => end(html.toString().replace('./start.js', './check.js'));
+      }
+      await handle(req, res);
+    });
+    await promisify(execFile)(process.env.DSLENS_BROWSER_EXECUTABLE, [
+      '--headless', '--dump-dom', '--no-first-run', '--disable-extensions', '--disable-sync',
+      '--disable-background-networking', '--no-proxy-server', '--user-data-dir=' + profile,
+      '--host-resolver-rules=MAP * ~NOTFOUND, EXCLUDE 127.0.0.1', '--window-size=320,850', url,
+    ], { timeout: 30000, windowsHide: true }).catch(() => { throw Error('OPERATOR_CHROME'); });
+    assert.equal(report, 'OPERATOR_BROWSER_OK');
+    assert.equal(starts, 1);
+    assert.equal(reads, 3);
+    console.log(report, scenario);
+  } finally {
+    server.closeAllConnections();
+    server.close();
+    await rm(profile, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 });
+  }
 }
