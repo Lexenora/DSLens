@@ -93,7 +93,26 @@ async function withPackage(log, steps = [...jobs[1].steps, installed]) {
   assert.ok(!JSON.stringify(records).includes('private'));
   return records[1];
 }
-assert.deepEqual((await withPackage(full)).installation, { result: 'PASS', version: '1.2.3', files: 183 });
+assert.deepEqual((await withPackage(full)).installation, {
+  result: 'PASS', version: '1.2.3', files: 183, comparison: 'INCOMPLETE',
+});
+
+const matrix = { ...page, jobs: jobs.map(job => ({ ...job, steps: [...jobs[1].steps, installed] })) };
+const different = full.replace('sha512-A', 'sha512-B');
+for (const [last, expected] of [[full, 'IDENTICAL'], [different, 'DIFFERENT'],
+  [full.replace('1.2.3', '1.2.4'), 'DIFFERENT'], [full.replace('183', '182'), 'DIFFERENT'],
+  [raw, 'INCOMPLETE'], [full.slice(0, -3) + 'B==', 'INCOMPLETE']]) {
+  const reports = await readCases(matrix, 42, revision, id => id === 4 ? last : full);
+  assert.ok(!JSON.stringify(reports).includes('sha512-'));
+  for (const item of reports) {
+    assert.equal(item.exit, 0);
+    if (item.id === 4 && expected === 'INCOMPLETE')
+      assert.deepEqual(item.installation, { result: 'INCOMPLETE' });
+    else assert.deepEqual([item.installation.result, item.installation.comparison], ['PASS', expected]);
+  }
+}
+const mixed = await readCases(matrix, 42, revision, id => [full, raw, different, raw][id - 1]);
+assert.deepEqual(mixed.map(item => item.installation.comparison), ['DIFFERENT', undefined, 'DIFFERENT', undefined]);
 for (const [conclusion, result] of [['failure', 'FAIL'], ['cancelled', 'CANCEL'], ['timed_out', 'TIMEOUT'],
   ['skipped', 'SKIP'], ['private', 'INCOMPLETE']]) {
   const steps = [...jobs[1].steps, { ...installed, conclusion }];

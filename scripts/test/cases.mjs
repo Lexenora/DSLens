@@ -13,7 +13,7 @@ const outcomes = new Map([
 ]);
 
 /** Só confirmar a instalação com os três perfis e o fecho do tarball na etapa correspondente. */
-function installation(rows, steps, test, exit) {
+function installation(rows, steps, test, exit, packages) {
   const matches = steps.filter(step => step?.name === 'Verify installed npm package');
   if (!matches.length) return;
   const step = matches[0];
@@ -40,6 +40,7 @@ function installation(rows, steps, test, exit) {
     proof[2] !== 'DSLENS_INSTALLED_OK worker ' + counts[1] + ' typescript plugin-esm') return incomplete;
   const archive = /^npm verify ok jeancarloem-dslens-(\d{1,9}\.\d{1,9}\.\d{1,9})\.tgz ([1-9]\d{0,5}) sha512-([A-Za-z0-9+/]{86}==)$/u.exec(proof[3]);
   if (!archive || Buffer.from(archive[3], 'base64').toString('base64') !== archive[3]) return incomplete;
+  packages.add(proof[3]);
   return { result: 'PASS', version: archive[1], files: Number(archive[2]) };
 }
 
@@ -74,13 +75,15 @@ export async function readCases(page, id, revision, read) {
     jobs.set(job.name, job);
   }
   if (!profiles.every(name => jobs.has(name))) throw Error('TESTS_JOBS');
+  // Comparar apenas fechos canônicos desta leitura, sem enviar os hashes ao navegador.
+  const packages = new Set();
   const reports = await Promise.all(profiles.map(async name => {
     const job = jobs.get(name);
     const tests = job.steps.filter(step => step?.name === 'Test');
     const report = { id: job.id, name };
     if (job.status !== 'completed' || tests.length !== 1 || tests[0].status !== 'completed') return report;
     if (!['success', 'failure'].includes(tests[0].conclusion)) {
-      const skipped = installation([], job.steps, tests[0]);
+      const skipped = installation([], job.steps, tests[0], undefined, packages);
       if (skipped) report.installation = skipped;
       return report;
     }
@@ -93,10 +96,14 @@ export async function readCases(page, id, revision, read) {
     } catch {
       // A falha da instalação continua visível mesmo se o registro expirar.
     }
-    const installed = installation(rows, job.steps, tests[0], report.exit);
+    const installed = installation(rows, job.steps, tests[0], report.exit, packages);
     if (installed) report.installation = installed;
     return report;
   }));
+
+  const verified = reports.filter(item => item.installation?.result === 'PASS');
+  const comparison = packages.size > 1 ? 'DIFFERENT' : verified.length === profiles.length ? 'IDENTICAL' : 'INCOMPLETE';
+  for (const item of verified) item.installation.comparison = comparison;
 
   // A leitura dos quatro registros de npm test termina antes dos lotes de até três perfis nativos.
   for (let i = 0; i < rust.length; i += 3) {

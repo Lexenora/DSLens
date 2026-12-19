@@ -62,6 +62,8 @@ async function exercise(scenario) {
   check(titles[1].includes('npm test · saída 0 · Instalação do pacote · falhou'), 'falha após teste');
   check(titles[2].includes('v1.2.3 · 183 arquivos · Node, navegador e worker'), 'pacote');
   check(titles[3].includes('Instalação do pacote · sem confirmação'), 'prova incompleta');
+  const partial = 'Comparação do pacote incompleta.';
+  check(find('#report').textContent.includes(partial), 'comparação parcial');
   const native = find('#results details:last-child');
   check(native.querySelector('pre').textContent.includes('PASS · Test local profile · tests::case'), 'cargo');
   check(native.querySelector('summary').textContent.includes('execução interrompida'), 'interrupção');
@@ -71,14 +73,23 @@ async function exercise(scenario) {
   find('#refresh').click();
   await wait(() => count === 4 && !find('#refresh').disabled);
   check(find('#results details') && find('#report').textContent.includes('consulta anterior. Consultas restantes · 2'), 'atualização');
-  // A segunda consulta tem menos dados. A terceira falha sem entregar registros.
+  check(find('#report').textContent.includes(partial), 'comparação preservada');
+  // Alternar entre perda dos registros, igualdade e divergência antes da falha final.
   const previous = find('#results details');
   find('#cases').click();
   find('#cases').click();
   await wait(() => !find('#refresh').disabled);
   check(find('#earlier details details') === previous && !find('#earlier details').open, 'histórico separado');
   check(find('#earlier summary').textContent.includes('Consulta anterior · 1 de 3 · '), 'leitura identificada');
-  check(!find('#results pre') && find('#report').textContent.includes('0 de 4 perfis'), 'sem mistura');
+  check(find('#earlier summary').textContent.includes(partial), 'comparação arquivada');
+  if (scenario === 'interrupted') {
+    check(!find('#results pre') && find('#report').textContent.includes('0 de 4 perfis'), 'sem mistura');
+    check(find('#report').textContent.includes(partial), 'sem provas');
+  } else {
+    const expected = scenario === 'node' ? 'Pacote idêntico nos quatro perfis Node.' : 'Pacotes divergentes entre os perfis Node.';
+    check(find('#report').textContent.includes(expected) && !find('#report').textContent.includes(partial), 'comparação atual');
+    check(document.documentElement.scrollWidth <= document.documentElement.clientWidth, 'comparação estreita');
+  }
   check(find('#report').textContent.includes('Consultas restantes · 1'), 'limite parcial');
   find('#cases').click();
   await wait(() => !find('#refresh').disabled);
@@ -113,11 +124,17 @@ for (const scenario of ['interrupted', 'node', 'rust']) {
   }, cases() {
     reads++;
     if (reads === 3 && scenario === 'interrupted') throw Error('private');
-    return ['20.19.0', '22'].flatMap(version => ['3.11', '3.14'].map(py => 'Node ' + version + ' / Python ' + py))
-      .map((name, i) => reads === 2 ? { name, id: 1234 + i } : ({
+    const names = ['20.19.0', '22'].flatMap(version => ['3.11', '3.14'].map(py => 'Node ' + version + ' / Python ' + py));
+    if (reads === 2 && scenario !== 'interrupted') {
+      return names.map((name, i) => ({ name, id: 1234 + i, execution: 'example', exit: 0,
+          stages: [{ name: 'build', result: 'PASS', exit: 0, duration: 1, cause: 'none', profile: 'node' }],
+          installation: { result: 'PASS', version: '1.2.3', files: 183,
+            comparison: scenario === 'node' ? 'IDENTICAL' : 'DIFFERENT' } }));
+    }
+    return names.map((name, i) => reads === 2 ? { name, id: 1234 + i } : ({
         name, id: reads === 3 && scenario === 'node' && i === 2 ? 9000 : 1234 + i,
         execution: 'example', exit: i ? 0 : 1,
-        installation: [{ result: 'SKIP' }, { result: 'FAIL' }, { result: 'PASS', version: '1.2.3', files: 183 },
+        installation: [{ result: 'SKIP' }, { result: 'FAIL' }, { result: 'PASS', version: '1.2.3', files: 183, comparison: 'INCOMPLETE' },
           { result: 'INCOMPLETE' }][i], stages: [{
         name: 'build', result: i ? 'PASS' : 'FAIL', exit: i ? 0 : 1, duration: 1, cause: i ? 'none' : 'CHILD_EXIT', profile: 'node',
       }] })).concat(reads === 2 ? [] : [{ name: 'Rust / ubuntu-latest', id: reads === 3 && scenario === 'rust' ? 9000 : 1238, cargo: [

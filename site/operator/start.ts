@@ -21,7 +21,7 @@ const explanations = new Map([
 
 type Report = {
   id: number; name: string; execution?: string; exit?: number;
-  installation?: { result: 'PASS'; version: string; files: number } |
+  installation?: { result: 'PASS'; version: string; files: number; comparison: 'IDENTICAL' | 'DIFFERENT' | 'INCOMPLETE' } |
     { result: 'FAIL' | 'TIMEOUT' | 'CANCEL' | 'SKIP' | 'INCOMPLETE' };
   integrations?: { title: string; result: string; duration?: number }[];
   cargo?: { profile: string; name: string; result: 'PASS' | 'FAIL' }[];
@@ -138,9 +138,16 @@ cases.addEventListener('click', async () => {
       fragment.append(details);
     }
     if ([...expected.keys()].some(name => pending.has(name))) throw Error('CASES');
+    const verified = records.flatMap(({ installation }) =>
+      installation?.result === 'PASS' ? [installation.comparison] : []);
+    const comparison = verified.length >= 2 && verified.every(value => value === 'DIFFERENT')
+      ? 'Pacotes divergentes entre os perfis Node.'
+      : verified.length === expected.size && verified.every(value => value === 'IDENTICAL')
+        ? 'Pacote idêntico nos quatro perfis Node.'
+        : 'Comparação do pacote incompleta.';
     results.replaceChildren(fragment);
-    latest = (limit - remaining) + ' de ' + limit + ' · ' + new Date().toISOString();
-    report.textContent = 'Consulta ' + latest + ' · Registros disponíveis em ' + available + ' de ' +
+    latest = (limit - remaining) + ' de ' + limit + ' · ' + new Date().toISOString() + ' · ' + comparison;
+    report.textContent = 'Consulta ' + latest + ' Registros disponíveis em ' + available + ' de ' +
       records.length + ' perfis consultados.';
   } catch {
     results.replaceChildren();
@@ -193,7 +200,7 @@ async function progress(id: number) {
         clearReports();
         report.textContent = 'Consultas restantes · ' + remaining;
       } else {
-        report.textContent = 'Registros da consulta anterior. Consultas restantes · ' + remaining;
+        report.textContent = (latest ? latest + ' · ' : '') + 'Registros da consulta anterior. Consultas restantes · ' + remaining;
       }
     }
     const outcome = result.status === 'success' && result.passed !== result.rows.length
