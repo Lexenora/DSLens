@@ -1,269 +1,427 @@
 {
-  "schemaVersion": 1,
-  "project": {
-    "name": "DSLens",
-    "repository": "https://github.com/jcempro/DSLens",
-    "license": "MPL-2.0"
-  },
-  "contractVersion": "1.1.0",
-  "implementations": [
+  "artifacts": [
     {
-      "id": "powershell",
-      "language": "PowerShell",
-      "runtime": "5.1 ou 7.4+",
-      "version": "1.0.0",
-      "status": "supported",
-      "capabilities": ["detect", "resolve-data", "resolve-source", "structural-selectors"]
+      "budgetBytes": null,
+      "consumer": "CommonJS browser bundler",
+      "entryPoint": "package/dslens/dist/commonjs/browser.cjs",
+      "externalDependencies": [],
+      "format": "CommonJS",
+      "id": "commonjs-browser",
+      "implementation": "javascript-browser",
+      "minified": false,
+      "runtime": "ES2020 browser bundler",
+      "sourceMap": true,
+      "stability": "stable",
+      "types": "package/dslens/dist/typescript/browser.d.ts"
     },
     {
-      "id": "python",
-      "language": "Python",
-      "runtime": "3.11+",
-      "version": "1.0.0",
-      "status": "supported",
-      "capabilities": ["detect", "resolve-data", "resolve-source", "structural-selectors"]
-    },
-    {
-      "id": "typescript",
-      "language": "TypeScript",
-      "runtime": "5.8+",
-      "version": "1.0.0",
-      "status": "supported",
-      "capabilities": ["detect", "resolve-data", "structural-selectors"]
-    },
-    {
-      "id": "javascript-browser",
-      "language": "JavaScript",
-      "runtime": "ES2020 browser",
-      "version": "1.0.0",
-      "status": "supported",
-      "capabilities": ["detect", "resolve-data", "resolve-source", "structural-selectors"]
-    },
-    {
-      "id": "javascript-server",
-      "language": "JavaScript",
+      "budgetBytes": null,
+      "consumer": "Node.js or CommonJS bundler",
+      "entryPoint": "package/dslens/dist/commonjs/index.cjs",
+      "externalDependencies": [],
+      "format": "CommonJS",
+      "id": "commonjs-core",
+      "implementation": "typescript",
+      "minified": false,
       "runtime": "Node.js 20.19+",
-      "version": "1.0.0",
-      "status": "supported",
-      "capabilities": ["detect", "resolve-data", "resolve-source", "structural-selectors"]
+      "sourceMap": true,
+      "stability": "stable",
+      "types": "package/dslens/dist/typescript/index.d.ts"
+    },
+    {
+      "budgetBytes": null,
+      "consumer": "Node.js CommonJS",
+      "entryPoint": "package/dslens/dist/commonjs/server.cjs",
+      "externalDependencies": [],
+      "format": "CommonJS",
+      "id": "commonjs-server",
+      "implementation": "javascript-server",
+      "minified": false,
+      "runtime": "Node.js 20.19+",
+      "sourceMap": true,
+      "stability": "stable",
+      "types": "package/dslens/dist/typescript/server.d.ts"
+    },
+    {
+      "budgetBytes": null,
+      "consumer": "CommonJS worker bundler",
+      "entryPoint": "package/dslens/dist/commonjs/worker.cjs",
+      "externalDependencies": [],
+      "format": "CommonJS",
+      "id": "commonjs-worker",
+      "implementation": "javascript-browser",
+      "minified": false,
+      "runtime": "ES2020 worker bundler",
+      "sourceMap": true,
+      "stability": "stable",
+      "types": "package/dslens/dist/typescript/worker.d.ts"
+    },
+    {
+      "budgetBytes": null,
+      "consumer": "browser, CDN or bundler",
+      "entryPoint": "package/dslens/dist/javascript/browser.js",
+      "externalDependencies": [],
+      "format": "ESM",
+      "id": "javascript-browser",
+      "implementation": "javascript-browser",
+      "minified": false,
+      "runtime": "ES2020 browser",
+      "sourceMap": true,
+      "stability": "stable",
+      "types": "package/dslens/dist/typescript/browser.d.ts"
+    },
+    {
+      "budgetBytes": 12288,
+      "consumer": "browser or CDN",
+      "entryPoint": "package/dslens/dist/javascript/browser.min.js",
+      "externalDependencies": [],
+      "format": "ESM",
+      "id": "javascript-browser-min",
+      "implementation": "javascript-browser",
+      "minified": true,
+      "runtime": "ES2020 browser",
+      "sourceMap": true,
+      "stability": "stable",
+      "types": "package/dslens/dist/typescript/browser.d.ts"
+    },
+    {
+      "budgetBytes": null,
+      "consumer": "browser, bundler or server",
+      "entryPoint": "package/dslens/dist/javascript/index.js",
+      "externalDependencies": [],
+      "format": "ESM",
+      "id": "javascript-core",
+      "implementation": "typescript",
+      "minified": false,
+      "runtime": "ES2020",
+      "sourceMap": true,
+      "stability": "stable",
+      "types": "package/dslens/dist/typescript/index.d.ts"
+    },
+    {
+      "budgetBytes": null,
+      "consumer": "Node.js",
+      "entryPoint": "package/dslens/dist/javascript/server.js",
+      "externalDependencies": [],
+      "format": "ESM",
+      "id": "javascript-server",
+      "implementation": "javascript-server",
+      "minified": false,
+      "runtime": "Node.js 20.19+",
+      "sourceMap": true,
+      "stability": "stable",
+      "types": "package/dslens/dist/typescript/server.d.ts"
+    },
+    {
+      "budgetBytes": null,
+      "consumer": "Web Worker",
+      "entryPoint": "package/dslens/dist/javascript/worker.js",
+      "externalDependencies": [],
+      "format": "ESM",
+      "id": "javascript-worker",
+      "implementation": "javascript-browser",
+      "minified": false,
+      "runtime": "ES2020 worker",
+      "sourceMap": true,
+      "stability": "stable",
+      "types": "package/dslens/dist/typescript/worker.d.ts"
     }
   ],
   "capabilities": [
     {
       "id": "detect",
-      "status": "required",
-      "normativeReference": "RCF.md#6-entradas-saídas-falhas-e-telemetria"
+      "normativeReference": "RCF.md#6-entradas-saídas-falhas-e-telemetria",
+      "status": "required"
     },
     {
       "id": "resolve-data",
-      "status": "required",
-      "normativeReference": "RCF.md#7-sincronismo-estado-cache-e-limites"
+      "normativeReference": "RCF.md#7-sincronismo-estado-cache-e-limites",
+      "status": "required"
     },
     {
       "id": "resolve-source",
-      "status": "required",
-      "normativeReference": "RCF.md#52-pipeline"
+      "normativeReference": "RCF.md#52-pipeline",
+      "status": "required"
+    },
+    {
+      "id": "selectors-v4",
+      "normativeReference": "docs/rcf/seletores-textuais.md#extensão-da-gramática",
+      "status": "supported"
+    },
+    {
+      "id": "selectors-v4-regex-timeout",
+      "normativeReference": "docs/rcf/seletores-textuais.md#correspondência",
+      "status": "supported"
+    },
+    {
+      "id": "selectors-v4-regex-work",
+      "normativeReference": "docs/rcf/seletores-textuais.md#correspondência",
+      "status": "supported"
+    },
+    {
+      "id": "selectors-v4-xml",
+      "normativeReference": "RCF.md#512-modelo-de-dados-dos-seletores",
+      "status": "supported"
+    },
+    {
+      "id": "selectors-v4-xml-dom",
+      "normativeReference": "RCF.md#512-modelo-de-dados-dos-seletores",
+      "status": "optional"
     },
     {
       "id": "structural-selectors",
-      "status": "required",
-      "normativeReference": "RCF.md#511-seletores-estruturais-compatíveis"
+      "normativeReference": "RCF.md#511-seletores-estruturais-compatíveis",
+      "status": "required"
+    },
+    {
+      "id": "yaml-convertfrom-yaml",
+      "normativeReference": "docs/rcf/powershell.md",
+      "status": "optional"
+    },
+    {
+      "id": "yaml-pyyaml",
+      "normativeReference": "docs/rcf/python.md",
+      "status": "optional"
     }
   ],
+  "contractVersion": "1.1.0",
+  "implementations": [
+    {
+      "capabilities": [
+        "detect",
+        "resolve-data",
+        "resolve-source",
+        "selectors-v4",
+        "selectors-v4-regex-work",
+        "selectors-v4-xml-dom",
+        "structural-selectors"
+      ],
+      "id": "javascript-browser",
+      "language": "JavaScript",
+      "runtime": "ES2020 browser",
+      "status": "supported",
+      "version": "1.0.0"
+    },
+    {
+      "capabilities": [
+        "detect",
+        "resolve-data",
+        "resolve-source",
+        "selectors-v4",
+        "selectors-v4-regex-work",
+        "structural-selectors"
+      ],
+      "id": "javascript-server",
+      "language": "JavaScript",
+      "runtime": "Node.js 20.19+",
+      "status": "supported",
+      "version": "1.0.0"
+    },
+    {
+      "capabilities": [
+        "detect",
+        "resolve-data",
+        "resolve-source",
+        "selectors-v4",
+        "selectors-v4-regex-timeout",
+        "selectors-v4-xml",
+        "structural-selectors",
+        "yaml-convertfrom-yaml"
+      ],
+      "id": "powershell",
+      "language": "PowerShell",
+      "runtime": "5.1 ou 7.4+",
+      "status": "supported",
+      "version": "1.0.0"
+    },
+    {
+      "capabilities": [
+        "detect",
+        "resolve-data",
+        "resolve-source",
+        "selectors-v4",
+        "selectors-v4-regex-work",
+        "selectors-v4-xml",
+        "structural-selectors",
+        "yaml-pyyaml"
+      ],
+      "id": "python",
+      "language": "Python",
+      "runtime": "3.11+",
+      "status": "supported",
+      "version": "1.0.0"
+    },
+    {
+      "capabilities": [
+        "detect",
+        "resolve-data",
+        "selectors-v4",
+        "selectors-v4-regex-work",
+        "selectors-v4-xml-dom",
+        "structural-selectors"
+      ],
+      "id": "typescript",
+      "language": "TypeScript",
+      "runtime": "5.8+",
+      "status": "supported",
+      "version": "1.0.0"
+    }
+  ],
+  "project": {
+    "license": "MPL-2.0",
+    "name": "DSLens",
+    "repository": "https://github.com/jcempro/DSLens"
+  },
   "publicSurface": [
     {
-      "id": "detect",
-      "category": "function",
-      "language": "all",
-      "runtime": "all",
-      "signature": "hasParserExpression(source: string): boolean",
-      "synchronism": "sync",
-      "stability": "stable",
-      "import": "implementation root",
-      "normativeReference": "RCF.md#6-entradas-saídas-falhas-e-telemetria"
-    },
-    {
-      "id": "resolve-data",
-      "category": "function",
-      "language": "all",
-      "runtime": "all",
-      "signature": "resolveDslData(data: structured, path: string, callback?: callable): string|null",
-      "synchronism": "sync",
-      "stability": "stable",
-      "import": "implementation root",
-      "normativeReference": "RCF.md#7-sincronismo-estado-cache-e-limites"
-    },
-    {
-      "id": "resolve-source",
-      "category": "function",
-      "language": "all",
-      "runtime": "profile",
-      "signature": "resolveParserExpression(source: string, options?: mapping, callback?: callable): string|null|Promise<string|null>",
-      "synchronism": "both",
-      "stability": "stable",
-      "import": "environment entry point",
-      "normativeReference": "RCF.md#7-sincronismo-estado-cache-e-limites"
-    },
-    {
-      "id": "component-detect",
       "category": "component",
+      "id": "component-detect",
+      "import": "@jeancarloem/dslens/components/detect",
       "language": "TypeScript/JavaScript",
+      "normativeReference": "docs/rcf/typescript-javascript.md#6-npm-e-exports",
       "runtime": "browser, worker, node or bundler",
       "signature": "hasParserExpression(source: string): boolean",
-      "synchronism": "sync",
       "stability": "stable",
-      "import": "@jeancarloem/dslens/components/detect",
-      "normativeReference": "docs/rcf/typescript-javascript.md#6-npm-e-exports"
+      "synchronism": "sync"
     },
     {
-      "id": "component-resolve-data",
       "category": "component",
+      "id": "component-resolve-data",
+      "import": "@jeancarloem/dslens/components/resolve-data",
       "language": "TypeScript/JavaScript",
+      "normativeReference": "docs/rcf/typescript-javascript.md#6-npm-e-exports",
       "runtime": "browser, worker, node or bundler",
       "signature": "resolveDslData(data: unknown, path: string, callback?: DslCallback): string|null",
-      "synchronism": "sync",
       "stability": "stable",
-      "import": "@jeancarloem/dslens/components/resolve-data",
-      "normativeReference": "docs/rcf/typescript-javascript.md#6-npm-e-exports"
+      "synchronism": "sync"
     },
     {
-      "id": "component-resolve-source",
       "category": "component",
+      "id": "component-resolve-source",
+      "import": "@jeancarloem/dslens/components/resolve-source",
       "language": "TypeScript/JavaScript",
+      "normativeReference": "docs/rcf/typescript-javascript.md#6-npm-e-exports",
       "runtime": "browser or fetch-compatible runtime",
       "signature": "resolveParserExpression(source: string, options?: ResolveSourceOptions, callback?: DslCallback): Promise<string|null>",
-      "synchronism": "async",
       "stability": "stable",
-      "import": "@jeancarloem/dslens/components/resolve-source",
-      "normativeReference": "docs/rcf/typescript-javascript.md#6-npm-e-exports"
+      "synchronism": "async"
+    },
+    {
+      "category": "function",
+      "id": "detect",
+      "import": "implementation root",
+      "language": "all",
+      "normativeReference": "RCF.md#6-entradas-saídas-falhas-e-telemetria",
+      "runtime": "all",
+      "signature": "hasParserExpression(source: string): boolean",
+      "stability": "stable",
+      "synchronism": "sync"
+    },
+    {
+      "category": "function",
+      "id": "resolve-data",
+      "import": "implementation root",
+      "language": "all",
+      "normativeReference": "RCF.md#7-sincronismo-estado-cache-e-limites",
+      "runtime": "all",
+      "signature": "resolveDslData(data: structured, path: string, callback?: callable): string|null",
+      "stability": "stable",
+      "synchronism": "sync"
+    },
+    {
+      "category": "function",
+      "id": "resolve-source",
+      "import": "environment entry point",
+      "language": "all",
+      "normativeReference": "RCF.md#7-sincronismo-estado-cache-e-limites",
+      "runtime": "profile",
+      "signature": "resolveParserExpression(source: string, options?: mapping, callback?: callable): string|null|Promise<string|null>",
+      "stability": "stable",
+      "synchronism": "both"
+    },
+    {
+      "category": "configuration",
+      "errors": [
+        "INVALID_PATH"
+      ],
+      "id": "selector-limits",
+      "import": "resolveDslData",
+      "language": "all",
+      "normativeReference": "RCF.md#513-limites-e-segurança-de-consulta",
+      "parameters": [
+        "filters=32",
+        "literalLength=512",
+        "queryLength=2048",
+        "recursiveDepth=32",
+        "results=1024",
+        "steps=64",
+        "visitedNodes=10000"
+      ],
+      "runtime": "all",
+      "signature": "resolveDslData",
+      "stability": "stable",
+      "synchronism": "sync"
+    },
+    {
+      "category": "configuration",
+      "errors": [
+        "INVALID_PATH",
+        "TIMEOUT_EXCEEDED"
+      ],
+      "id": "selectors-v4-regex-timeout",
+      "import": "resolveDslData",
+      "language": "PowerShell",
+      "normativeReference": "docs/rcf/seletores-textuais.md#correspondência",
+      "parameters": [
+        "flags=[\"\",\"i\",\"m\",\"im\",\"mi\"]",
+        "matchTimeoutMs=100",
+        "queryTimeoutMs=45000"
+      ],
+      "runtime": "5.1 ou 7.4+",
+      "signature": "regex(operand, pattern, flags)",
+      "stability": "stable",
+      "synchronism": "sync"
+    },
+    {
+      "category": "configuration",
+      "errors": [
+        "INVALID_PATH",
+        "REGEX_LIMIT"
+      ],
+      "id": "selectors-v4-regex-work",
+      "import": "resolveDslData",
+      "language": "TypeScript/JavaScript, Python",
+      "normativeReference": "docs/rcf/seletores-textuais.md#correspondência",
+      "parameters": [
+        "flags=[\"\",\"i\",\"m\",\"im\",\"mi\"]",
+        "maxChoices=6",
+        "maxRepeats=1",
+        "queryTimeoutMs=45000",
+        "work=8000000"
+      ],
+      "runtime": "ECMAScript, Python",
+      "signature": "regex(operand, pattern, flags)",
+      "stability": "stable",
+      "synchronism": "sync"
+    },
+    {
+      "category": "configuration",
+      "errors": [
+        "YAML_UNAVAILABLE"
+      ],
+      "id": "yaml-parser",
+      "import": "resolveParserExpression",
+      "language": "PowerShell, Python",
+      "normativeReference": "RCF.md#52-pipeline",
+      "parameters": [
+        "powershell=ConvertFrom-Yaml",
+        "python=yaml.safe_load"
+      ],
+      "runtime": "PowerShell 5.1 ou 7.4+, Python 3.11+",
+      "signature": "resolveParserExpression",
+      "stability": "stable",
+      "synchronism": "sync"
     }
   ],
-  "artifacts": [
-    {
-      "id": "javascript-core",
-      "implementation": "typescript",
-      "consumer": "browser, bundler or server",
-      "runtime": "ES2020",
-      "format": "ESM",
-      "entryPoint": "package/dslens/dist/javascript/index.js",
-      "types": "package/dslens/dist/typescript/index.d.ts",
-      "externalDependencies": [],
-      "minified": false,
-      "sourceMap": true,
-      "stability": "stable",
-      "budgetBytes": null
-    },
-    {
-      "id": "javascript-browser",
-      "implementation": "javascript-browser",
-      "consumer": "browser, CDN or bundler",
-      "runtime": "ES2020 browser",
-      "format": "ESM",
-      "entryPoint": "package/dslens/dist/javascript/browser.js",
-      "types": "package/dslens/dist/typescript/browser.d.ts",
-      "externalDependencies": [],
-      "minified": false,
-      "sourceMap": true,
-      "stability": "stable",
-      "budgetBytes": null
-    },
-    {
-      "id": "javascript-browser-min",
-      "implementation": "javascript-browser",
-      "consumer": "browser or CDN",
-      "runtime": "ES2020 browser",
-      "format": "ESM",
-      "entryPoint": "package/dslens/dist/javascript/browser.min.js",
-      "types": "package/dslens/dist/typescript/browser.d.ts",
-      "externalDependencies": [],
-      "minified": true,
-      "sourceMap": true,
-      "stability": "stable",
-      "budgetBytes": 12288
-    },
-    {
-      "id": "javascript-worker",
-      "implementation": "javascript-browser",
-      "consumer": "Web Worker",
-      "runtime": "ES2020 worker",
-      "format": "ESM",
-      "entryPoint": "package/dslens/dist/javascript/worker.js",
-      "types": "package/dslens/dist/typescript/worker.d.ts",
-      "externalDependencies": [],
-      "minified": false,
-      "sourceMap": true,
-      "stability": "stable",
-      "budgetBytes": null
-    },
-    {
-      "id": "javascript-server",
-      "implementation": "javascript-server",
-      "consumer": "Node.js",
-      "runtime": "Node.js 20.19+",
-      "format": "ESM",
-      "entryPoint": "package/dslens/dist/javascript/server.js",
-      "types": "package/dslens/dist/typescript/server.d.ts",
-      "externalDependencies": [],
-      "minified": false,
-      "sourceMap": true,
-      "stability": "stable",
-      "budgetBytes": null
-    },
-    {
-      "id": "commonjs-core",
-      "implementation": "typescript",
-      "consumer": "Node.js or CommonJS bundler",
-      "runtime": "Node.js 20.19+",
-      "format": "CommonJS",
-      "entryPoint": "package/dslens/dist/commonjs/index.cjs",
-      "types": "package/dslens/dist/typescript/index.d.ts",
-      "externalDependencies": [],
-      "minified": false,
-      "sourceMap": true,
-      "stability": "stable",
-      "budgetBytes": null
-    },
-    {
-      "id": "commonjs-browser",
-      "implementation": "javascript-browser",
-      "consumer": "CommonJS browser bundler",
-      "runtime": "ES2020 browser bundler",
-      "format": "CommonJS",
-      "entryPoint": "package/dslens/dist/commonjs/browser.cjs",
-      "types": "package/dslens/dist/typescript/browser.d.ts",
-      "externalDependencies": [],
-      "minified": false,
-      "sourceMap": true,
-      "stability": "stable",
-      "budgetBytes": null
-    },
-    {
-      "id": "commonjs-worker",
-      "implementation": "javascript-browser",
-      "consumer": "CommonJS worker bundler",
-      "runtime": "ES2020 worker bundler",
-      "format": "CommonJS",
-      "entryPoint": "package/dslens/dist/commonjs/worker.cjs",
-      "types": "package/dslens/dist/typescript/worker.d.ts",
-      "externalDependencies": [],
-      "minified": false,
-      "sourceMap": true,
-      "stability": "stable",
-      "budgetBytes": null
-    },
-    {
-      "id": "commonjs-server",
-      "implementation": "javascript-server",
-      "consumer": "Node.js CommonJS",
-      "runtime": "Node.js 20.19+",
-      "format": "CommonJS",
-      "entryPoint": "package/dslens/dist/commonjs/server.cjs",
-      "types": "package/dslens/dist/typescript/server.d.ts",
-      "externalDependencies": [],
-      "minified": false,
-      "sourceMap": true,
-      "stability": "stable",
-      "budgetBytes": null
-    }
-  ]
+  "schemaVersion": 1
 }

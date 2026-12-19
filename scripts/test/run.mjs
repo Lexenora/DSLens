@@ -80,6 +80,8 @@ try {
       await readFile('manifests/dslens.json', 'utf8'),
     );
     validateManifest(manifest);
+    const { verifySelectorManifest } = await import('../../tests/conformance/selector-manifest.mjs');
+    verifySelectorManifest(manifest, JSON.parse(await readFile('package/dslens/dist/manifest.json', 'utf8')));
   });
 
   await stage('ecmascript-target-policy', async () => {
