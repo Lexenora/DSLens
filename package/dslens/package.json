@@ -13,7 +13,9 @@
   "main": "README.md",
   "type": "module",
   "types": "./dist/typescript/index.d.ts",
-  "sideEffects": false,
+  "sideEffects": [
+    "./dist/javascript/plugin.js"
+  ],
   "engines": {
     "node": ">=20.19.0"
   },
@@ -54,6 +56,11 @@
       "import": "./dist/javascript/browser.js",
       "require": "./dist/commonjs/browser.cjs",
       "default": "./dist/javascript/browser.js"
+    },
+    "./plugin": {
+      "types": "./dist/typescript/plugin.d.ts",
+      "import": "./dist/javascript/plugin.js",
+      "default": "./dist/javascript/plugin.js"
     },
     "./worker": {
       "types": "./dist/typescript/worker.d.ts",

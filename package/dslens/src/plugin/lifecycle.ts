@@ -31,7 +31,7 @@ export interface ScanReport {
   readonly diagnostics: readonly Diagnostic[];
 }
 
-function diagnostic(code: string) {
+export function diagnostic(code: string) {
   const family =
     code === 'INVALID_OPTIONS' ? 'CONFIG'
     : code === 'INVALID_PIPELINE' ? 'PIPE'

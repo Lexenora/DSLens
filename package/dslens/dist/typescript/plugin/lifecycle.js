@@ -12,7 +12,7 @@ const attributes = [
     'data-dslens-options',
 ];
 const limit = 128;
-function diagnostic(code) {
+export function diagnostic(code) {
     const family = code === 'INVALID_OPTIONS' ? 'CONFIG'
         : code === 'INVALID_PIPELINE' ? 'PIPE'
             : code.startsWith('INVALID_') ? 'MARKUP'

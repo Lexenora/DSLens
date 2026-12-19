@@ -47,6 +47,29 @@ for (const entry of ['index', 'browser', 'worker', 'server']) {
     banner: { js: banner },
   });
 }
+// A entrada ESM mantém uma única dependência na fachada pública browser.
+const plugin = await build({
+  entryPoints: ['src/ts/plugin.ts'],
+  outfile: 'package/dslens/dist/javascript/plugin.js',
+  bundle: true,
+  external: ['./browser.js'],
+  format: 'esm',
+  platform: 'browser',
+  target: ecmascript.target.toLowerCase(),
+  sourcemap: true,
+  banner: { js: banner },
+  metafile: true,
+});
+const pluginImports = plugin.metafile.outputs['package/dslens/dist/javascript/plugin.js'].imports;
+if (
+  pluginImports.length !== 1 ||
+  pluginImports[0].path !== './browser.js' ||
+  !pluginImports[0].external ||
+  Object.keys(plugin.metafile.inputs).some(
+    (path) => path !== 'src/ts/plugin.ts' && !path.startsWith('src/ts/plugin/'),
+  )
+)
+  throw new Error('A entrada do plugin deve importar apenas a fachada browser.');
 const componentEntries = [
   'components/detect',
   'components/resolve-data',
@@ -126,7 +149,7 @@ const publicPackage = {
   main: 'README.md',
   type: 'module',
   types: './dist/typescript/index.d.ts',
-  sideEffects: false,
+  sideEffects: ['./dist/javascript/plugin.js'],
   engines: rootPackage.engines,
   keywords: rootPackage.keywords,
   files: ['dist', 'src', 'README.md', 'LICENSE'],
@@ -150,6 +173,11 @@ const publicPackage = {
       default: './dist/javascript/index.js',
     },
     './browser': runtimeExport('browser'),
+    './plugin': {
+      types: './dist/typescript/plugin.d.ts',
+      import: './dist/javascript/plugin.js',
+      default: './dist/javascript/plugin.js',
+    },
     './worker': runtimeExport('worker'),
     './server': runtimeExport('server'),
     './components/detect': componentExport('detect'),

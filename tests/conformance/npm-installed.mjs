@@ -20,10 +20,32 @@ const entries = ['.', './browser', './worker', './server',
   ...components.flatMap(id => ['./components/' + id, './browser/components/' + id])];
 const json = ['./manifest', './manifests/components', './build-target',
   ...components.map(id => './manifests/components/' + id)];
-assert.deepEqual(Object.keys(manifest.exports).sort(), [...entries, ...json, './typescript'].sort());
+assert.deepEqual(Object.keys(manifest.exports).sort(), [...entries, ...json, './plugin', './typescript'].sort());
 const specifier = key => name + key.slice(1);
 const target = path => resolve(root, path);
 const types = [];
+const pluginSpec = name + '/plugin';
+const pluginPath = target('./dist/javascript/plugin.js');
+assert.equal(fileURLToPath(import.meta.resolve(pluginSpec)), pluginPath);
+assert.deepEqual(manifest.sideEffects, ['./dist/javascript/plugin.js']);
+assert.equal(manifest.exports['./plugin'].types, './dist/typescript/plugin.d.ts');
+const saved = Object.getOwnPropertyDescriptor(globalThis, 'DSLens');
+const plugin = await import(pluginSpec);
+assert.deepEqual(Object.getOwnPropertyDescriptor(globalThis, 'DSLens'), saved);
+assert.deepEqual(Object.keys(plugin).sort(), [
+  'configure', 'disconnect', 'dispose', 'getConfig', 'getFormulaKitProvenance',
+  'getLoaders', 'getState', 'observe', 'process', 'registerLoader', 'scan',
+]);
+assert.equal(plugin.observe(), false);
+assert.equal((await plugin.scan()).total, 0);
+assert.equal((await plugin.process(null)).code, 'DSLENS_PLUGIN_MARKUP_INVALID_HOST');
+assert.equal(plugin.getFormulaKitProvenance().state, 'unavailable');
+assert.ok(Object.isFrozen(plugin.getFormulaKitProvenance()));
+plugin.disconnect();
+types.push("import { process, scan, type RenderResult, type ScanReport } from '@jeancarloem/dslens/plugin';",
+  'declare const host: Element;',
+  'const rendering: Promise<RenderResult> = process({ element: host }, { force: true });',
+  'const scanning: Promise<ScanReport> = scan(host);');
 for (const key of entries) {
   const spec = specifier(key);
   const entry = manifest.exports[key];
@@ -69,4 +91,4 @@ assert.throws(() => require.resolve(name + '/dist/javascript/index.js'),
 types.push("import { resolveDslData } from '@jeancarloem/dslens/typescript';",
   "const result: string | null = resolveDslData({ a: 7 }, '.a');");
 await writeFile('consumer.mts', types.join('\n') + '\n');
-console.log('DSLENS_INSTALLED_OK', condition, entries.length, json.length, 'typescript');
+console.log('DSLENS_INSTALLED_OK', condition, entries.length, json.length, 'typescript', 'plugin-esm');

@@ -12,6 +12,7 @@ export interface ScanReport {
     readonly disposed: number;
     readonly diagnostics: readonly Diagnostic[];
 }
+export declare function diagnostic(code: string): string;
 export declare function createLifecycle(controller: Controller): Readonly<{
     process: (target: Target, options?: ProcessOptions) => Promise<RenderResult>;
     dispose: (target: Target) => void;
