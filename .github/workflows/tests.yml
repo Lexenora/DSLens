@@ -80,3 +80,11 @@ jobs:
         run: python -I -B tests/conformance/rust_native.py
       - name: Test Python consumer
         run: python -I -B tests/conformance/rust_python.py
+      - uses: actions/setup-node@v6
+        with:
+          node-version: '22.21.0'
+          package-manager-cache: false
+      - name: Install locked FFI without scripts
+        run: npm ci --prefix src/rust/bindings/node --ignore-scripts --no-audit --no-fund
+      - name: Test Node consumer
+        run: node tests/conformance/rust_node.mjs
