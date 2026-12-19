@@ -170,5 +170,50 @@ $rowNode = $xmlDense.DocumentElement.psbase.FirstChild
 [void]$rowNode.RemoveChild($rowNode.psbase.LastChild)
 if ((resolveDslData $xmlDense.DocumentElement 'count(.row[?(@.k)]->value)') -cne '1024') { $failures.Add('xml 1024') }
 if ((resolveDslData $xmlDense.DocumentElement 'count(.row[?(@.k)]->item)') -cne '1') { $failures.Add('xml item unico') }
+$regexVectors = Get-Content -LiteralPath (Join-Path $root 'tests\conformance\selectors-v4-regex.json') -Encoding UTF8 -Raw | ConvertFrom-Json
+foreach ($case in $regexVectors.cases) {
+  $actual = resolveDslData $regexVectors.data $case.path
+  if (-not [StringComparer]::Ordinal.Equals($actual, $case.expected)) {
+    $failures.Add("regex $($case.id): esperado=$($case.expected) obtido=$actual")
+  }
+}
+foreach ($path in $regexVectors.invalid) {
+  $messages = [Collections.Generic.List[string]]::new()
+  $bad = resolve_dsl_data $observed $path { param($message, $type) $messages.Add("$type $message") }
+  $position = $path.IndexOf('regex(')
+  if ($null -ne $bad -or $messages.Count -ne 1 -or $messages[0] -cne "e INVALID_PATH regex $position") {
+    $failures.Add("regex invalida ou diagnostico incorreto: $path")
+  }
+}
+if ($observed.reads -ne 0) { $failures.Add('regex invalida percorreu os dados') }
+if ((resolveDslData $catalogRoot 'all(.livro[?(regex(@.@class,"^botao","i"))].@id)') -cne '["a","c"]') { $failures.Add('regex atributo') }
+if ((resolveDslData $catalogRoot 'all(.livro[?(regex(name(@.titulo),"^TITULO$","i"))]->value)') -cne '["sol","sol","lua","sol"]') { $failures.Add('regex nome XML') }
+if ((resolveDslData $catalogRoot 'all(.livro[?(!regex(@.titulo.text(),"sol",""))].@id)') -cne '["b","d"]') { $failures.Add('regex negacao multivalorada') }
+if ($null -ne (resolveDslData $regexVectors.data 'count(.items[?(!regex(@.n,"x",""))]->name)')) { $failures.Add('regex projecao negativa') }
+$badPattern = 'count(.items[?(regex(@.n,"segredo[","i"))])'
+if ($null -ne (resolveDslData $regexVectors.data $badPattern { 'saida'; throw 'falha' })) { $failures.Add('regex callback') }
+$regexAst = _parse_selector 'all(.items[?(regex(@.n,"sol","im"))][?(regex(@.n,"sol","mi"))].id)'
+$firstPattern = $regexAst.steps[1].predicate.term
+if (-not [object]::ReferenceEquals($firstPattern, $regexAst.steps[2].predicate.term)) { $failures.Add('regex compilada novamente') }
+if ($firstPattern.MatchTimeout.TotalMilliseconds -ne 100) { throw 'regex sem limite nativo' }
+$timeoutMessages = [Collections.Generic.List[string]]::new()
+$timeoutData = @{ items = @(@{ n = 'a' }, @{ n = ('a' * 5000 + 'x') }) }
+$timeoutResult = resolveDslData $timeoutData 'count(.items[?(regex(@.n,"^(a+)+$",""))])' {
+  param($msg, $level)
+  $timeoutMessages.Add("$level $msg")
+}
+if ($null -ne $timeoutResult -or $timeoutMessages.Count -ne 1 -or $timeoutMessages[0] -cne 'e TIMEOUT_EXCEEDED regex 15') {
+  $failures.Add('regex timeout nativo ou resultado parcial')
+}
+# O transporte simulado existe apenas neste escopo.
+& {
+  $events = [Collections.Generic.List[string]]::new()
+  function _fetch_raw { $events.Add('fetch'); return $null }
+  $invalidSource = '$' + '{"https://example.invalid"}count(.x[?(regex(@,"segredo[","i"))])'
+  $result = resolveParserExpression $invalidSource @{} { param($msg, $level) $events.Add("$level $msg") }
+  if ($null -ne $result -or $events.Count -ne 1 -or $events[0] -cne 'e INVALID_PATH regex 11') {
+    $failures.Add('regex invalida chegou ao transporte ou revelou o padrao')
+  }
+}
 if ($failures.Count -gt 0) { throw ($failures -join [Environment]::NewLine) }
-Write-Output "PASS powershell conformance ($($vectors.cases.Count + $vectors.detection.Count + $requestVectors.cases.Count + $requestVectors.invalid.Count + $selectorVectors.cases.Count + $selectorVectors.invalid.Count + $xmlCases.Count) casos; seletores v4 incluindo $($xmlVectors.cases.Count + $xmlVectors.invalid.Count) vetores XML e limites verificados)"
+Write-Output "PASS powershell conformance ($($vectors.cases.Count + $vectors.detection.Count + $requestVectors.cases.Count + $requestVectors.invalid.Count + $selectorVectors.cases.Count + $selectorVectors.invalid.Count + $xmlCases.Count) casos; seletores v4 incluindo $($xmlVectors.cases.Count + $xmlVectors.invalid.Count) vetores XML, $($regexVectors.cases.Count + $regexVectors.invalid.Count) vetores regex e limites verificados)"

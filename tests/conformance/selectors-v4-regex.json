@@ -1,0 +1,51 @@
+{
+  "data": {"items": [
+    {"id":1,"n":"Lume","alt":"sol"},
+    {"id":2,"n":"vagalume","alt":"Lua"},
+    {"id":3,"n":"lume","alt":"sol"},
+    {"id":4,"n":"sol\nLUME\nfim"},
+    {"id":5,"n":""},
+    {"id":6,"n":null},
+    {"id":7,"n":42},
+    {"id":8},
+    {"id":9,"n":"a.b"}
+  ]},
+  "cases": [
+    {"id":"exata","path":"all(.items[?(regex(@.n,\"^lume$\",\"\"))].id)","expected":"[3]"},
+    {"id":"sem-caixa","path":"all(.items[?(regex(@.n,\"^lume$\",\"i\"))].id)","expected":"[1,3]"},
+    {"id":"multilinha","path":"all(.items[?(regex(@.n,\"^LUME$\",\"m\"))].id)","expected":"[4]"},
+    {"id":"flags-im","path":"all(.items[?(regex(value(@.n),\"^lume$\",\"im\"))].id)","expected":"[1,3,4]"},
+    {"id":"flags-mi","path":"all(.items[?(regex(@.n,\"^lume$\",\"mi\"))].id)","expected":"[1,3,4]"},
+    {"id":"negacao","path":"all(.items[?(!regex(@.n,\"lume\",\"i\"))].id)","expected":"[5,6,7,8,9]"},
+    {"id":"vazio","path":"all(.items[?(regex(@.n,\"^$\",\"\"))].id)","expected":"[5]"},
+    {"id":"padrao-vazio","path":"all(.items[?(regex(@.n,\"\",\"\"))].id)","expected":"[1,2,3,4,5,9]"},
+    {"id":"pontuacao","path":"all(.items[?(regex(@.n,\"^a\\\\.b$\",\"\"))].id)","expected":"[9]"},
+    {"id":"nome","path":"all(.items[?(regex(name(@[*]),\"^ALT$\",\"i\"))]->value)","expected":"[\"sol\",\"Lua\",\"sol\"]"},
+    {"id":"valor","path":"all(.items[?(regex(@[*],\"^sol$\",\"\"))]->name)","expected":"[\"alt\",\"alt\"]"},
+    {"id":"grupo","path":"all(.items[?(regex(@.n,\"^(vaga)?lume$\",\"\"))].id)","expected":"[2,3]"},
+    {"id":"proprietario","path":"all(.items[?(regex(@[*],\"[a-z]\",\"i\"))]->item.id)","expected":"[1,2,3,4,9]"},
+    {"id":"operando-atual","path":"all(.items[?(regex(@,\"[0-9]\",\"\"))].id)","expected":"[]"},
+    {"id":"numeros","path":"all(.items[?(regex(@.n,\"^42$\",\"\"))].id)","expected":"[]"},
+    {"id":"aspas-simples","path":"all(.items[?(regex( @.n , '^lume$' , 'i' ))].id)","expected":"[1,3]"}
+  ],
+  "invalid": [
+    "count(.items[?(regex(@.n,\"x\",\"g\"))])",
+    "count(.items[?(regex(@.n,\"x\",\"I\"))])",
+    "count(.items[?(regex(@.n,\"x\",\"ii\"))])",
+    "count(.items[?(regex(@.n,\"x\",\"mm\"))])",
+    "count(.items[?(regex(@.n,\"x\",\"imim\"))])",
+    "count(.items[?(regex(@.n,\"x\",\"s\"))])",
+    "count(.items[?(regex(@.n,\"x\",\"i \"))])",
+    "count(.items[?(regex(@.n,\"[\", \"\"))])",
+    "count(.items[?(regex(@.n,\"(\", \"\"))])",
+    "count(.items[?(regex(@.n,\"*\", \"\"))])",
+    "count(.items[?(regex(@.n,\"(?i)x\",\"\"))])",
+    "count(.items[?(regex(@.n,\"(?=x)\",\"\"))])",
+    "count(.items[?(regex(@.n,\"(?<n>x)\",\"\"))])",
+    "count(.items[?(regex(@.n,\"(x)\\\\1\",\"\"))])",
+    "count(.items[?(regex(@.n,\"x\"))])",
+    "count(.items[?(regex(@.n,\"x\",false))])",
+    "count(.items[?(regex(@.n,true,\"\"))])",
+    "count(.items[?(regex(@.n,\"x\",\"\",2))])"
+  ]
+}
