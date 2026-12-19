@@ -71,6 +71,27 @@ def install(folder, files, host):
         shutil.copyfile(HERE / name, folder / "tests/conformance" / name)
 
 
+def check_guide(folder, cli):
+    """Confere os dois pedidos do guia instalado antes de executar a CLI sem rede."""
+    guide = (folder / "docs/rust.md").read_text("utf8")
+    blocks = guide.split("```json\n")[1:]
+    requests = [[{"name": "DSLens"}, ".name"], [{}, "[x]"]]
+    assert len(blocks) == len(requests)
+    for status, (block, args) in enumerate(zip(blocks, requests, strict=True)):
+        body, end, _ = block.partition("\n```")
+        assert end and json.loads(body) == {"operation": "resolveDslData", "args": args}
+        result = subprocess.run([cli], input=body.encode(), capture_output=True, timeout=10)
+        assert result.returncode == status and not result.stderr
+        reply = json.loads(result.stdout)
+        assert reply["metadata"]["version"] == VERSION and reply["metadata"]["network"] is False
+        assert reply["ok"] is (status == 0)
+        if status:
+            assert reply["value"] is None and reply["error"]["code"] == "INVALID_PATH"
+        else:
+            assert reply["value"] == "DSLens" and reply["error"] is None
+    print(json.dumps(dict(stage="rust-guide", examples=len(requests))))
+
+
 def exercise(folder):
     """Os testes resolvem os módulos e cabeçalhos a partir das cópias instaladas."""
     env = dict(os.environ, CARGO_TARGET_DIR=str(folder))
@@ -116,6 +137,7 @@ def main():
         rejection(lambda: verify(report, "0.0.0", host, compiler))
         installed = temp / "installed"
         install(installed, verify(report, VERSION, host, compiler), host)
+        check_guide(installed, installed / "release" / layout(VERSION, host)[1]["cli"][1])
         exercise(installed)
         verify(report, VERSION, host, compiler)
         print(json.dumps(dict(stage="rust-distribution", runner=sys.platform,

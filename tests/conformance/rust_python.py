@@ -44,6 +44,7 @@ def vectors(client):
     xml = json.loads((data / "selectors-v4-xml.json").read_bytes())
     case = xml["cases"][0]
     assert client.resolveDslData(xml["xml"], case["path"], format="xml") == case["expected"]
+    assert client.resolveDslData({"name": "DSLens"}, ".name") == "DSLens"
     assert client.execute("resolveDslData", [{}, "[x]"])["error"]["code"] == "INVALID_PATH"
     assert client.resolveParserExpression("ação \U0001f30d") == "ação \U0001f30d"
     assert client.resolveDslData({"a": "x\u0000y"}, ".a") == "x\u0000y"

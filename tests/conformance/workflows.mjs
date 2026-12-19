@@ -45,6 +45,7 @@ const rust = tests.jobs.rust;
 assert.deepEqual(rust.strategy.matrix.os, ['ubuntu-latest', 'windows-latest', 'macos-latest']);
 assert.equal(rust['runs-on'], '${{ matrix.os }}');
 assert.equal(rust.env.CARGO_TARGET_DIR, '${{ github.workspace }}/.runtime/rust-ci');
+assert.equal(rust.env.npm_config_cache, '${{ github.workspace }}/.runtime/rust-npm-cache');
 assert.match(rust.env.RUSTUP_TOOLCHAIN, /^\d+\.\d+\.\d+$/u);
 assert.equal(tests.permissions.contents, 'read');
 for (const scope of [rust, ...rust.steps]) {

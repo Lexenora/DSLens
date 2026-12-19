@@ -58,6 +58,7 @@ jobs:
     env:
       RUSTUP_TOOLCHAIN: '1.100.1'
       CARGO_TARGET_DIR: ${{ github.workspace }}/.runtime/rust-ci
+      npm_config_cache: ${{ github.workspace }}/.runtime/rust-npm-cache
       CARGO_TERM_COLOR: never
     steps:
       - uses: actions/checkout@v6

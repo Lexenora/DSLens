@@ -449,3 +449,36 @@ fn xml_explicit() {
         compare(&serde_json::to_vec(&input).unwrap(), 2);
     }
 }
+
+/// Os pedidos públicos passam pelo núcleo, pela CLI e pela ABI com os mesmos bytes.
+#[test]
+fn documented_requests() {
+    let guide = include_str!("../../../docs/rust.md").replace("\r\n", "\n");
+    let examples: Vec<_> = guide
+        .split("```json\n")
+        .skip(1)
+        .map(|block| block.split_once("\n```").unwrap().0)
+        .collect();
+    assert_eq!(examples.len(), 2);
+    let data = json!({"name": "DSLens"});
+    for (index, args) in [json!([data, ".name"]), json!([{}, "[x]"])]
+        .iter()
+        .enumerate()
+    {
+        let raw = examples[index].as_bytes();
+        let request: Value = serde_json::from_slice(raw).unwrap();
+        assert_eq!(request, json!({"operation":"resolveDslData","args":args}));
+        let reply = compare(raw, index as u8);
+        assert_eq!(reply["metadata"]["network"], false);
+        if index == 0 {
+            assert_eq!(reply["value"], "DSLens");
+        } else {
+            assert_eq!(reply["error"]["code"], "INVALID_PATH");
+        }
+    }
+    let invalid = std::cell::Cell::new(false);
+    let on_error =
+        |msg: &str, level: &str| invalid.set(msg == "INVALID_PATH select 1" && level == "error");
+    assert_eq!(resolveDslData(&json!({}), "[x]", Some(&on_error)), None);
+    assert!(invalid.get());
+}

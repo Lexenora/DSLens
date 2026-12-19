@@ -59,6 +59,7 @@ function vectors(config) {
   }), null);
   assert.deepEqual(events, [['INVALID_PATH', 'error']]);
   assert.equal(lens.resolveDslData({}, '[x]', async () => { throw Error('private'); }), null);
+  assert.equal(lens.resolveDslData({ name: 'DSLens' }, '.name'), 'DSLens');
   assert.equal(lens.execute('resolveDslData', [{}, '[x]']).error.code, 'INVALID_PATH');
   assert.equal(lens.resolveParserExpression('texto', []), null);
   const cycle = {};
