@@ -62,6 +62,12 @@ async function exercise(scenario) {
   check(titles[1].includes('npm test · saída 0 · Instalação do pacote · falhou'), 'falha após teste');
   check(titles[2].includes('v1.2.3 · 183 arquivos · Node, navegador e worker'), 'pacote');
   check(titles[3].includes('Instalação do pacote · sem confirmação'), 'prova incompleta');
+  const stopped = find('#results details:nth-child(4)');
+  const cancellation = scenario === 'node';
+  check(titles[3].includes(cancellation ? 'etapa cancelada · saída registrada 0' :
+    'tempo esgotado · registro parcial sem RESULT'), 'interrupção de npm test');
+  check(stopped.textContent.includes('PASS · build') && !stopped.textContent.includes('undefined'), 'etapas preservadas');
+  check(stopped.textContent.includes('Sem desfecho · portal · node') === !cancellation, 'etapa aberta');
   const partial = 'Comparação do pacote incompleta.';
   check(find('#report').textContent.includes(partial), 'comparação parcial');
   const native = find('#results details:last-child');
@@ -131,11 +137,15 @@ for (const scenario of ['interrupted', 'node', 'rust']) {
           installation: { result: 'PASS', version: '1.2.3', files: 183,
             comparison: scenario === 'node' ? 'IDENTICAL' : 'DIFFERENT' } }));
     }
-    return names.map((name, i) => reads === 2 ? { name, id: 1234 + i } : ({
+    return names.map((name, i) => reads === 2 ? { name, id: 1234 + i } : i === 3 ? {
+      name, id: 1234 + i, execution: 'example', installation: { result: 'INCOMPLETE' },
+      ...(scenario === 'node' ? { interruption: 'CANCEL', recordedExit: 0 } : { interruption: 'TIMEOUT' }),
+      stages: [{ name: 'build', result: 'PASS', exit: 0, duration: 1, cause: 'none', profile: 'node' },
+        ...(scenario === 'node' ? [] : [{ name: 'portal', profile: 'node' }])],
+    } : ({
         name, id: reads === 3 && scenario === 'node' && i === 2 ? 9000 : 1234 + i,
         execution: 'example', exit: i ? 0 : 1,
-        installation: [{ result: 'SKIP' }, { result: 'FAIL' }, { result: 'PASS', version: '1.2.3', files: 183, comparison: 'INCOMPLETE' },
-          { result: 'INCOMPLETE' }][i], stages: [{
+        installation: [{ result: 'SKIP' }, { result: 'FAIL' }, { result: 'PASS', version: '1.2.3', files: 183, comparison: 'INCOMPLETE' }][i], stages: [{
         name: 'build', result: i ? 'PASS' : 'FAIL', exit: i ? 0 : 1, duration: 1, cause: i ? 'none' : 'CHILD_EXIT', profile: 'node',
       }] })).concat(reads === 2 ? [] : [{ name: 'Rust / ubuntu-latest', id: reads === 3 && scenario === 'rust' ? 9000 : 1238, cargo: [
         { result: 'PASS', profile: 'Test local profile', name: 'tests::case' },

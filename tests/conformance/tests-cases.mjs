@@ -133,4 +133,31 @@ for (const steps of [[installed, ...jobs[1].steps], [...jobs[1].steps, installed
   assert.deepEqual((await withPackage(full, steps)).installation, { result: 'INCOMPLETE' });
 assert.deepEqual((await withPackage(null, [{ ...jobs[1].steps[0], conclusion: 'skipped' },
   { ...installed, conclusion: 'skipped' }])).installation, { result: 'SKIP' });
+// O Actions pode interromper Test antes ou depois de o executor emitir RESULT.
+const prefix = raw.slice(0, raw.indexOf(stamp + 'RESULT')) + stamp + 'START portal profile=node\n';
+for (const [conclusion, interruption] of [['cancelled', 'CANCEL'], ['timed_out', 'TIMEOUT']]) {
+  const steps = [{ ...jobs[1].steps[0], conclusion }, { ...installed, conclusion: 'skipped' }];
+  const report = await withPackage(prefix + stamp + '##[error]private', steps);
+  assert.equal(report.interruption, interruption);
+  assert.deepEqual(report.stages.map(stage => stage.result), ['PASS', undefined]);
+  assert.equal(report.stages[1].name, 'portal');
+  assert.equal(report.exit, undefined);
+  assert.equal(report.recordedExit, undefined);
+  assert.equal(report.installation.result, 'SKIP');
+  for (const [log, code] of [[full, 0], [failed, 1]]) {
+    const ended = await withPackage(log, [steps[0], installed]);
+    assert.equal(ended.interruption, interruption);
+    assert.equal(ended.recordedExit, code);
+    assert.equal(ended.exit, undefined);
+    assert.deepEqual(ended.installation, { result: 'INCOMPLETE' });
+  }
+  for (const log of [null, stamp + lines[0], raw + raw, prefix.replace(revision, 'b'.repeat(40)), prefix.replace('clean', 'dirty'),
+    prefix.replace('portal', 'build'), prefix + stamp + 'private', raw.replace('environment=ci', 'environment=local')]) {
+    const invalid = await withPackage(log, steps);
+    assert.equal(invalid.interruption, interruption);
+    assert.equal(invalid.stages, undefined);
+    assert.equal(invalid.exit, undefined);
+  }
+}
+assert.equal((await withPackage(prefix)).stages, undefined);
 console.log('TESTS_CASES_OK');

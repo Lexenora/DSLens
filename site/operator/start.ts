@@ -21,11 +21,12 @@ const explanations = new Map([
 
 type Report = {
   id: number; name: string; execution?: string; exit?: number;
+  interruption?: 'CANCEL' | 'TIMEOUT'; recordedExit?: number;
   installation?: { result: 'PASS'; version: string; files: number; comparison: 'IDENTICAL' | 'DIFFERENT' | 'INCOMPLETE' } |
     { result: 'FAIL' | 'TIMEOUT' | 'CANCEL' | 'SKIP' | 'INCOMPLETE' };
   integrations?: { title: string; result: string; duration?: number }[];
   cargo?: { profile: string; name: string; result: 'PASS' | 'FAIL' }[];
-  stages?: { name: string; profile: string; result: string; exit: number; duration: number; cause: string }[];
+  stages?: { name: string; profile: string; result?: string; exit?: number; duration?: number; cause?: string }[];
 };
 const outcomes = {
   FAIL: 'falhou', TIMEOUT: 'tempo esgotado', CANCEL: 'cancelada', SKIP: 'não executada',
@@ -121,7 +122,12 @@ cases.addEventListener('click', async () => {
       }
       if (item.cargo || item.integrations) throw Error('CASES');
       const installed = item.installation;
-      const tests = item.stages ? 'npm test · saída ' + item.exit : 'registro indisponível';
+      let tests = item.stages ? 'npm test · saída ' + item.exit : 'registro indisponível';
+      if (item.interruption) {
+        const state = item.interruption === 'CANCEL' ? 'etapa cancelada' : 'tempo esgotado';
+        const log = item.recordedExit === undefined ? 'registro parcial sem RESULT' : 'saída registrada ' + item.recordedExit;
+        tests = 'npm test · ' + state + ' · ' + (item.stages ? log : 'registro indisponível');
+      }
       const label = installed?.result === 'PASS'
         ? 'aprovada · v' + installed.version + ' · ' + installed.files + ' arquivos · Node, navegador e worker'
         : installed ? outcomes[installed.result] : 'indisponível';
@@ -131,6 +137,7 @@ cases.addEventListener('click', async () => {
         available++;
         const body = document.createElement('pre');
         body.textContent = 'Execução ' + item.execution + '\n' + item.stages.map(stage =>
+          !stage.result ? 'Sem desfecho · ' + stage.name + ' · ' + stage.profile :
           stage.result + ' · ' + stage.name + ' · ' + stage.profile + ' · ' + stage.duration +
           ' ms · saída ' + stage.exit + (stage.exit ? ' · ' + stage.cause : '')).join('\n');
         details.append(body);

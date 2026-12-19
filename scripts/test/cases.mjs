@@ -48,16 +48,24 @@ function installation(rows, steps, test, exit, packages) {
 async function summary(rows, revision, conclusion) {
   const openings = rows.filter(line => line.slice(29).startsWith('RUN '));
   const endings = rows.filter(line => line.slice(29).startsWith('RESULT '));
-  if (openings.length !== 1 || endings.length !== 1) throw Error('TESTS_LOG');
-  const block = rows.slice(rows.indexOf(openings[0]), rows.indexOf(endings[0]) + 1).join('\n');
+  const interrupted = conclusion === 'cancelled' || conclusion === 'timed_out';
+  if (openings.length !== 1 || endings.length > 1 || (!interrupted && !endings.length)) throw Error('TESTS_LOG');
+  const first = rows.indexOf(openings[0]);
+  // Sem RESULT, ler só o bloco anterior à interrupção do Actions. O leitor valida cada linha.
+  const end = endings.length ? rows.indexOf(endings[0]) + 1 :
+    rows.findIndex((line, i) => i > first && line.slice(29).startsWith('##['));
+  const block = rows.slice(first, end < 0 ? rows.length : end).join('\n');
   // O módulo é compilado do arquivo fixo do repositório. O log entra apenas como texto.
   parser ??= sourceBytes('site/src/assets/suite.ts')
     .then(bytes => import('data:text/javascript;base64,' + bytes.toString('base64')));
   const run = (await parser).readRun(block);
-  if (!run.result || run.result.environment !== 'ci' || run.revision !== revision || run.tree !== 'clean' ||
-    run.browser !== 'frameworks' || run.api !== 'offline' || (run.result.exit === 0) !== (conclusion === 'success'))
-    throw Error('TESTS_LOG');
-  return { execution: run.id, exit: run.result.exit, stages: [...run.stages.values()] };
+  if (run.revision !== revision || run.tree !== 'clean' || run.browser !== 'frameworks' || run.api !== 'offline' ||
+    (run.result ? run.result.environment !== 'ci' : !run.stages.size)) throw Error('TESTS_LOG');
+  const evidence = { execution: run.id, stages: [...run.stages.values()] };
+  // Não usar a saída de um teste interrompido como prova da instalação.
+  if (interrupted) return run.result ? { ...evidence, recordedExit: run.result.exit } : evidence;
+  if (!run.result || (run.result.exit === 0) !== (conclusion === 'success')) throw Error('TESTS_LOG');
+  return { ...evidence, exit: run.result.exit };
 }
 
 /** Selecionar os jobs da primeira tentativa confirmada, sem aceitar identificadores do navegador. */
@@ -82,7 +90,9 @@ export async function readCases(page, id, revision, read) {
     const tests = job.steps.filter(step => step?.name === 'Test');
     const report = { id: job.id, name };
     if (job.status !== 'completed' || tests.length !== 1 || tests[0].status !== 'completed') return report;
-    if (!['success', 'failure'].includes(tests[0].conclusion)) {
+    const outcome = tests[0].conclusion;
+    if (outcome === 'cancelled' || outcome === 'timed_out') report.interruption = outcomes.get(outcome);
+    else if (!['success', 'failure'].includes(outcome)) {
       const skipped = installation([], job.steps, tests[0], undefined, packages);
       if (skipped) report.installation = skipped;
       return report;

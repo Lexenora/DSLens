@@ -37,6 +37,8 @@
             O operador compara a versão, a quantidade de arquivos e o SHA-512 dos pacotes da mesma consulta.
             Cada consulta inclui os casos Cargo dos perfis Rust já concluídos. A sessão permite até três consultas em 35 minutos.
             Confira também o estado e a duração das etapas de integração. SKIP indica uma etapa não executada.
+            Em caso de cancelamento ou tempo esgotado, a saída registrada não confirma aprovação.
+            Uma etapa sem desfecho começou, mas o registro não informa como terminou.
             Se a execução for interrompida, confira o perfil no GitHub antes de interpretar os casos disponíveis.</p>
           <button id="cases" type="button">Consultar etapas</button>
           <p id="report" role="status"></p>
