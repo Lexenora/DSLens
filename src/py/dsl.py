@@ -608,7 +608,7 @@ class _SelectorParser:
         if self._consume('.text()'):
             return {'kind': 'text'}
         if self._consume('.@'):
-            return {'kind': 'attribute', 'name': self._parse_name()}
+            return {'kind': 'attribute', 'name': self._parse_attribute_name()}
         if self._consume('.['):
             return {'kind': 'property', 'name': self._parse_quoted(']')}
         if self._consume('.'):
@@ -628,17 +628,22 @@ class _SelectorParser:
         predicate = step['predicate']
         if predicate['kind'] == 'not':
             raise ValueError('projection requires a positive predicate')
-        self._require_member_path(predicate['path'])
+        self._require_member_path(predicate['path'], direction, predicate.get('direction') == 'name')
         return {'kind': 'project', 'predicate': predicate, 'direction': direction}
 
     @staticmethod
-    def _require_member_path(path):
-        if not path or path[-1]['kind'] not in ('property', 'wildcard'):
-            raise ValueError('expected named member')
+    def _require_member_path(path, direction='name', allow_self=True):
+        """Aceita origem identificável. Texto não tem nome e @ pode nomear o elemento atual."""
+        if not path and allow_self:
+            return
+        if path and (path[-1]['kind'] in ('property', 'wildcard', 'attribute', 'legacy')
+                     or (direction == 'value' and path[-1]['kind'] == 'text')):
+            return
+        raise ValueError('expected named member')
 
     def _parse_recursive_target(self):
         if self._consume('@'):
-            return {'kind': 'attribute', 'name': self._parse_name()}
+            return {'kind': 'attribute', 'name': self._parse_attribute_name()}
         if self._consume('['):
             return {'kind': 'property', 'name': self._parse_quoted(']')}
         return {'kind': 'property', 'name': self._parse_name()}
@@ -723,9 +728,10 @@ class _SelectorParser:
             self._expect(']')
             return {
                 'kind': 'filter',
+                'legacy': True,
                 'predicate': {
                     'kind': 'compare',
-                    'path': [{'kind': 'property', 'name': name}],
+                    'path': [{'kind': 'legacy', 'name': name}],
                     'operator': '=',
                     'value': value,
                 },
@@ -759,6 +765,23 @@ class _SelectorParser:
             if self._consume(operator):
                 return operator
         return ''
+
+    def _parse_attribute_name(self):
+        """Lê o nome expandido de atributo sem tratar a URI como caminho."""
+        if not self._consume('{'):
+            name = self._parse_name()
+            if '{' in name or '}' in name:
+                raise ValueError('invalid attribute')
+            return name
+        start = self.cursor - 1
+        close = self.source.find('}', self.cursor)
+        if close <= self.cursor or '{' in self.source[self.cursor:close]:
+            raise ValueError('invalid namespace')
+        self.cursor = close + 1
+        local = self._read_while(r'[A-Za-z0-9_\-]')
+        if not local or self.cursor - start > QUERY_MAX_LITERAL_LENGTH:
+            raise ValueError('invalid attribute')
+        return self.source[start:self.cursor]
 
     def _parse_name(self):
         name = self._read_while(r'[A-Za-z0-9_:\-${}]')
@@ -882,14 +905,16 @@ def _apply_step(nodes, step, state):
     for node in nodes:
         _visit(state)
         kind = step['kind']
+        if kind == 'legacy':
+            kind = 'attribute' if type(node) is ET.Element else 'property'
         if kind == 'property':
             result.extend(_select_property(node, step['name'], state))
         elif kind == 'attribute':
-            value = _select_attribute(node, step['name'])
+            value = _select_attribute(node, step['name'], state)
             if value is not None:
                 result.append(value)
         elif kind == 'text':
-            value = _select_text(node)
+            value = _select_text(node, state)
             if value is not None:
                 result.append(value)
         elif kind == 'index':
@@ -900,13 +925,15 @@ def _apply_step(nodes, step, state):
         elif kind == 'wildcard':
             result.extend(_select_children(node, state))
         elif kind in ('filter', 'project'):
-            collection = issubclass(type(node), list) or type(node) is ET.Element
-            candidates = _select_children(node, state) if collection else [node]
+            # O elemento XML já é o candidato. Somente uma sequência requer expansão.
+            candidates = _select_children(node, state) if issubclass(type(node), list) else [node]
             for candidate in candidates:
                 if kind == 'project':
                     _project_members(candidate, step, state, result)
                 elif _matches_predicate(candidate, step['predicate'], state):
                     result.append(candidate)
+                    if type(candidate) is ET.Element and step.get('legacy'):
+                        return result
         elif kind == 'recursive':
             result.extend(_select_recursive(node, step['target'], state, 0))
         if len(result) > QUERY_MAX_RESULTS:
@@ -931,6 +958,8 @@ def _matches_predicate(node, predicate, state):
 
 def _matches_member_value(value, predicate, state):
     """Compara nome ou dado sem converter objetos."""
+    if type(value) is ET.Element:
+        value = _xml_text(value, state)
     if predicate['kind'] == 'literal':
         return type(value) is str and predicate['term'] in value
     if predicate['kind'] == 'token':
@@ -941,19 +970,24 @@ def _matches_member_value(value, predicate, state):
 
 
 def _select_members(node, path, state):
-    """Enumera testemunhas próprias na ordem de visita de cada mapa."""
+    """Enumera testemunhas com a identidade do proprietário e ordem de visita."""
     parents = [node]
     for step in path[:-1]:
         parents = _apply_step(parents, step, state)
-    last = path[-1]
+    last = path[-1] if path else {'kind': 'self'}
     members, seen = [], set()
     for parent in parents:
         _visit(state)
-        if not issubclass(type(parent), dict) or id(parent) in seen:
+        if id(parent) in seen:
             continue
         seen.add(id(parent))
-        name = last['name'] if last['kind'] == 'property' else None
-        for item in _own_items(parent, state, name):
+        if type(parent) is ET.Element:
+            pairs = _xml_members(parent, last, state)
+        elif issubclass(type(parent), dict) and last['kind'] in ('property', 'wildcard', 'legacy'):
+            pairs = _own_items(parent, state, last.get('name'))
+        else:
+            continue
+        for item in pairs:
             if len(members) >= QUERY_MAX_RESULTS:
                 raise ValueError('result limit')
             members.append(item)
@@ -969,7 +1003,12 @@ def _project_members(node, step, state, result):
             continue
         if len(result) >= QUERY_MAX_RESULTS:
             raise ValueError('result limit')
-        result.append(key if step['direction'] == 'name' else value)
+        if step['direction'] == 'name':
+            result.append(key)
+        elif type(value) is ET.Element:
+            result.append(_xml_text(value, state))
+        else:
+            result.append(value)
 
 
 def _matches_token(value, term, state):
@@ -1015,27 +1054,75 @@ def _select_property(node, name, state):
     if issubclass(type(node), dict):
         return [value for _, value in _own_items(node, state, name)]
     if type(node) is ET.Element:
-        return [
-            child for child in list(node)
-            if child.tag == name or _xml_expanded_name(child.tag) == name
-        ]
+        return list(_xml_children(node, state, name))
     return []
 
 
-def _select_attribute(node, name):
-    """Lê o atributo do elemento XML."""
-    if type(node) is not ET.Element:
-        return None
-    for key, value in node.attrib.items():
-        if key == name or _xml_expanded_name(key) == name:
-            return value
+def _xml_children(node, state, name=None):
+    """Conserva os elementos em ordem. Nomes locais atravessam namespaces."""
+    for child in node:
+        _visit(state)
+        if type(child) is not ET.Element or type(child.tag) is not str:
+            continue
+        tag = child.tag
+        if name is None or tag == name or (tag.startswith('{') and tag.partition('}')[2] == name):
+            yield child
+
+
+def _xml_text(node, state):
+    """Concatena texto misto em ordem documental, sem incluir a cauda do proprietário."""
+    parts = []
+
+    def collect(element, depth):
+        """Limita a descida antes de ler texto de descendentes."""
+        if depth > QUERY_MAX_RECURSIVE_DEPTH:
+            raise ValueError('recursive limit')
+        _visit(state)
+        if type(element.text) is str:
+            parts.append(element.text)
+        for child in element:
+            if type(child) is not ET.Element:
+                raise ValueError('invalid xml node')
+            if type(child.tag) is str:
+                collect(child, depth + 1)
+            if type(child.tail) is str:
+                parts.append(child.tail)
+
+    collect(node, 0)
+    return ''.join(parts)
+
+
+def _xml_members(node, last, state):
+    """Distingue a tag, seus atributos, seus filhos e o texto sem nome."""
+    kind = last['kind']
+    if kind in ('attribute', 'legacy'):
+        value = _select_attribute(node, last['name'], state)
+        if value is not None:
+            yield last['name'], value
+    elif kind == 'text':
+        yield None, _xml_text(node, state)
+    elif kind == 'self':
+        if type(node.tag) is str:
+            yield node.tag, node
+    else:
+        for child in _xml_children(node, state, last.get('name')):
+            yield child.tag, child
+
+
+def _select_attribute(node, name, state):
+    """Obtém o atributo exato, inclusive em notação expandida."""
+    if type(node) is ET.Element:
+        for key, value in dict.items(node.attrib):
+            _visit(state)
+            if type(key) is str and key == name and type(value) is str:
+                return value
     return None
 
 
-def _select_text(node):
+def _select_text(node, state):
     """Lê texto XML ou um escalar nativo."""
     if type(node) is ET.Element:
-        return ''.join(node.itertext())
+        return _xml_text(node, state)
     if node is not None and _is_scalar(node):
         return str(node)
     return None
@@ -1053,7 +1140,7 @@ def _select_children(node, state):
     if issubclass(type(node), dict):
         return [value for _, value in _own_items(node, state)]
     if type(node) is ET.Element:
-        return list(node)
+        return list(_xml_children(node, state))
     return []
 
 
@@ -1106,7 +1193,7 @@ def _json_value(value, state, depth):
     if depth > QUERY_MAX_RECURSIVE_DEPTH:
         raise ValueError('recursive limit')
     if type(value) is ET.Element:
-        return ''.join(value.itertext())
+        return _xml_text(value, state)
     if issubclass(type(value), list):
         items = []
         for item in list.__iter__(value):
@@ -1117,10 +1204,6 @@ def _json_value(value, state, depth):
         return {key: _json_value(item, state, depth + 1)
                 for key, item in _own_items(value, state)}
     return value
-
-
-def _xml_expanded_name(name):
-    return name
 
 
 def resolve_dsl_data(data, path, callback=None):
