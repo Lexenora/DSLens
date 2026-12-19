@@ -12,12 +12,51 @@ async function vectors(name) {
   return JSON.parse(await readFile(new URL(name + '.json', import.meta.url), 'utf8'));
 }
 
+/** Cada limite deve aceitar o último caso permitido e rejeitar o seguinte. */
+function verifyLimits({ resolveDslData: select, parseDslExpression: parse }) {
+  const nest = (value, count) => {
+    for (let i = 0; i < count; i++) value = { a: value };
+    return value;
+  };
+  for (const delta of [0, 1]) {
+    const check = (data, path, expected, label) => {
+      assert.equal(select(data, path), delta ? null : expected, label + ' +' + delta);
+    };
+    check({ x: 1 }, '.x'.padEnd(2048 + delta), '1', 'consulta');
+    check(nest(1, 64 + delta), '.a'.repeat(64 + delta), '1', 'passos');
+    check(nest({ x: 1 }, 31 + delta), '..x', '1', 'recursão');
+    check([1], '[?(@)]'.repeat(32 + delta), '1', 'filtros');
+    const key = 'k'.repeat(512 + delta);
+    check({ [key]: 1 }, '.["' + key + '"]', '1', 'literal');
+    check(Array.from({ length: 1024 + delta }, (_, i) => i), 'count([*])', '1024', 'resultados');
+    const sparse = new Array(10000 + delta);
+    sparse[0] = 1;
+    check(sparse, 'count([*])', '1', 'extensão da sequência');
+  }
+  // Os dois mapas têm validações distintas e conservam chaves próprias sem protótipo.
+  const request = (options) => parse('${"https://example.test/";' + JSON.stringify(options) + '}.x');
+  const { query, headers } = request({
+    query: { ['__proto__']: 2, active: false }, headers: { token: { env: 'KEY' } },
+  }).request;
+  assert.equal(Object.getPrototypeOf(query), null);
+  assert.equal(Object.getPrototypeOf(headers), null);
+  assert.equal(query.__proto__, 2);
+  assert.equal(query.active, false);
+  assert.deepEqual(headers.token, { env: 'KEY' });
+  for (const options of [
+    { headers: { token: false } }, { headers: { token: { env: 'KEY', other: true } } },
+    { query: { token: { env: 'KEY' } } }, { query: [] }, { headers: [] },
+  ]) assert.equal(request(options), null);
+}
+
 /** Compara o ESM otimizado com a API publicada e os resultados independentes dos vetores. */
 export async function verifyBrowserMin(api) {
   assert.deepEqual(Object.keys(api), Object.keys(browser));
   for (const value of [null, '', 'valor']) {
     assert.deepEqual(api.toDslResult(value), browser.toDslResult(value));
   }
+  verifyLimits(browser);
+  verifyLimits(api);
   const v1 = await vectors('v1');
   for (const { input, expected } of v1.detection) {
     assert.equal(api.hasParserExpression(input), expected);

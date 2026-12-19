@@ -36,15 +36,12 @@ var BLOCKED_KEYS = /* @__PURE__ */ new Set([
   "prototype",
   "constructor"
 ]);
-var LIMITS = {
-  queryLength: 2048,
-  steps: 64,
-  recursiveDepth: 32,
-  visitedNodes: 1e4,
-  results: 1024,
-  filters: 32,
-  literalLength: 512
-};
+function isRecord(value) {
+  return !!value && typeof value === "object" && !isArray(value);
+}
+function isScalar(value) {
+  return typeof value === "string" || typeof value === "number" || typeof value === "boolean";
+}
 function resolveDslData(data, path, callback) {
   return compileSelector(path, callback)?.(data) ?? null;
 }
@@ -75,7 +72,7 @@ function compileSelector(source, callback) {
     return null;
   }
   function parsePath() {
-    if (source.length > LIMITS.queryLength) invalid();
+    if (source.length > 2048 /* QueryLength */) invalid();
     source = source.trimEnd();
     skipSpaces();
     const wrapper = source.slice(cursor).match(/^(first|all|count|exists)\(/u);
@@ -86,7 +83,7 @@ function compileSelector(source, callback) {
     }
     const steps = [];
     while (cursor < source.length) {
-      if (steps.length >= LIMITS.steps) invalid();
+      if (steps.length >= 64 /* Steps */) invalid();
       steps.push(parseStep());
     }
     return { mode: wrapper?.[1] ?? "default", steps };
@@ -115,14 +112,14 @@ function compileSelector(source, callback) {
     return { kind: 1 /* Property */, name: consume("[") ? parseQuoted("]") : parseName() };
   }
   function parseFilter() {
-    if (++filters > LIMITS.filters) invalid();
+    if (++filters > 32 /* Filters */) invalid();
     const predicate = parsePredicate(0);
     skipSpaces();
     expect(")]");
     return { kind: 8 /* Filter */, predicate };
   }
   function parsePredicate(depth) {
-    if (depth > LIMITS.steps) invalid();
+    if (depth > 64 /* Steps */) invalid();
     skipSpaces();
     if (consume("!")) return { kind: 10 /* Not */, inner: parsePredicate(depth + 1) };
     if (consume("(")) {
@@ -145,7 +142,7 @@ function compileSelector(source, callback) {
     skipSpaces();
     while (peek() === "." || peek() === "[") {
       steps.push(parseStep());
-      if (steps.length > LIMITS.steps) invalid();
+      if (steps.length > 64 /* Steps */) invalid();
       skipSpaces();
     }
     return steps;
@@ -234,13 +231,13 @@ function compileSelector(source, callback) {
     const char = peek();
     if (char === '"' || char === "'") return parseQuoted();
     const token = readToken(/^[^\]\)\s]+/u);
-    if (token.length > LIMITS.literalLength) invalid();
+    if (token.length > 512 /* LiteralLength */) invalid();
     if (!/^(?:true|false|null|-?(?:0|[1-9]\d*)(?:\.\d+)?)$/u.test(token)) invalid();
     return JSON.parse(token);
   }
   function parseName(attribute = false) {
     const name = readToken(attribute ? /^(?:\{[^{}]+\}[\w-]+|[\w:$-]+)/u : /^[\w:{}$-]+/u);
-    if (!name || name.length > LIMITS.literalLength) invalid();
+    if (!name || name.length > 512 /* LiteralLength */) invalid();
     return name;
   }
   function parseQuoted(close) {
@@ -251,7 +248,7 @@ function compileSelector(source, callback) {
     while (cursor < source.length) {
       const char = source[cursor++] ?? "";
       if (char === quote) {
-        if (value.length > LIMITS.literalLength) invalid();
+        if (value.length > 512 /* LiteralLength */) invalid();
         if (close) expect(close);
         return value;
       }
@@ -297,10 +294,14 @@ function toDslResult(value, code = "INVALID_PATH") {
 }
 function evaluateSelector(data, selector) {
   const state = { visited: 0 };
-  let current = [data];
-  for (const step of selector.steps) current = applyStep(current, step, state);
+  const current = follow(data, selector.steps, state);
   if (selector.steps.some((step) => step.kind === 9 /* Project */)) return current;
   return [...new Set(current)];
+}
+function follow(node, path, state) {
+  let values = [node];
+  for (const step of path) values = applyStep(values, step, state);
+  return values;
 }
 function applyStep(nodes, step, state) {
   const result = [];
@@ -320,11 +321,11 @@ function applyStep(nodes, step, state) {
     else if (isXmlNode(node)) {
       for (const member of xmlMembers(node, step, state)) result.push(member.value);
     } else if (step.kind === 4 /* Text */) {
-      if (typeof node === "string" || typeof node === "number" || typeof node === "boolean") result.push(String(node));
-    } else if (step.kind !== 3 /* Attribute */ && node && typeof node === "object" && !isArray(node)) {
+      if (isScalar(node)) result.push(String(node));
+    } else if (step.kind !== 3 /* Attribute */ && isRecord(node)) {
       pushDefined(result, ownValue(node, step.name));
     }
-    if (result.length > LIMITS.results) invalid();
+    if (result.length > 1024 /* Results */) invalid();
   }
   return result;
 }
@@ -338,8 +339,7 @@ function matchesPredicate(node, predicate, state) {
       ({ name }) => matchesMemberValue(name, predicate, state)
     );
   }
-  let values = [node];
-  for (const step of predicate.path) values = applyStep(values, step, state);
+  const values = follow(node, predicate.path, state);
   if (predicate.kind === 11 /* Exists */) return values.length > 0;
   return values.some((value) => matchesMemberValue(memberValue(value, state), predicate, state));
 }
@@ -361,7 +361,7 @@ function projectMembers(node, predicate, direction, state, result) {
     if (testName && !matchesMemberValue(name, predicate, state)) continue;
     const scalar = direction === 0 /* Value */ || !testName && predicate.kind !== 11 /* Exists */ ? memberValue(value, state) : value;
     if (!testName && !matchesMemberValue(scalar, predicate, state)) continue;
-    if (result.length >= LIMITS.results) invalid();
+    if (result.length >= 1024 /* Results */) invalid();
     result.push(direction === 1 /* Name */ ? name : scalar);
   }
 }
@@ -376,15 +376,14 @@ function mapStep(step) {
 }
 function selectMembers(node, path, state) {
   const last = path[path.length - 1];
-  let parents = [node];
-  for (const step of path.slice(0, -1)) parents = applyStep(parents, step, state);
+  const parents = follow(node, path.slice(0, -1), state);
   const members = [];
   for (const parent of new Set(parents)) {
     visit(state);
-    if (!parent || typeof parent !== "object" || isArray(parent)) continue;
+    if (!isRecord(parent)) continue;
     if (isXmlNode(parent)) {
       members.push(...xmlMembers(parent, last, state));
-      if (members.length > LIMITS.results) invalid();
+      if (members.length > 1024 /* Results */) invalid();
       continue;
     }
     if (!mapStep(last)) continue;
@@ -393,7 +392,7 @@ function selectMembers(node, path, state) {
       visit(state);
       const value = ownValue(parent, key);
       if (value === void 0) continue;
-      if (members.length >= LIMITS.results) invalid();
+      if (members.length >= 1024 /* Results */) invalid();
       members.push({ value, name: key });
     }
   }
@@ -436,12 +435,12 @@ function ownValue(node, key) {
 }
 function dataKeys(node) {
   const keys = Object.keys(node);
-  if (keys.length > LIMITS.visitedNodes) invalid();
+  if (keys.length > 1e4 /* VisitedNodes */) invalid();
   return keys;
 }
 function selectChildren(node, state) {
   if (isArray(node)) {
-    if (node.length > LIMITS.visitedNodes) invalid();
+    if (node.length > 1e4 /* VisitedNodes */) invalid();
     const result = [];
     for (let i = 0; i < node.length; i++) pushDefined(result, ownValue(node, i));
     return result;
@@ -452,7 +451,7 @@ function selectChildren(node, state) {
   return [];
 }
 function selectRecursive(node, target, state, depth) {
-  if (depth > LIMITS.recursiveDepth) invalid();
+  if (depth > 32 /* RecursiveDepth */) invalid();
   const result = [...applyStep([node], target, state)];
   for (const child of selectChildren(node, state))
     result.push(...selectRecursive(child, target, state, depth + 1));
@@ -471,7 +470,7 @@ function xmlField(node, key) {
   return Reflect.get(Node.prototype, key, node);
 }
 function xmlText(node, state, depth = 0) {
-  if (depth > LIMITS.recursiveDepth) invalid();
+  if (depth > 32 /* RecursiveDepth */) invalid();
   let text = "";
   xmlField(node, "childNodes").forEach((child) => {
     visit(state);
@@ -495,7 +494,7 @@ function xmlMembers(node, step, state) {
     const uri = Reflect.get(Element.prototype, "namespaceURI", value);
     const name = uri ? "{" + uri + "}" + local : local;
     if (step?.kind !== 1 /* Property */ || step.name === local || step.name === name) {
-      if (members.length >= LIMITS.results) invalid();
+      if (members.length >= 1024 /* Results */) invalid();
       members.push({ name, value });
     }
   }
@@ -513,7 +512,7 @@ function pushDefined(target, value) {
   if (value !== void 0) target.push(value);
 }
 function visit(state) {
-  if (++state.visited > LIMITS.visitedNodes) invalid();
+  if (++state.visited > 1e4 /* VisitedNodes */) invalid();
 }
 function materialize(values, mode) {
   if (mode === "exists") return values.length > 0 ? "true" : "false";
@@ -526,11 +525,11 @@ function materialize(values, mode) {
   return typeof selected === "object" ? "[object Object]" : String(selected);
 }
 function toJsonValue(value, state, depth) {
-  if (depth > LIMITS.recursiveDepth) invalid();
+  if (depth > 32 /* RecursiveDepth */) invalid();
   visit(state);
   if (isXmlNode(value)) return xmlText(value, state);
   if (isArray(value)) {
-    if (value.length > LIMITS.visitedNodes) invalid();
+    if (value.length > 1e4 /* VisitedNodes */) invalid();
     return Array.from({ length: value.length }, (_, i) => toJsonValue(ownValue(value, i), state, depth + 1));
   }
   if (value && typeof value === "object") {

@@ -21,15 +21,17 @@ const BLOCKED_KEYS = new Set([
     'prototype',
     'constructor',
 ]);
-const LIMITS = {
-    queryLength: 2048,
-    steps: 64,
-    recursiveDepth: 32,
-    visitedNodes: 10_000,
-    results: 1024,
-    filters: 32,
-    literalLength: 512,
-};
+// Os nomes internos dos limites não são propriedades da AST minificada.
+var Limit;
+(function (Limit) {
+    Limit[Limit["QueryLength"] = 2048] = "QueryLength";
+    Limit[Limit["Steps"] = 64] = "Steps";
+    Limit[Limit["RecursiveDepth"] = 32] = "RecursiveDepth";
+    Limit[Limit["VisitedNodes"] = 10000] = "VisitedNodes";
+    Limit[Limit["Results"] = 1024] = "Results";
+    Limit[Limit["Filters"] = 32] = "Filters";
+    Limit[Limit["LiteralLength"] = 512] = "LiteralLength";
+})(Limit || (Limit = {}));
 /** Interpreta a origem e o request opcional sem executar I/O. */
 export function parseDslExpression(source) {
     const prefix = source.match(/^\$\{\s*(["'])(.*?)\1/u);
@@ -91,11 +93,16 @@ function findExpressionClose(source, start) {
     }
     return -1;
 }
+function isRecord(value) {
+    return !!value && typeof value === 'object' && !isArray(value);
+}
+function isScalar(value) {
+    return typeof value === 'string' || typeof value === 'number' || typeof value === 'boolean';
+}
 /** Valida o objeto request e aplica defaults sem coerção silenciosa. */
-function validateRequest(value) {
-    if (!value || typeof value !== 'object' || isArray(value))
+function validateRequest(input) {
+    if (!isRecord(input))
         invalid();
-    const input = value;
     if (Object.keys(input).some((key) => !['method', 'query', 'headers', 'body'].includes(key)))
         invalid();
     const method = input.method ?? 'GET';
@@ -105,58 +112,49 @@ function validateRequest(value) {
     const headers = validateHeaders(input.headers ?? {});
     const body = input.body;
     if (body !== undefined) {
-        if (method === 'GET' ||
-            !body ||
-            typeof body !== 'object' ||
-            isArray(body))
+        if (method === 'GET' || !isRecord(body))
             invalid();
-        const bodyObject = body;
-        if (!['json', 'form', 'text'].includes(String(bodyObject.encoding)))
+        if (!['json', 'form', 'text'].includes(String(body.encoding)))
             invalid();
-        if (!Object.prototype.hasOwnProperty.call(bodyObject, 'value'))
+        if (!Object.prototype.hasOwnProperty.call(body, 'value'))
             invalid();
         return {
             method,
             query,
             headers,
             body: {
-                encoding: bodyObject.encoding,
-                value: bodyObject.value,
+                encoding: body.encoding,
+                value: body.value,
             },
         };
     }
     return { method, query, headers };
 }
-function validateScalarRecord(value) {
-    if (!value || typeof value !== 'object' || isArray(value))
+function readRecord(value, parse) {
+    if (!isRecord(value))
         invalid();
     const result = Object.create(null);
-    for (const [key, item] of Object.entries(value)) {
-        if (!['string', 'number', 'boolean'].includes(typeof item))
-            invalid();
-        result[key] = item;
-    }
+    for (const [key, item] of Object.entries(value))
+        result[key] = parse(item, key);
     return result;
 }
+function validateScalarRecord(value) {
+    return readRecord(value, (item) => {
+        if (!isScalar(item))
+            invalid();
+        return item;
+    });
+}
 function validateHeaders(value) {
-    if (!value || typeof value !== 'object' || isArray(value))
-        invalid();
-    const result = Object.create(null);
-    for (const [key, item] of Object.entries(value)) {
+    return readRecord(value, (item, key) => {
         if (BLOCKED_HEADERS.has(key.toLowerCase()))
             invalid();
         if (typeof item === 'string')
-            result[key] = item;
-        else if (item &&
-            typeof item === 'object' &&
-            !isArray(item) &&
-            typeof item.env === 'string' &&
-            Object.keys(item).length === 1)
-            result[key] = { env: item.env };
-        else
-            invalid();
-    }
-    return result;
+            return item;
+        if (isRecord(item) && typeof item.env === 'string' && Object.keys(item).length === 1)
+            return { env: item.env };
+        invalid();
+    });
 }
 /** Detecta uma expressão DSL canônica sem executar I/O. */
 export function hasParserExpression(source) {
@@ -200,7 +198,7 @@ export function compileSelector(source, callback) {
     }
     /** Valida a função de cardinalidade e os passos antes de consultar os dados. */
     function parsePath() {
-        if (source.length > LIMITS.queryLength)
+        if (source.length > Limit.QueryLength)
             invalid();
         source = source.trimEnd();
         skipSpaces();
@@ -214,7 +212,7 @@ export function compileSelector(source, callback) {
         }
         const steps = [];
         while (cursor < source.length) {
-            if (steps.length >= LIMITS.steps)
+            if (steps.length >= Limit.Steps)
                 invalid();
             steps.push(parseStep());
         }
@@ -254,7 +252,7 @@ export function compileSelector(source, callback) {
     }
     /** Compila o filtro inteiro antes de iniciar o percurso dos dados. */
     function parseFilter() {
-        if (++filters > LIMITS.filters)
+        if (++filters > Limit.Filters)
             invalid();
         const predicate = parsePredicate(0);
         skipSpaces();
@@ -263,7 +261,7 @@ export function compileSelector(source, callback) {
     }
     /** O prefixo nega a comparação ou existência completa, inclusive sem ocorrências. */
     function parsePredicate(depth) {
-        if (depth > LIMITS.steps)
+        if (depth > Limit.Steps)
             invalid();
         skipSpaces();
         if (consume('!'))
@@ -293,7 +291,7 @@ export function compileSelector(source, callback) {
         skipSpaces();
         while (peek() === '.' || peek() === '[') {
             steps.push(parseStep());
-            if (steps.length > LIMITS.steps)
+            if (steps.length > Limit.Steps)
                 invalid();
             skipSpaces();
         }
@@ -392,7 +390,7 @@ export function compileSelector(source, callback) {
         if (char === '"' || char === "'")
             return parseQuoted();
         const token = readToken(/^[^\]\)\s]+/u);
-        if (token.length > LIMITS.literalLength)
+        if (token.length > Limit.LiteralLength)
             invalid();
         if (!/^(?:true|false|null|-?(?:0|[1-9]\d*)(?:\.\d+)?)$/u.test(token))
             invalid();
@@ -402,7 +400,7 @@ export function compileSelector(source, callback) {
         const name = readToken(attribute
             ? /^(?:\{[^{}]+\}[\w-]+|[\w:$-]+)/u
             : /^[\w:{}$-]+/u);
-        if (!name || name.length > LIMITS.literalLength)
+        if (!name || name.length > Limit.LiteralLength)
             invalid();
         return name;
     }
@@ -415,7 +413,7 @@ export function compileSelector(source, callback) {
         while (cursor < source.length) {
             const char = source[cursor++] ?? '';
             if (char === quote) {
-                if (value.length > LIMITS.literalLength)
+                if (value.length > Limit.LiteralLength)
                     invalid();
                 if (close)
                     expect(close);
@@ -499,14 +497,18 @@ function isSelectorStart(path) {
 }
 function evaluateSelector(data, selector) {
     const state = { visited: 0 };
-    let current = [data];
-    for (const step of selector.steps)
-        current = applyStep(current, step, state);
+    const current = follow(data, selector.steps, state);
     // Cada ocorrência projetada conserva sua posição, mesmo com valor ou nome repetido.
     if (selector.steps.some((step) => step.kind === Kind.Project))
         return current;
     // O Set conserva a primeira ocorrência e compara objetos por identidade.
     return [...new Set(current)];
+}
+function follow(node, path, state) {
+    let values = [node];
+    for (const step of path)
+        values = applyStep(values, step, state);
+    return values;
 }
 function applyStep(nodes, step, state) {
     const result = [];
@@ -535,13 +537,13 @@ function applyStep(nodes, step, state) {
                 result.push(member.value);
         }
         else if (step.kind === Kind.Text) {
-            if (typeof node === 'string' || typeof node === 'number' || typeof node === 'boolean')
+            if (isScalar(node))
                 result.push(String(node));
         }
-        else if (step.kind !== Kind.Attribute && node && typeof node === 'object' && !isArray(node)) {
+        else if (step.kind !== Kind.Attribute && isRecord(node)) {
             pushDefined(result, ownValue(node, step.name));
         }
-        if (result.length > LIMITS.results)
+        if (result.length > Limit.Results)
             invalid();
     }
     return result;
@@ -555,9 +557,7 @@ function matchesPredicate(node, predicate, state) {
     if (byName(predicate)) {
         return selectMembers(node, predicate.path, state).some(({ name }) => matchesMemberValue(name, predicate, state));
     }
-    let values = [node];
-    for (const step of predicate.path)
-        values = applyStep(values, step, state);
+    const values = follow(node, predicate.path, state);
     if (predicate.kind === Kind.Exists)
         return values.length > 0;
     return values.some((value) => matchesMemberValue(memberValue(value, state), predicate, state));
@@ -587,7 +587,7 @@ function projectMembers(node, predicate, direction, state, result) {
             ? memberValue(value, state) : value;
         if (!testName && !matchesMemberValue(scalar, predicate, state))
             continue;
-        if (result.length >= LIMITS.results)
+        if (result.length >= Limit.Results)
             invalid();
         result.push(direction === Direction.Name ? name : scalar);
     }
@@ -606,17 +606,15 @@ function mapStep(step) {
 }
 function selectMembers(node, path, state) {
     const last = path[path.length - 1];
-    let parents = [node];
-    for (const step of path.slice(0, -1))
-        parents = applyStep(parents, step, state);
+    const parents = follow(node, path.slice(0, -1), state);
     const members = [];
     for (const parent of new Set(parents)) {
         visit(state);
-        if (!parent || typeof parent !== 'object' || isArray(parent))
+        if (!isRecord(parent))
             continue;
         if (isXmlNode(parent)) {
             members.push(...xmlMembers(parent, last, state));
-            if (members.length > LIMITS.results)
+            if (members.length > Limit.Results)
                 invalid();
             continue;
         }
@@ -628,7 +626,7 @@ function selectMembers(node, path, state) {
             const value = ownValue(parent, key);
             if (value === undefined)
                 continue;
-            if (members.length >= LIMITS.results)
+            if (members.length >= Limit.Results)
                 invalid();
             members.push({ value, name: key });
         }
@@ -685,13 +683,13 @@ function ownValue(node, key) {
 }
 function dataKeys(node) {
     const keys = Object.keys(node);
-    if (keys.length > LIMITS.visitedNodes)
+    if (keys.length > Limit.VisitedNodes)
         invalid();
     return keys;
 }
 function selectChildren(node, state) {
     if (isArray(node)) {
-        if (node.length > LIMITS.visitedNodes)
+        if (node.length > Limit.VisitedNodes)
             invalid();
         const result = [];
         for (let i = 0; i < node.length; i++)
@@ -705,7 +703,7 @@ function selectChildren(node, state) {
     return [];
 }
 function selectRecursive(node, target, state, depth) {
-    if (depth > LIMITS.recursiveDepth)
+    if (depth > Limit.RecursiveDepth)
         invalid();
     const result = [...applyStep([node], target, state)];
     for (const child of selectChildren(node, state))
@@ -729,7 +727,7 @@ function xmlField(node, key) {
     return Reflect.get(Node.prototype, key, node);
 }
 function xmlText(node, state, depth = 0) {
-    if (depth > LIMITS.recursiveDepth)
+    if (depth > Limit.RecursiveDepth)
         invalid();
     let text = '';
     xmlField(node, 'childNodes').forEach(child => {
@@ -758,7 +756,7 @@ function xmlMembers(node, step, state) {
         const uri = Reflect.get(Element.prototype, 'namespaceURI', value);
         const name = uri ? '{' + uri + '}' + local : local;
         if (step?.kind !== Kind.Property || step.name === local || step.name === name) {
-            if (members.length >= LIMITS.results)
+            if (members.length >= Limit.Results)
                 invalid();
             members.push({ name, value });
         }
@@ -782,7 +780,7 @@ function pushDefined(target, value) {
         target.push(value);
 }
 function visit(state) {
-    if (++state.visited > LIMITS.visitedNodes)
+    if (++state.visited > Limit.VisitedNodes)
         invalid();
 }
 function materialize(values, mode) {
@@ -803,13 +801,13 @@ function materialize(values, mode) {
     return typeof selected === 'object' ? '[object Object]' : String(selected);
 }
 function toJsonValue(value, state, depth) {
-    if (depth > LIMITS.recursiveDepth)
+    if (depth > Limit.RecursiveDepth)
         invalid();
     visit(state);
     if (isXmlNode(value))
         return xmlText(value, state);
     if (isArray(value)) {
-        if (value.length > LIMITS.visitedNodes)
+        if (value.length > Limit.VisitedNodes)
             invalid();
         return Array.from({ length: value.length }, (_, i) => toJsonValue(ownValue(value, i), state, depth + 1));
     }

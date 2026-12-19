@@ -83,10 +83,14 @@ function findExpressionClose(source, start) {
   }
   return -1;
 }
-function validateRequest(value) {
-  if (!value || typeof value !== "object" || isArray(value))
-    invalid();
-  const input = value;
+function isRecord(value) {
+  return !!value && typeof value === "object" && !isArray(value);
+}
+function isScalar(value) {
+  return typeof value === "string" || typeof value === "number" || typeof value === "boolean";
+}
+function validateRequest(input) {
+  if (!isRecord(input)) invalid();
   if (Object.keys(input).some(
     (key) => !["method", "query", "headers", "body"].includes(key)
   ))
@@ -98,49 +102,43 @@ function validateRequest(value) {
   const headers = validateHeaders(input.headers ?? {});
   const body = input.body;
   if (body !== void 0) {
-    if (method === "GET" || !body || typeof body !== "object" || isArray(body))
+    if (method === "GET" || !isRecord(body)) invalid();
+    if (!["json", "form", "text"].includes(String(body.encoding)))
       invalid();
-    const bodyObject = body;
-    if (!["json", "form", "text"].includes(String(bodyObject.encoding)))
-      invalid();
-    if (!Object.prototype.hasOwnProperty.call(bodyObject, "value"))
+    if (!Object.prototype.hasOwnProperty.call(body, "value"))
       invalid();
     return {
       method,
       query,
       headers,
       body: {
-        encoding: bodyObject.encoding,
-        value: bodyObject.value
+        encoding: body.encoding,
+        value: body.value
       }
     };
   }
   return { method, query, headers };
 }
-function validateScalarRecord(value) {
-  if (!value || typeof value !== "object" || isArray(value))
-    invalid();
+function readRecord(value, parse) {
+  if (!isRecord(value)) invalid();
   const result = /* @__PURE__ */ Object.create(null);
-  for (const [key, item] of Object.entries(value)) {
-    if (!["string", "number", "boolean"].includes(typeof item))
-      invalid();
-    result[key] = item;
-  }
+  for (const [key, item] of Object.entries(value)) result[key] = parse(item, key);
   return result;
 }
+function validateScalarRecord(value) {
+  return readRecord(value, (item) => {
+    if (!isScalar(item)) invalid();
+    return item;
+  });
+}
 function validateHeaders(value) {
-  if (!value || typeof value !== "object" || isArray(value))
+  return readRecord(value, (item, key) => {
+    if (BLOCKED_HEADERS.has(key.toLowerCase())) invalid();
+    if (typeof item === "string") return item;
+    if (isRecord(item) && typeof item.env === "string" && Object.keys(item).length === 1)
+      return { env: item.env };
     invalid();
-  const result = /* @__PURE__ */ Object.create(null);
-  for (const [key, item] of Object.entries(value)) {
-    if (BLOCKED_HEADERS.has(key.toLowerCase()))
-      invalid();
-    if (typeof item === "string") result[key] = item;
-    else if (item && typeof item === "object" && !isArray(item) && typeof item.env === "string" && Object.keys(item).length === 1)
-      result[key] = { env: item.env };
-    else invalid();
-  }
-  return result;
+  });
 }
 function hasParserExpression(source) {
   return DSL_EXPRESSION.test(source) || parseDslExpression(source) !== null;
