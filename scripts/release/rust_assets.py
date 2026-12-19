@@ -35,7 +35,8 @@ def layout(version, target):
     arch, _, platform = target.partition("-")
     if arch not in ("x86_64", "aarch64") or platform not in SYSTEMS:
         raise ValueError("Alvo fora do perfil candidato de 64 bits")
-    if not re.fullmatch(r"\d+\.\d+\.\d+", version):
+    number = r"(?:0|[1-9][0-9]*)"
+    if not isinstance(version, str) or not re.fullmatch(rf"{number}\.{number}\.{number}", version):
         raise ValueError("Versão inválida")
     system, cli, lib, static = SYSTEMS[platform]
     prefix = f"dslens-{version}-{arch}-{system}"
@@ -80,16 +81,52 @@ def lock_digests(root):
              "src/rust/bindings/node/package-lock.json")}
 
 
+def distribution_version(root):
+    """Confere as versões locais da CLI, do adaptador de processo e do pacote Node."""
+    def manifest(name):
+        path = root / name
+        if path.resolve(strict=True) != path or not path.is_file():
+            raise ValueError("Manifesto indireto")
+        text = path.read_text("utf8")
+        if path.suffix == ".json":
+            return json.loads(text, object_pairs_hook=_unique_fields)
+        return tomllib.loads(text)
+
+    def require(package, name, version):
+        if (not isinstance(package, dict) or package.get("name") != name
+                or package.get("version") != version):
+            raise ValueError(f"Pacote incompatível com a distribuição: {name}")
+
+    package = manifest("package.json")
+    version = package.get("version") if isinstance(package, dict) else None
+    if not isinstance(version, str):
+        raise ValueError("Versão npm inválida")
+    require(package, "@jeancarloem/dslens", version)
+    for folder, name in (("src/rust", "dslens"), ("src/rust/bindings/process", "dslens-process")):
+        require(manifest(folder + "/Cargo.toml").get("package"), name, version)
+        packages = manifest(folder + "/Cargo.lock").get("package")
+        if not isinstance(packages, list) or not all(isinstance(p, dict) for p in packages):
+            raise ValueError("Cargo.lock inválido")
+        local = [p for p in packages if p.get("name") == name and "source" not in p]
+        if len(local) != 1:
+            raise ValueError(f"Pacote local ausente ou ambíguo: {name}")
+        require(local[0], name, version)
+
+    require(manifest("src/rust/bindings/node/package.json"), "dslens-rust-node", version)
+    lock = manifest("src/rust/bindings/node/package-lock.json")
+    require(lock, "dslens-rust-node", version)
+    packages = lock.get("packages")
+    require(packages.get("") if isinstance(packages, dict) else None, "dslens-rust-node", version)
+    return version
+
+
 def assemble(root, folder, output, target, compiler):
     """Copia um build release já pronto para uma pasta nova e inventaria cada arquivo."""
     runtime = root / ".runtime"
     if (root != Path.cwd().resolve() or folder.name != "release" or
             any(p.resolve() != p or not p.is_relative_to(runtime) for p in (folder, output))):
         raise ValueError("Raiz ou saída incompatível")
-    cargo = root / "src/rust/Cargo.toml"
-    version = tomllib.loads(cargo.read_text("utf8"))["package"]["version"]
-    if json.loads((root / "package.json").read_bytes())["version"] != version:
-        raise ValueError("Versões npm e Rust divergentes")
+    version = distribution_version(root)
     prefix, names = layout(version, target)
     output.mkdir(exist_ok=False)
     records = []
@@ -129,6 +166,8 @@ def _unique_fields(pairs):
 def verify(path, version, target, compiler):
     """Verifica o conjunto inteiro contra o relatório local antes de executar qualquer arquivo."""
     prefix, names = layout(version, target)
+    if version != distribution_version(Path.cwd().resolve()):
+        raise ValueError("Versão divergente dos manifestos locais")
     digest(path)
     report = json.loads(path.read_text("utf8"), object_pairs_hook=_unique_fields)
     fields = {"version", "abi", "target", "profile", "features", "rustc", "locks", "artifacts"}

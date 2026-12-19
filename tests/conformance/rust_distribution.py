@@ -18,7 +18,8 @@ ROOT = Path.cwd().resolve()
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
 sys.path.insert(0, str(HERE.parents[1] / "scripts/release"))
-from rust_assets import HEADERS, SOURCES, archive, assemble, digest, layout, verify
+from rust_assets import (HEADERS, SOURCES, archive, assemble, digest, distribution_version,
+                         layout, verify)
 from rust_native import VERSION, inspect_artifact
 
 TESTS = ("rust_native.py", "rust_python.py", "rust_node.mjs", "rust_clients.py", "rust_process.py")
@@ -145,6 +146,41 @@ def exercise(folder):
                        env=env, timeout=240, check=True)
 
 
+def check_versions(folder, host):
+    """Altera cópias dos manifestos e locks, preservando a árvore e os binários."""
+    for invalid in ("00.0.1", "1.02.3", "1.0.01", "\u0661.2.3", True):
+        rejection(lambda: layout(invalid, host))
+    assert layout("10.0.12", host)[0].startswith("dslens-10.0.12-")
+    paths = ("package.json", "src/rust/Cargo.toml", "src/rust/Cargo.lock",
+             "src/rust/bindings/process/Cargo.toml", "src/rust/bindings/process/Cargo.lock",
+             "src/rust/bindings/node/package.json", "src/rust/bindings/node/package-lock.json")
+    for name in paths:
+        dest = folder / name
+        dest.parent.mkdir(parents=True, exist_ok=True)
+        shutil.copyfile(ROOT / name, dest)
+    assert distribution_version(folder) == VERSION
+    for name in paths:
+        path = folder / name
+        original = path.read_text("utf8")
+        changed = original.replace('"' + VERSION + '"', '"invalid"')
+        assert changed != original
+        path.write_text(changed, encoding="utf8")
+        rejection(lambda: distribution_version(folder))
+        path.write_text(original, encoding="utf8")
+    node = folder / paths[-1]
+    data = json.loads(node.read_bytes())
+    data["packages"][""]["version"] = False
+    node.write_text(json.dumps(data), encoding="utf8")
+    rejection(lambda: distribution_version(folder))
+    shutil.copyfile(ROOT / paths[-1], node)
+    lock = folder / "src/rust/Cargo.lock"
+    with lock.open("a", encoding="utf8") as out:
+        out.write(f'\n[[package]]\nname = "dslens"\nversion = "{VERSION}"\n')
+    rejection(lambda: distribution_version(folder))
+    shutil.copyfile(ROOT / "src/rust/Cargo.lock", lock)
+    assert distribution_version(folder) == VERSION
+
+
 def check_metadata(report, version, host, compiler):
     """Recusar valores ambíguos mesmo quando o leitor padrão do JSON os considera iguais."""
     original = report.read_bytes()
@@ -192,6 +228,7 @@ def main():
     rejection(lambda: layout("../v", host))
     with tempfile.TemporaryDirectory(dir=target, prefix="qualification-") as directory:
         temp = Path(directory)
+        check_versions(temp / "versions", host)
         report = assemble(ROOT, target / "release", temp / "assets", host, compiler)
         files = verify(report, VERSION, host, compiler)
         archive(ROOT, temp / "second.zip")
