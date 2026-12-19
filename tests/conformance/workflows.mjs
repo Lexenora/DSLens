@@ -52,18 +52,34 @@ assert.ok(release.on?.release?.types?.includes('published'),
   'workflow npm não reage a release publicada');
 assert.deepEqual(Object.keys(pages.on), ['workflow_dispatch'],
   'publicação Pages deve ser exclusivamente manual');
-assert.equal(pages.permissions?.pages, 'write');
-assert.equal(pages.permissions?.contents, 'read');
+assert.deepEqual(pages.permissions, { contents: 'read' });
+assert.equal(pages.jobs.build.permissions, undefined);
+assert.equal(pages.jobs.deploy.needs, 'build');
+assert.deepEqual(pages.jobs.deploy.permissions, { contents: 'read', pages: 'write', 'id-token': 'write' });
 const steps = pages.jobs.build.steps;
 const checkout = steps.find(s => s.uses?.startsWith('actions/checkout@'));
 assert.equal(checkout.with['fetch-depth'], 0);
 assert.equal(checkout.with['persist-credentials'], false);
-const docs = steps.findIndex(s => s.run === 'npm run site:build -- --published');
-const verify = steps.findIndex(s => s.run === 'npm run release:verify');
-assert.ok(verify >= 0 && docs > verify);
-assert.ok(docs < steps.findIndex(s => s.uses?.startsWith('actions/upload-pages-artifact@')));
-assert.equal(steps[docs].env.GH_TOKEN, '${{ github.token }}');
-assert.ok(!steps[docs].if && !steps[docs]['continue-on-error']);
+assert.deepEqual(steps.map(s => s.run).filter(Boolean), [
+  'test "$GITHUB_REF" = refs/heads/dev',
+  'npm ci --ignore-scripts',
+  'npm run publish:check',
+  'node tests/conformance/workflows.mjs',
+  'npm run build:dslens',
+  'npm run manifests:validate',
+  'npm run site:build -- --published',
+]);
+const docs = steps.at(-2);
+assert.equal(docs.run, 'npm run site:build -- --published');
+assert.deepEqual(docs.env, { GH_TOKEN: '${{ github.token }}' });
+assert.equal(steps.at(-1).uses, 'actions/upload-pages-artifact@v4');
+assert.equal(steps.at(-1).with.path, 'site/dist');
+for (const item of [pages.jobs.build, ...steps]) {
+  assert.ok(!item.if && !item['continue-on-error']);
+  if (item !== docs) assert.equal(item.env?.GH_TOKEN, undefined);
+}
+assert.deepEqual(pages.jobs.deploy.steps.map(s => s.uses),
+  ['actions/configure-pages@v6', 'actions/deploy-pages@v5']);
 
 // A prova nativa deve consumir os dois binários do mesmo build em cada sistema.
 const rust = tests.jobs.rust;

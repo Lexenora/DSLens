@@ -10,8 +10,6 @@ on:
 
 permissions:
   contents: read
-  pages: write
-  id-token: write
 
 concurrency:
   group: pages
@@ -22,6 +20,8 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
+      - name: Require dev
+        run: test "$GITHUB_REF" = refs/heads/dev
       - uses: actions/checkout@v6
         with:
           fetch-depth: 0
@@ -32,26 +32,34 @@ jobs:
           cache: npm
       - name: Install
         run: npm ci --ignore-scripts
-      - name: Validate and build site
-        env:
-          CI: 'true'
-        run: npm run release:verify
+      - name: Check content workflow
+        run: npm run publish:check
+      - name: Check content contracts
+        run: node tests/conformance/workflows.mjs
+      - name: Build library and plugin
+        run: npm run build:dslens
+      - name: Validate product manifests
+        run: npm run manifests:validate
       - name: Build published documentation
         env:
           GH_TOKEN: ${{ github.token }}
         run: npm run site:build -- --published
-      - uses: actions/configure-pages@v6
       - uses: actions/upload-pages-artifact@v4
         with:
           path: site/dist
   deploy:
     needs: build
+    permissions:
+      contents: read
+      pages: write
+      id-token: write
     runs-on: ubuntu-latest
     timeout-minutes: 10
     environment:
       name: github-pages
       url: ${{ steps.deployment.outputs.page_url }}
     steps:
+      - uses: actions/configure-pages@v6
       - id: deployment
         uses: actions/deploy-pages@v5
 

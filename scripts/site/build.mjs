@@ -3,6 +3,7 @@ import { cp, lstat, mkdir, mkdtemp, readFile, readdir, realpath, rename, rm } fr
 import { join } from 'node:path';
 import boundaryApi from '../../.ia.rules/core/runtime/scripts/repository-boundary.js';
 import { loadHistory, writePortal } from './portal.mjs';
+import { sources, verifySite } from './verify.mjs';
 
 const { assertRepositoryTarget, resolveRepositoryBoundary } = boundaryApi;
 const boundary = resolveRepositoryBoundary(process.cwd());
@@ -27,13 +28,6 @@ async function build() {
   const args = process.argv.slice(2);
   if (args.length && (args.length !== 1 || args[0] !== '--published')) throw Error('SITE_MODO');
   const data = loadHistory(args[0] === '--published');
-  const sources = [
-    ['site/src/index.html', 'index.html'],
-    ['site/src/assets', 'assets'],
-    ['demo/shared/demo-core.js', 'assets/demo-core.js'],
-    ['package/dslens/dist/javascript/browser.min.js', 'assets/dslens.browser.min.js'],
-    ['manifests', 'manifests'],
-  ];
   await mkdir(cache, { recursive: true });
   if (await realpath(cache) !== cache || await realpath('site') !== target('site')) throw Error('SITE_RAIZ');
   for (const [source] of sources) await inspect(target(source));
@@ -54,7 +48,7 @@ async function build() {
     for (const expected of ['Content-Security-Policy', './assets/site.js',
       './manifests/components/index.json', './docs/index.html'])
       if (!html.includes(expected)) throw Error('SITE_REFERENCIA');
-    await readFile(join(next, 'assets/portal.css'));
+    await verifySite(next, data);
     if (exists) await rename(dist, previous);
     try {
       await rename(next, dist);

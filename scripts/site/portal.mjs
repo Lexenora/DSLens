@@ -111,24 +111,28 @@ export function render(state, file, destination, states) {
 ${html}</main></div></body></html>\n`;
 }
 
-/** Usa exclusivamente os arquivos do gerador oficial, sem copiar fontes internas ou o cache. */
-export async function writePortal(output, data) {
-  const boundary = resolveRepositoryBoundary(root);
+/** Enumera os bytes autorizados pelo snapshot para a escrita e a conferência do site. */
+export function* portalFiles(data) {
   const { latest, mode, revisions, states } = data;
-  if (states[0]?.digest !== latest) throw Error('PORTAL_LATEST');
-  const put = async (name, bytes) => {
-    const file = assertRepositoryTarget(boundary, join(output, relativeName(name)));
-    await mkdir(join(file, '..'), { recursive: true });
-    await writeFile(file, bytes, { flag: 'wx' });
-  };
+  if (!states.length || states[0].digest !== latest) throw Error('PORTAL_LATEST');
   for (const state of states) {
     for (const [file, bytes] of state.files) {
       const destination = location(state, file);
       if (!isPage(file) && !/\.(?:png|gif|jpe?g|webp|avif)$/iu.test(file)) throw Error('PORTAL_MIDIA');
-      await put(destination, isPage(file) ? render(state, file, destination, states) : bytes);
+      yield [destination, isPage(file) ? render(state, file, destination, states) : bytes];
     }
   }
   const choices = states.map(({ label, digest, revision }) => ({ label, digest, revision }));
-  await put('history.json', JSON.stringify({ mode, latest, states: choices, revisions }, null, 2) + '\n');
-  await put('index.html', render(states[0], states[0].entry, 'index.html', states));
+  yield ['history.json', JSON.stringify({ mode, latest, states: choices, revisions }, null, 2) + '\n'];
+  yield ['index.html', render(states[0], states[0].entry, 'index.html', states)];
+}
+
+/** Usa exclusivamente os arquivos do gerador oficial, sem copiar fontes internas ou o cache. */
+export async function writePortal(output, data) {
+  const boundary = resolveRepositoryBoundary(root);
+  for (const [name, bytes] of portalFiles(data)) {
+    const file = assertRepositoryTarget(boundary, join(output, relativeName(name)));
+    await mkdir(join(file, '..'), { recursive: true });
+    await writeFile(file, bytes, { flag: 'wx' });
+  }
 }

@@ -413,6 +413,7 @@ nullish: null
     ]);
     run('site:build', process.execPath, ['scripts/site/build.mjs']);
     run('portal', process.execPath, ['tests/conformance/portal.mjs']);
+    run('site-integrity', process.execPath, ['tests/conformance/site-integrity.mjs']);
     const site = await readFile('site/dist/index.html', 'utf8');
     const demo = await readFile('site/dist/assets/demo-core.js', 'utf8');
     const bundle = await readFile(

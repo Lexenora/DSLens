@@ -1,0 +1,36 @@
+/* Origem: https://github.com/Lexenora/DSLens | Autor: JeanCarloEM | MPL-2.0 https://mozilla.org/MPL/2.0/ */
+import assert from 'node:assert/strict';
+import { cp, mkdtemp, readFile, realpath, rm, unlink, writeFile } from 'node:fs/promises';
+import { join, resolve } from 'node:path';
+import { verifySite } from '../../scripts/site/verify.mjs';
+import { loadHistory } from '../../scripts/site/portal.mjs';
+
+const data = loadHistory(false);
+await verifySite('site/dist', data);
+const cache = resolve('.runtime');
+assert.equal(await realpath(cache), cache);
+const root = await mkdtemp(join(cache, 'site-integrity-'));
+try {
+  await cp('site/dist', root, { recursive: true });
+  for (const name of ['index.html', 'assets/dslens.browser.min.js', 'assets/demo-core.js',
+    'assets/portal.css', 'manifests/plugin.json', 'docs/history.json', 'docs/index.html',
+    'docs/states/' + data.latest + '/README.md.html']) {
+    const file = join(root, name);
+    const before = await readFile(file);
+    await writeFile(file, 'divergente');
+    await assert.rejects(verifySite(root, data), /SITE_DIVERGENTE/u);
+    await unlink(file);
+    await assert.rejects(verifySite(root, data), /SITE_AUSENTE/u);
+    await writeFile(file, before, { flag: 'wx' });
+  }
+  for (const [name, error] of [['extra.js', /SITE_EXCEDENTE/u], ['.env', /SITE_ENTRADA/u]]) {
+    const file = join(root, name);
+    await writeFile(file, 'ignorar', { flag: 'wx' });
+    await assert.rejects(verifySite(root, data), error);
+    await unlink(file);
+  }
+  await verifySite(root, data);
+} finally {
+  await rm(root, { recursive: true, force: true });
+}
+console.log('SITE_INTEGRITY_OK');

@@ -6,7 +6,7 @@ import process from 'node:process';
 const command = process.argv[2] ?? 'pages';
 const dryRun = process.argv.includes('--dry-run');
 const repository = {
-  owner: 'jcempro',
+  owner: 'Lexenora',
   name: 'DSLens',
 };
 
@@ -42,6 +42,7 @@ async function publishCheck() {
 async function publishBuild() {
   await publishCheck();
   runNpm(['run', 'build:dslens']);
+  runNpm(['run', 'manifests:validate']);
   runNpm(['run', 'site:build']);
   console.log('publish build ok target=pages output=site/dist');
 }
@@ -65,6 +66,9 @@ async function publishVerify() {
   await publishBuild();
   for (const path of [
     'site/dist/index.html',
+    'site/dist/docs/index.html',
+    'site/dist/docs/history.json',
+    'site/dist/assets/portal.css',
     'site/dist/assets/site.js',
     'site/dist/assets/demo-core.js',
     'site/dist/assets/dslens.browser.min.js',
@@ -75,7 +79,7 @@ async function publishVerify() {
       throw new Error(`artefato Pages invalido: ${path}`);
   }
   const html = await readFile('site/dist/index.html', 'utf8');
-  if (!html.includes('Content-Security-Policy') || !html.includes('#demo'))
+  if (!html.includes('Content-Security-Policy') || !html.includes('#demo') || !html.includes('./docs/index.html'))
     throw new Error('site Pages sem CSP ou demo');
   console.log('publish verify ok target=pages');
 }
