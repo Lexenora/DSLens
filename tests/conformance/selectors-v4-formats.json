@@ -1,0 +1,40 @@
+{
+  "data": {
+    "items": [
+      {"id":1,"v":false,"meta":{"Tag":"lume","id":101},"tags":["sol","lume"]},
+      {"id":2,"v":0,"meta":{"Tag":"vagalume","id":102},"tags":["lua","lume azul"]},
+      {"id":3,"v":"0","meta":{"Tag":"botao lume","id":103},"tags":["lume","lume"]},
+      {"id":4,"v":true},
+      {"id":5,"v":1},
+      {"id":6,"v":null},
+      {"id":7,"v":""},
+      {"id":8}
+    ]
+  },
+  "cases": [
+    {"id":"booleano-falso","path":"all(.items[?(@.v=false)].id)","expected":"[1]"},
+    {"id":"numero-zero","path":"all(.items[?(@.v=0)].id)","expected":"[2]"},
+    {"id":"texto-zero","path":"all(.items[?(@.v=\"0\")].id)","expected":"[3]"},
+    {"id":"booleano-verdadeiro","path":"all(.items[?(@.v=true)].id)","expected":"[4]"},
+    {"id":"numero-um","path":"all(.items[?(@.v=1)].id)","expected":"[5]"},
+    {"id":"somente-numeros","path":"all(.items[?(@.v>=0)].id)","expected":"[2,5]"},
+    {"id":"booleano-sem-ordem","path":"all(.items[?(@.v<true)].id)","expected":"[]"},
+    {"id":"nulo-existe","path":"all(.items[?(@.v=null)].id)","expected":"[6]"},
+    {"id":"ausente","path":"all(.items[?(!(@.v))].id)","expected":"[8]"},
+    {"id":"vazio","path":"all(.items[?(@.v=\"\")].id)","expected":"[7]"},
+    {"id":"desigualdade-tipificada","path":"all(.items[?(@.v!=0)].id)","expected":"[1,3,4,5,6,7]"},
+    {"id":"mapa-nao-escalar","path":"all(.items[?(@.meta!=0)].id)","expected":"[]"},
+    {"id":"sequencia-nao-escalar","path":"all(.items[?(@.tags!=\"x\")].id)","expected":"[]"},
+    {"id":"caixa-do-membro","path":"all(.items[?(@.meta.tag)].id)","expected":"[]"},
+    {"id":"literal-aninhado","path":"all(.items[?(literal(@.meta.Tag,\"lume\"))].id)","expected":"[1,2,3]"},
+    {"id":"token-aninhado","path":"all(.items[?(token(@.meta.Tag,\"lume\"))].id)","expected":"[1,3]"},
+    {"id":"sequencia-exata","path":"all(.items[?(token(@.tags,\"lume\"))].id)","expected":"[1,3]"},
+    {"id":"token-por-item","path":"all(.items[?(token(@.tags[*],\"lume\"))].id)","expected":"[1,2,3]"},
+    {"id":"homonimo","path":"all(.items[?(@.meta.id=102)].id)","expected":"[2]"},
+    {"id":"projecao-ordinal","path":"all(.items[?(regex(name(@.meta[*]),\"^Tag$\",\"\"))]->value)","expected":"[\"lume\",\"vagalume\",\"botao lume\"]"},
+    {"id":"nomes-iguais","path":"all(.items[?(token(@.meta.Tag,\"lume\"))]->name)","expected":"[\"Tag\",\"Tag\"]"},
+    {"id":"projecao-falsa","path":"all(.items[?(@.v=false)]->value)","expected":"[false]"},
+    {"id":"projecao-nula","path":"all(.items[?(@.v=null)]->value)","expected":"[null]"}
+  ],
+  "invalid": []
+}

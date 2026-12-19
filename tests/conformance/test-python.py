@@ -10,7 +10,7 @@ import inspect
 import json
 import threading
 from head_http_python import verify_head
-from selectors_v4_python import verify_selectors
+from selectors_v4_python import verify_formats, verify_selectors
 from http.server import BaseHTTPRequestHandler, HTTPServer
 from pathlib import Path
 from unittest.mock import patch
@@ -141,6 +141,7 @@ if failures:
 
 verify_head(module)
 verify_selectors(module.resolveDslData)
+verify_formats(module)
 
 # O padrão é compilado uma vez por consulta, mesmo após o transporte.
 for method, transport in [('GET', '_fetch_raw'), ('HEAD', '_fetch_metadata')]:

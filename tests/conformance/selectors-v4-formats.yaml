@@ -1,0 +1,28 @@
+items:
+  - id: 1
+    v: false
+    meta:
+      Tag: lume
+      id: 101
+    tags: [sol, lume]
+  - id: 2
+    v: 0
+    meta:
+      Tag: vagalume
+      id: 102
+    tags: [lua, lume azul]
+  - id: 3
+    v: "0"
+    meta:
+      Tag: botao lume
+      id: 103
+    tags: [lume, lume]
+  - id: 4
+    v: true
+  - id: 5
+    v: 1
+  - id: 6
+    v: null
+  - id: 7
+    v: ""
+  - id: 8

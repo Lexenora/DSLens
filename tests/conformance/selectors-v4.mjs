@@ -2,6 +2,7 @@
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import { pathToFileURL } from 'node:url';
+import { parse } from 'yaml';
 
 /** Verifica a direção por nome com valores finais observáveis e membros herdados. */
 export function verifyMapMemberNames(resolve) {
@@ -86,6 +87,13 @@ export async function verifySelectorsV4(resolve) {
   for (const path of occurrences.invalid) assert.equal(resolve(observed, path), null, path);
   assert.equal(reads, 0, 'projeção inválida não pode ler os dados');
 
+  const formats = JSON.parse(await readFile(new URL('./selectors-v4-formats.json', import.meta.url), 'utf8'));
+  const yaml = parse(await readFile(new URL('./selectors-v4-formats.yaml', import.meta.url), 'utf8'),
+    { schema: 'core', uniqueKeys: true, maxAliasCount: 0 });
+  assert.deepEqual(yaml, formats.data);
+  for (const data of [formats.data, yaml]) {
+    for (const { id, path, expected } of formats.cases) assert.equal(resolve(data, path), expected, id);
+  }
   verifyOwnData(resolve);
   await verifyRegex(resolve);
 }

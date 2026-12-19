@@ -4,6 +4,33 @@
 import json
 import xml.etree.ElementTree as ET
 from pathlib import Path
+from unittest.mock import patch
+
+
+def verify_formats(module):
+    """Separa indisponibilidade do parser, falha de sintaxe e seleção de dados."""
+    folder = Path(__file__).resolve().parent
+    raw = (folder / 'selectors-v4-formats.yaml').read_text(encoding='utf-8')
+    messages = []
+
+    def report(message, level):
+        messages.append((message, level))
+        raise RuntimeError('observador indisponível')
+
+    with patch.object(module, '_YAML_AVAILABLE', False):
+        assert module._parse_content('{"v":false}', report) == {'v': False}
+        assert module._parse_content('<item/>', report).tag == 'item'
+        assert module._parse_content(raw, report) is None
+        assert messages == [('parse failed (YAML_UNAVAILABLE)', 'w')], messages
+    if module._YAML_AVAILABLE:
+        messages.clear()
+        data = module._parse_content(raw, report)
+        catalog = json.loads((folder / 'selectors-v4-formats.json').read_text(encoding='utf-8'))
+        assert data == catalog['data'] and not messages
+        for case in catalog['cases']:
+            assert module.resolveDslData(data, case['path']) == case['expected'], case['id']
+        assert module._parse_content('items: [', report) is None
+        assert messages == [('parse failed', 'w')], messages
 
 
 def verify_selectors(resolve):
@@ -11,7 +38,7 @@ def verify_selectors(resolve):
     folder = Path(__file__).resolve().parent
     invalid = []
     for filename in ('selectors-v3.json', 'selectors-v4.json', 'selectors-v4-text.json',
-                     'selectors-v4-occurrences.json'):
+                     'selectors-v4-occurrences.json', 'selectors-v4-formats.json'):
         vectors = json.loads((folder / filename).read_text(encoding='utf-8'))
         for case in vectors['cases']:
             actual = resolve(vectors['data'], case['path'])
@@ -169,8 +196,12 @@ def verify_regex(resolve):
 
 
 if __name__ == '__main__':
-    import runpy
+    import importlib.util
 
     source = Path(__file__).resolve().parents[2] / 'src/py/dsl.py'
-    verify_selectors(runpy.run_path(str(source))['resolveDslData'])
+    spec = importlib.util.spec_from_file_location('dslens_python', source)
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    verify_selectors(module.resolveDslData)
+    verify_formats(module)
     print('SELECTORS_V4_PYTHON_OK')

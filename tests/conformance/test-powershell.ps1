@@ -47,7 +47,21 @@ foreach ($case in $selectorVectors.cases) {
 foreach ($value in $selectorVectors.invalid) {
   if ($null -ne (resolve_dsl_data -data $selectorVectors.data -path $value)) { $failures.Add("selector inválido aceito: $value") }
 }
-foreach ($catalog in @($negationVectors, $textVectors, $occurrences)) {
+$formats = Get-Content -LiteralPath (Join-Path $root 'tests\conformance\selectors-v4-formats.json') -Encoding UTF8 -Raw | ConvertFrom-Json
+$yamlRaw = Get-Content -LiteralPath (Join-Path $root 'tests\conformance\selectors-v4-formats.yaml') -Encoding UTF8 -Raw
+$events = [Collections.Generic.List[string]]::new()
+$yamlData = _parse_content $yamlRaw { param($message, $level) $events.Add("$level $message"); 'ignorar' }
+$catalogs = @($negationVectors, $textVectors, $occurrences, $formats)
+if (Get-Command ConvertFrom-Yaml -ErrorAction SilentlyContinue) {
+  if ($null -eq $yamlData -or $events.Count) { $failures.Add('YAML indisponivel com parser') }
+  $catalogs += @{ data = $yamlData; cases = $formats.cases }
+} elseif ($null -ne $yamlData -or $events.Count -ne 1 -or $events[0] -cne 'w parse failed (YAML_UNAVAILABLE)') {
+  $failures.Add("diagnostico YAML incorreto $events")
+}
+$map = @{ items = @(@{ Tag = 'lume' }) }
+if ((resolveDslData $map 'all(.items[*].tag)') -cne '[]' -or
+    (resolveDslData $map 'all(.items[*].Tag)') -cne '["lume"]') { $failures.Add('caixa de chave de mapa') }
+foreach ($catalog in $catalogs) {
   foreach ($case in $catalog.cases) {
     $actual = resolveDslData $catalog.data $case.path
     if ($actual -cne $case.expected) { $failures.Add("v4 $($case.id): esperado=$($case.expected) obtido=$actual") }
