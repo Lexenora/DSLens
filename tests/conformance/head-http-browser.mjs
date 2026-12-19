@@ -13,6 +13,8 @@ const minified = await readFile('package/dslens/dist/javascript/browser.min.js')
 const xmlVectors = await readFile('tests/conformance/selectors-v4-xml.json');
 const discovery = await readFile('package/dslens/dist/typescript/provenance/discovery.js');
 const hostModules = new Map([
+  ['/plugin/view.js', await readFile('package/dslens/dist/typescript/plugin/view.js')],
+  ['/plugin/view-check.mjs', await readFile('tests/conformance/plugin-view-browser.mjs')],
   ['/plugin/host.js', await readFile('package/dslens/dist/typescript/plugin/host.js')],
   ['/plugin/pipeline.js', await readFile('package/dslens/dist/typescript/plugin/pipeline.js')],
   ['/plugin/check.mjs', await readFile('tests/conformance/plugin-host-browser.mjs')],
@@ -119,6 +121,8 @@ async function browserCases(origin) {
     values.push(result, aborted, requests);
     const { verifyHosts } = await import('/plugin/check.mjs');
     values.push(verifyHosts(frame.contentWindow));
+    const { verifyRendering } = await import('/plugin/view-check.mjs');
+    values.push(verifyRendering(frame.contentWindow));
     let calls = 0;
     const fake = {
       nodeType: 1, tagName: 'campo',
@@ -206,7 +210,7 @@ try {
     { state: 'discovered-unvalidated', code: 'TRUST_ANCHOR_REQUIRED' },
     { state: 'unavailable', code: 'CANCELLED' },
     [['https://example.invalid/history', 'omit', 'error', 'no-store']],
-    'HOSTS_OK', 'campo', null, 0,
+    'HOSTS_OK', 'RENDERING_OK', 'campo', null, 0,
   ]);
   assert.deepEqual(observations.map(([method]) => method), ['HEAD', 'HEAD', 'HEAD', 'HEAD', 'HEAD', 'OPTIONS', 'POST']);
   assert.deepEqual(observations.at(-1), ['POST', '/data', 'fixture', '{"id":7}']);
@@ -214,6 +218,7 @@ try {
   console.log('BROWSER_XML_DOM_OK');
   console.log('BROWSER_DISCOVERY_OK');
   console.log('BROWSER_PLUGIN_HOST_OK');
+  console.log('BROWSER_PLUGIN_RENDERING_OK');
 } finally {
   for (const server of [site, endpoint]) {
     server.closeAllConnections();
