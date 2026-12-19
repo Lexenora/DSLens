@@ -265,3 +265,8 @@ __pycache__/
 !/.ia.rules/state/contexts/
 !/.ia.rules/state/contexts/FT-20261214001/
 !/.ia.rules/state/contexts/FT-20261214001/*.md
+
+# Extensão local do orquestrador de conteúdo do DSLens.
+!/.ia.rules/hooks/
+!/.ia.rules/hooks/publish.ts
+!/.ia.rules/hooks/publish.js

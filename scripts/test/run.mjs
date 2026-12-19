@@ -149,12 +149,14 @@ try {
       manifest.description !== rootManifest.description ||
       !/cross-language library/iu.test(manifest.description) ||
       manifest.name !== '@jeancarloem/dslens' ||
-      manifest.version !== '0.0.1' ||
+      manifest.version !== rootManifest.version ||
+      !/^(?:0|[1-9]\d*)\.(?:0|[1-9]\d*)\.(?:0|[1-9]\d*)$/u.test(manifest.version) ||
       manifest.main !== 'README.md'
     )
       throw new Error('metadados npm divergentes');
     if (
-      rootManifest.scripts.publish !== 'npm run publish:pages --' ||
+      rootManifest.scripts.publish !== 'npm run shared:lifecycle:publish --' ||
+      !rootManifest.scripts['shared:lifecycle:publish']?.endsWith('shared-lifecycle.js publish') ||
       rootManifest.scripts['site:publish'] !==
         'npm run publish:pages --' ||
       rootManifest.scripts['site:publish'].includes(
@@ -166,6 +168,7 @@ try {
       rootManifest.scripts['release:publish:explicit']
     )
       throw new Error('namespaces publish/release divergentes');
+    run('pages-hook', process.execPath, ['tests/conformance/pages-hook.mjs']);
     const publishFlow = await readFile(
       'scripts/publish/flow.mjs',
       'utf8',

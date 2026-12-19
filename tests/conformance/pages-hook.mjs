@@ -28,6 +28,7 @@ mock.method(childProcess, 'spawnSync', (program, args, options) => {
 });
 try {
   const { main } = require('../../.ia.rules/core/runtime/scripts/shared-lifecycle.js');
+  const publish = require('../../.ia.rules/hooks/publish.js');
   const root = process.cwd();
   const flow = resolve(root, 'scripts/publish/flow.mjs');
   for (const args of [['--dry-run'], []]) {
@@ -35,7 +36,13 @@ try {
     assert.deepEqual(calls.splice(0), [[process.execPath, [flow, 'pages', ...args], root]]);
     const event = events.shift();
     assert.equal(event.code, 'PUBLISH_OK');
-    assert.equal(event.hooks.find(h => h.phase === 'main').result.state.dispatched, !args.length);
+    // O lifecycle expõe somente os nomes das fases. O estado pertence ao retorno CT-6.
+    assert.deepEqual(event.hooks, ['main']);
+    const result = await publish({ operation: 'publish', rootDir: root, args });
+    assert.equal(result.contract, 'CT-6');
+    assert.deepEqual(result.state, { target: 'pages', dispatched: !args.length });
+    assert.equal(result.changed, !args.length);
+    assert.deepEqual(calls.splice(0), [[process.execPath, [flow, 'pages', ...args], root]]);
   }
   for (const arg of ['--dryrun', '--ci', '--release']) {
     await assert.rejects(main(['publish', arg]), /PAGES_ARGUMENTO_INVALIDO/u);
