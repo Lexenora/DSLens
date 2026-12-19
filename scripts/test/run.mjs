@@ -50,6 +50,12 @@ try {
     const { resolveParserExpression } = await import('../../package/dslens/dist/javascript/server.js');
     await verifyPublicFixtures(resolveParserExpression);
   });
+  {
+    const { verifyLoopback, verifySignals } = await import('../../tests/conformance/transport.mjs');
+    const { resolveParserExpression } = await import('../../package/dslens/dist/javascript/browser.js');
+    await verifySignals(resolveParserExpression, stage);
+    await verifyLoopback(resolveParserExpression, stage);
+  }
   await stage('public-data', async () => {
     const { verifyPublicData } = await import('../../tests/conformance/public-data.mjs');
     const { resolveDslData } = await import('../../package/dslens/dist/javascript/browser.js');

@@ -388,6 +388,44 @@ fn xml_catalog() {
     }
 }
 
+/// Exercita o mesmo recorte público na biblioteca, CLI e ABI nos dois formatos nativos.
+#[test]
+fn public_samples() {
+    let catalog: Value =
+        serde_json::from_str(include_str!("../../../tests/conformance/public-data.json")).unwrap();
+    let data: Value = serde_json::from_str(include_str!(
+        "../../../tests/real-data-sample-json/usgs.json"
+    ))
+    .unwrap();
+    let xml = include_str!("../../../tests/real-data-sample-xml/mars.xml");
+    for format in ["json", "xml"] {
+        let sample = catalog["samples"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .find(|s| s["format"] == format)
+            .unwrap();
+        let cases = sample["cases"].as_array().unwrap();
+        assert!(cases.len() >= 8);
+        for case in cases {
+            let path = case["path"].as_str().unwrap();
+            let (direct, envelope) = if format == "json" {
+                (
+                    resolveDslData(&data, path, None),
+                    send("resolveDslData", json!([data, path]), 0),
+                )
+            } else {
+                (
+                    resolveDslData(dslens::Data::Xml(xml), path, None),
+                    xml_request(xml, path, 0),
+                )
+            };
+            assert_eq!(json!(direct), case["expected"], "{}", case["id"]);
+            assert_eq!(envelope["value"], case["expected"], "{}", case["id"]);
+        }
+    }
+}
+
 #[test]
 fn xml_limits() {
     for xml in [
