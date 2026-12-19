@@ -1,0 +1,42 @@
+<!-- Origem: https://github.com/Lexenora/DSLens | Autor: JeanCarloEM | MPL-2.0 https://mozilla.org/MPL/2.0/ -->
+<!doctype html>
+<html lang="pt-BR">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta http-equiv="Content-Security-Policy"
+      content="default-src 'none'; script-src 'self'; style-src 'self'; connect-src https://api.github.com; base-uri 'none'; form-action 'none'" />
+    <meta name="referrer" content="no-referrer" />
+    <title>Testes em dev · DSLens</title>
+    <link rel="stylesheet" href="./assets/suite.css" />
+    <script type="module" src="./assets/ci.js"></script>
+  </head>
+  <body>
+    <a class="skip" href="#read">Ir para a consulta</a>
+    <header>
+      <strong>DSLens</strong>
+      <nav aria-label="Principal">
+        <a href="./index.html#demo">Demos</a>
+        <a href="./docs/index.html">Documentação</a>
+        <a href="https://github.com/Lexenora/DSLens/actions/workflows/tests.yml?query=branch%3Adev">GitHub Actions</a>
+      </nav>
+    </header>
+    <main>
+      <h1>Testes em dev</h1>
+      <p>Consulte a última execução do fluxo Tests de Lexenora/DSLens. A consulta usa a API pública do GitHub,
+        sem credenciais. A atualização é manual e pode haver limites de acesso.</p>
+      <p>O site não dispara testes. Cada perfil lista etapas do GitHub Actions. Para ver as etapas de
+        <code>npm test</code>, abra o <a href="./suite.html">leitor local de registros</a>.</p>
+      <section aria-labelledby="matrix">
+        <h2 id="matrix">Matriz de testes</h2>
+        <p>Uma nova tentativa pode incluir apenas parte dos perfis. Confira a revisão e o horário da consulta.</p>
+        <button id="read" type="button">Consultar GitHub</button>
+        <noscript>Ative o JavaScript para consultar a matriz.</noscript>
+        <p id="message" role="status">Consulta ainda não realizada.</p>
+        <pre id="context"></pre>
+        <ol></ol>
+      </section>
+    </main>
+    <footer>DSLens · <a href="https://jeancarloem.com">JeanCarloEM</a> · MPL-2.0</footer>
+  </body>
+</html>

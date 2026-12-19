@@ -481,6 +481,8 @@ Before the first stage, the `RUN` line records the ID, UTC time, Git revision, i
 
 On the site, choose **Ler um registro de testes** to open `suite.html`. Paste the uncolored output of `npm test` from `RUN` through `RESULT`. If the end is missing, the viewer lists available stages and marks the record as incomplete. The browser processes the text locally. This page does not start the suite, authenticate the record or verify Rust profiles.
 
+On `ci.html`, choose **Consultar GitHub** to see the latest Tests run on `dev`. Each request uses the public GitHub API without credentials. Check the revision and attempt. A rerun may include only some profiles. The page shows workflow steps and does not start tests.
+
 The **Tests on dev** badge tracks the development branch workflow. The runner shows `START` at the start of each stage and `PASS` or `FAIL` at the end. The `profile` field identifies the test environment and `durationMs` measures elapsed milliseconds. On failure, `cause` identifies the cause without reproducing raw subprocess output. `RESULT` reports the number of stages passed and the exit code. The first failure takes precedence in nested stages.
 
 Local terminal output is compact, readable and colored when supported. CI disables colors and keeps a stable structure for automation and agents. The test workflow runs on runtime or configuration changes, accepts manual triggers and skips documentation-only commits.

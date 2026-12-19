@@ -32,7 +32,7 @@ try {
   await unlink(sample);
   await assert.rejects(sourceBytes(root), /SITE_FILE/u);
   await cp('site/dist', root, { recursive: true });
-  for (const name of ['index.html', 'suite.html', 'assets/suite.js', 'assets/suite.css', 'assets/home.js', 'assets/site.js', 'fixtures/users.json',
+  for (const name of ['index.html', 'ci.html', 'assets/ci.js', 'suite.html', 'assets/suite.js', 'assets/suite.css', 'assets/home.js', 'assets/site.js', 'fixtures/users.json',
     'demos/github.html', 'demos/json.html', 'demos/pipeline.html', 'demos/xml.html', 'fixtures/catalog.xml', 'assets/query.js', 'assets/query.css',
     'assets/plugin/dslens.browser.min.js', 'assets/plugin/dslens-plugin.browser.min.js',
     'assets/plugin/dslens-plugin.css', 'assets/dslens.browser.min.js', 'assets/demo-core.js',

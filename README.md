@@ -481,6 +481,8 @@ Antes da primeira etapa, a linha `RUN` registra o identificador, a hora UTC, a r
 
 No site, use **Ler um registro de testes** em `suite.html`. Cole a saída sem cores de `npm test` desde `RUN` até `RESULT`. Se faltar o final, o leitor mostra as etapas disponíveis e indica registro incompleto. O texto é processado no navegador. A página não dispara a suíte, não autentica o registro nem comprova os perfis Rust.
 
+Em `ci.html`, escolha **Consultar GitHub** para ler a última execução de Tests em `dev`. Cada consulta acessa a API pública do GitHub sem credenciais. Confira a revisão e a tentativa. Uma reexecução pode incluir apenas alguns perfis. O painel mostra as etapas do workflow e não inicia testes.
+
 O indicador **Tests em dev** acompanha o workflow da branch de desenvolvimento. O executor mostra `START` ao iniciar cada etapa e `PASS` ou `FAIL` quando ela termina. O campo `profile` identifica o ambiente exercitado e `durationMs` mede o tempo em milissegundos. Em caso de falha, `cause` identifica a causa sem reproduzir o conteúdo bruto dos subprocessos. `RESULT` informa o número de etapas aprovadas e o código de saída. O código da primeira falha prevalece quando uma etapa chama outra.
 
 Em terminal local, a saída é compacta, colorida quando suportada e legível por pessoas. Em CI, cores são desativadas e o mesmo resultado mantém estrutura estável para parsing por automações e agentes. O workflow executa em mudanças de runtime ou configuração, aceita acionamento manual e ignora commits exclusivamente documentais.

@@ -10,7 +10,7 @@ import { promisify } from 'node:util';
 const files = new Map();
 const types = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript',
   '.css': 'text/css', '.svg': 'image/svg+xml', '.json': 'application/json', '.xml': 'application/xml' };
-for (const file of ['index.html', 'suite.html', 'assets/suite.js', 'assets/suite.css', 'assets/home.js', 'assets/site.js', 'assets/demo-core.js',
+for (const file of ['index.html', 'ci.html', 'assets/ci.js', 'suite.html', 'assets/suite.js', 'assets/suite.css', 'assets/home.js', 'assets/site.js', 'assets/demo-core.js',
   'demos/github.html', 'demos/json.html', 'demos/pipeline.html', 'demos/xml.html', 'fixtures/catalog.xml', 'assets/query.js', 'assets/query.css',
   'assets/plugin/dslens.browser.min.js', 'assets/plugin/dslens-plugin.browser.min.js',
   'assets/plugin/dslens-plugin.css', 'assets/dslens.browser.min.js', 'assets/site.css', 'assets/signal.svg', 'fixtures/users.json'])
@@ -261,6 +261,51 @@ async function exercise() {
     'rejeição sem resultado anterior');
   find('#clear').click();
   check(!log.value && page().activeElement === log, 'limpar registro');
+  await navigate('index.html');
+  await follow('a[href="./ci.html"]');
+  check(!external().length && !find('li'), 'matriz sob demanda');
+  const sampleRun = {
+    id: 12345, run_attempt: 2, repository: { full_name: 'Lexenora/DSLens' }, name: 'Tests',
+    path: '.github/workflows/tests.yml', head_branch: 'dev', event: 'push', head_sha: 'a'.repeat(40),
+    created_at: '2026-12-19T00:00:00Z', status: 'completed', conclusion: 'success',
+  };
+  const sampleJob = {
+    id: 123, run_id: 12345, run_attempt: 2, name: 'Rust / ubuntu-latest', head_sha: sampleRun.head_sha,
+    status: 'completed', conclusion: 'success',
+    steps: ['Test local profile', 'Test HTTP on loopback', 'Verify staged native distribution', '<img src=x>']
+      .map((name, i) => ({ name, number: i + 1, status: 'completed', conclusion: 'success' })),
+  };
+  const mock = () => {
+    const answers = [{ workflow_runs: [sampleRun] }, { jobs: [sampleJob], total_count: 1 }];
+    frame.contentWindow.fetch = async () => Response.json(answers.shift());
+  };
+  mock();
+  read();
+  await wait(() => message().includes('1 de 10'), 'perfis parciais');
+  check(message().includes('sucesso global não confirmado') && page().querySelectorAll('li').length === 10 &&
+    find('#context').textContent.includes(sampleRun.head_sha), 'tentativa parcial');
+  find('summary').click();
+  check(find('details pre').textContent.includes('<img src=x>') && !find('img') &&
+    find('details a').href === 'https://github.com/Lexenora/DSLens/actions/runs/12345/job/123', 'etapas como texto');
+  for (const width of [320, 390, 1280]) {
+    frame.width = width;
+    await pause();
+    check(page().documentElement.scrollWidth === page().documentElement.clientWidth, 'matriz ' + width);
+  }
+  frame.contentWindow.fetch = async () => new Response('private', { status: 429 });
+  read();
+  await wait(() => message().includes('HTTP 429'), 'limite de acesso');
+  check(!find('li') && !find('#context').textContent && !message().includes('private'), 'limpar erro');
+  let release;
+  frame.contentWindow.fetch = () => new Promise(done => { release = done; });
+  read();
+  read();
+  check(message().includes('cancelada'), 'cancelamento da matriz');
+  mock();
+  read();
+  release(new Response('private', { status: 500 }));
+  await wait(() => message().includes('1 de 10'), 'recuperação da matriz');
+  check(!external().length, 'sem acesso real na simulação');
   await navigate('demo/offline/index.html');
   await wait(() => find('#panel [data-dslens-result]')?.textContent === '["Ana","Carla"]', 'demo local');
   check(!external().length && find('#panel a').pathname === '/DSLens/demo/offline/fixtures/users.json' &&

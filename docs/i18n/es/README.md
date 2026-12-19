@@ -481,6 +481,8 @@ Antes de la primera etapa, la línea `RUN` registra el identificador, la hora UT
 
 En el sitio, elige **Ler um registro de testes** para abrir `suite.html`. Pega la salida sin colores de `npm test` desde `RUN` hasta `RESULT`. Si falta el final, el lector muestra las etapas disponibles e indica que el registro está incompleto. El navegador procesa el texto localmente. La página no inicia la ejecución, no autentica el registro ni verifica los perfiles de Rust.
 
+En `ci.html`, elige **Consultar GitHub** para ver la última ejecución de Tests en `dev`. Cada consulta usa la API pública de GitHub sin credenciales. Comprueba la revisión y el intento. Una repetición puede incluir solo algunos perfiles. La página muestra los pasos del flujo y no inicia pruebas.
+
 El indicador **Pruebas en dev** sigue el flujo de la rama de desarrollo. El ejecutor muestra `START` al iniciar cada etapa y `PASS` o `FAIL` al terminar. El campo `profile` identifica el entorno probado y `durationMs` mide el tiempo en milisegundos. Si hay un fallo, `cause` identifica la causa sin reproducir la salida bruta de los subprocesos. `RESULT` indica el número de etapas aprobadas y el código de salida. El primer fallo prevalece en etapas anidadas.
 
 La salida en terminal local es compacta, legible y con colores cuando se admiten. En CI se desactivan los colores y se mantiene una estructura estable para automatizaciones y agentes. El flujo de pruebas se ejecuta al cambiar el runtime o la configuración, admite activación manual y omite commits exclusivamente documentales.
