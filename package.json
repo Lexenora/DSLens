@@ -137,7 +137,7 @@
     "site:preview": "node scripts/site/preview.mjs",
     "site:publish": "npm run publish:pages --",
     "site:verify": "npm run publish:verify --",
-    "test": "npm run agent:test",
+    "test": "npm run agent:verify && node scripts/test/run.mjs",
     "test:real": "node scripts/test/run.mjs --real",
     "build:dslens": "node scripts/build/build.mjs",
     "typecheck:dslens": "node scripts/build/typecheck.mjs",

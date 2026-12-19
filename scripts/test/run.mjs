@@ -52,6 +52,7 @@ async function stage(name, task) {
 }
 
 try {
+  run('workflow-syntax', process.execPath, ['tests/conformance/workflows.mjs']);
   run('typecheck', process.execPath, ['scripts/build/typecheck.mjs']);
   run('build', process.execPath, ['scripts/build/build.mjs']);
   await stage('http-head-conformance', async () => {
@@ -132,28 +133,6 @@ try {
       throw new Error(
         `browser.min.js excedeu orçamento: ${bytes} > 12288`,
       );
-  });
-
-  await stage('workflow-syntax', async () => {
-    parseYaml(await readFile('.github/workflows/tests.yml', 'utf8'));
-    const releaseWorkflow = parseYaml(
-      await readFile('.github/workflows/npm-release.yml', 'utf8'),
-    );
-    if (!releaseWorkflow.on?.release?.types?.includes('published'))
-      throw new Error('workflow npm não reage a release publicada');
-    const pagesWorkflow = parseYaml(
-      await readFile('.github/workflows/pages.yml', 'utf8'),
-    );
-    if (
-      !Object.prototype.hasOwnProperty.call(
-        pagesWorkflow.on ?? {},
-        'workflow_dispatch',
-      ) ||
-      pagesWorkflow.on?.push ||
-      pagesWorkflow.permissions?.pages !== 'write' ||
-      pagesWorkflow.permissions?.contents !== 'read'
-    )
-      throw new Error('workflow Pages deve ser manual e minimo');
   });
 
   await stage('npm-package-contract', async () => {
