@@ -23,6 +23,11 @@ assert.ok(tests.on.push?.['paths-ignore']?.includes('**/*.md'),
 const job = tests.jobs.test;
 const step = job.steps.find(item => item.run === 'npm test');
 assert.ok(step, 'CI deve executar npm test');
+const installCheck = job.steps.find(item => item.run === 'npm run npm:verify');
+assert.ok(installCheck && job.steps.indexOf(installCheck) > job.steps.indexOf(step),
+  'CI deve verificar a instalação do pacote após os testes');
+assert.ok(!installCheck.if && !installCheck['continue-on-error']);
+assert.equal(pkg.scripts['npm:verify'], 'node scripts/release/flow.mjs npm-verify');
 for (const scope of [tests, job, step]) {
   assert.ok(!scope['continue-on-error'], 'falha de teste ignorada');
   assert.notEqual(String(scope.env?.DSLENS_TEST_REAL), '1',

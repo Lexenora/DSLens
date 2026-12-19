@@ -44,3 +44,5 @@ jobs:
         env:
           CI: 'true'
         run: npm test
+      - name: Verify installed npm package
+        run: npm run npm:verify
