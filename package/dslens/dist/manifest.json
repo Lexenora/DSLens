@@ -125,6 +125,157 @@
       "sourceMap": true,
       "stability": "stable",
       "types": "package/dslens/dist/typescript/worker.d.ts"
+    },
+    {
+      "budgetBytes": null,
+      "consumer": "C",
+      "entryPoint": "src/rust/src/abi.rs",
+      "externalDependencies": [],
+      "format": "cdylib",
+      "id": "rust-abi",
+      "implementation": "rust",
+      "minified": false,
+      "runtime": "ABI 1",
+      "sourceMap": false,
+      "stability": "experimental",
+      "types": "src/rust/include/dslens.h"
+    },
+    {
+      "budgetBytes": null,
+      "consumer": "C",
+      "entryPoint": "src/rust/include/dslens_client.h",
+      "externalDependencies": [],
+      "format": "header",
+      "id": "rust-c",
+      "implementation": "rust",
+      "minified": false,
+      "runtime": "C11",
+      "sourceMap": false,
+      "stability": "experimental",
+      "types": "src/rust/include/dslens_client.h"
+    },
+    {
+      "budgetBytes": null,
+      "consumer": "CLI",
+      "entryPoint": "src/rust/src/main.rs",
+      "externalDependencies": [],
+      "format": "JSON UTF-8 stdin/stdout",
+      "id": "rust-cli",
+      "implementation": "rust",
+      "minified": false,
+      "runtime": "nativo",
+      "sourceMap": false,
+      "stability": "experimental",
+      "types": null
+    },
+    {
+      "budgetBytes": null,
+      "consumer": "Rust",
+      "entryPoint": "src/rust/src/lib.rs",
+      "externalDependencies": [
+        "regex",
+        "roxmltree",
+        "serde",
+        "serde-json",
+        "url"
+      ],
+      "format": "rlib",
+      "id": "rust-core",
+      "implementation": "rust",
+      "minified": false,
+      "runtime": "Rust 2024",
+      "sourceMap": false,
+      "stability": "experimental",
+      "types": "src/rust/src/lib.rs"
+    },
+    {
+      "budgetBytes": null,
+      "consumer": "C++",
+      "entryPoint": "src/rust/include/dslens_client.hpp",
+      "externalDependencies": [],
+      "format": "header",
+      "id": "rust-cpp",
+      "implementation": "rust",
+      "minified": false,
+      "runtime": "C++17",
+      "sourceMap": false,
+      "stability": "experimental",
+      "types": "src/rust/include/dslens_client.hpp"
+    },
+    {
+      "budgetBytes": null,
+      "consumer": "JavaScript",
+      "entryPoint": "src/rust/bindings/node/index.mjs",
+      "externalDependencies": [
+        "koffi"
+      ],
+      "format": "ESM",
+      "id": "rust-node",
+      "implementation": "rust",
+      "minified": false,
+      "runtime": "Node.js 20.19+",
+      "sourceMap": false,
+      "stability": "experimental",
+      "types": null
+    },
+    {
+      "budgetBytes": null,
+      "consumer": "C",
+      "entryPoint": "src/rust/bindings/process/src/lib.rs",
+      "externalDependencies": [
+        "ring",
+        "serde-json"
+      ],
+      "format": "staticlib",
+      "id": "rust-process",
+      "implementation": "rust",
+      "minified": false,
+      "runtime": "ABI 1",
+      "sourceMap": false,
+      "stability": "experimental",
+      "types": "src/rust/include/dslens_process.h"
+    },
+    {
+      "budgetBytes": null,
+      "consumer": "C",
+      "entryPoint": "src/rust/include/dslens_process.h",
+      "externalDependencies": [],
+      "format": "header",
+      "id": "rust-process-c",
+      "implementation": "rust",
+      "minified": false,
+      "runtime": "C11",
+      "sourceMap": false,
+      "stability": "experimental",
+      "types": "src/rust/include/dslens_process.h"
+    },
+    {
+      "budgetBytes": null,
+      "consumer": "C++",
+      "entryPoint": "src/rust/include/dslens_process.hpp",
+      "externalDependencies": [],
+      "format": "header",
+      "id": "rust-process-cpp",
+      "implementation": "rust",
+      "minified": false,
+      "runtime": "C++17",
+      "sourceMap": false,
+      "stability": "experimental",
+      "types": "src/rust/include/dslens_process.hpp"
+    },
+    {
+      "budgetBytes": null,
+      "consumer": "Python",
+      "entryPoint": "src/rust/bindings/python/dslens_rust.py",
+      "externalDependencies": [],
+      "format": "module",
+      "id": "rust-python",
+      "implementation": "rust",
+      "minified": false,
+      "runtime": "Python 3.11+",
+      "sourceMap": false,
+      "stability": "experimental",
+      "types": null
     }
   ],
   "capabilities": [
@@ -142,6 +293,21 @@
       "id": "resolve-source",
       "normativeReference": "RCF.md#52-pipeline",
       "status": "required"
+    },
+    {
+      "id": "rust-abi-v1",
+      "normativeReference": "docs/rcf/rust.md#contrato-público",
+      "status": "experimental"
+    },
+    {
+      "id": "rust-cli",
+      "normativeReference": "docs/rcf/rust.md#contrato-público",
+      "status": "experimental"
+    },
+    {
+      "id": "rust-http",
+      "normativeReference": "docs/rcf/rust.md#contrato-público",
+      "status": "optional"
     },
     {
       "id": "selectors-v4",
@@ -255,6 +421,25 @@
       "capabilities": [
         "detect",
         "resolve-data",
+        "resolve-source",
+        "rust-abi-v1",
+        "rust-cli",
+        "rust-http",
+        "selectors-v4",
+        "selectors-v4-regex-work",
+        "selectors-v4-xml",
+        "structural-selectors"
+      ],
+      "id": "rust",
+      "language": "Rust",
+      "runtime": "Rust 2024",
+      "status": "experimental",
+      "version": "0.0.1"
+    },
+    {
+      "capabilities": [
+        "detect",
+        "resolve-data",
         "selectors-v4",
         "selectors-v4-regex-work",
         "selectors-v4-xml-dom",
@@ -338,6 +523,1696 @@
       "signature": "resolveParserExpression(source: string, options?: mapping, callback?: callable): string|null|Promise<string|null>",
       "stability": "stable",
       "synchronism": "both"
+    },
+    {
+      "category": "type",
+      "compatibility": [
+        "Git"
+      ],
+      "dependencies": [],
+      "effects": [],
+      "errors": [],
+      "extension": [],
+      "id": "rust-abi-dslensbuffer",
+      "import": "src/rust/include/dslens.h",
+      "language": "C",
+      "normativeReference": "docs/rcf/rust.md#contrato-público",
+      "parameters": [],
+      "returns": "DslensBuffer",
+      "runtime": "ABI 1",
+      "signature": "DslensBuffer",
+      "stability": "experimental",
+      "synchronism": "n/a"
+    },
+    {
+      "category": "function",
+      "compatibility": [
+        "Git",
+        "ABI 1"
+      ],
+      "dependencies": [],
+      "effects": [
+        "dslens_free_v1",
+        "HTTP sob feature http com allowedOrigin e POST condicionado a allowPost"
+      ],
+      "errors": [
+        "-1",
+        "-2",
+        "1",
+        "2"
+      ],
+      "extension": [],
+      "id": "rust-abi-execute",
+      "import": "src/rust/include/dslens.h",
+      "language": "C",
+      "normativeReference": "docs/rcf/rust.md#contrato-público",
+      "parameters": [
+        "input",
+        "len",
+        "out"
+      ],
+      "returns": "int32_t",
+      "runtime": "ABI 1",
+      "signature": "dslens_execute_v1(input, len, out)",
+      "stability": "experimental",
+      "synchronism": "sync"
+    },
+    {
+      "category": "function",
+      "compatibility": [
+        "Git",
+        "ABI 1"
+      ],
+      "dependencies": [],
+      "effects": [
+        "libera e zera o descritor"
+      ],
+      "errors": [],
+      "extension": [],
+      "id": "rust-abi-free",
+      "import": "src/rust/include/dslens.h",
+      "language": "C",
+      "normativeReference": "docs/rcf/rust.md#contrato-público",
+      "parameters": [
+        "out"
+      ],
+      "returns": "void",
+      "runtime": "ABI 1",
+      "signature": "dslens_free_v1(out)",
+      "stability": "experimental",
+      "synchronism": "sync"
+    },
+    {
+      "category": "function",
+      "compatibility": [
+        "Git",
+        "ABI 1"
+      ],
+      "dependencies": [],
+      "effects": [],
+      "errors": [],
+      "extension": [],
+      "id": "rust-abi-version",
+      "import": "src/rust/include/dslens.h",
+      "language": "C",
+      "normativeReference": "docs/rcf/rust.md#contrato-público",
+      "parameters": [],
+      "returns": "uint32_t = 1",
+      "runtime": "ABI 1",
+      "signature": "dslens_abi_version()",
+      "stability": "experimental",
+      "synchronism": "sync"
+    },
+    {
+      "category": "function",
+      "compatibility": [
+        "Git",
+        "UTF-8"
+      ],
+      "dependencies": [],
+      "effects": [
+        "callback local",
+        "dslens_free_v1"
+      ],
+      "errors": [
+        "INVALID_PATH",
+        "REGEX_LIMIT",
+        "TIMEOUT",
+        "CHAIN_FORBIDDEN",
+        "PARSE_FAILED"
+      ],
+      "extension": [],
+      "id": "rust-c-data",
+      "import": "src/rust/include/dslens_client.h",
+      "language": "C",
+      "normativeReference": "docs/rcf/rust.md#contrato-público",
+      "parameters": [
+        "data",
+        "path",
+        "callback",
+        "out"
+      ],
+      "returns": "int32_t",
+      "runtime": "C11",
+      "signature": "resolveDslData(data, path, callback, out)",
+      "stability": "experimental",
+      "synchronism": "sync"
+    },
+    {
+      "category": "function",
+      "compatibility": [
+        "Git",
+        "UTF-8"
+      ],
+      "dependencies": [],
+      "effects": [],
+      "errors": [],
+      "extension": [],
+      "id": "rust-c-detect",
+      "import": "src/rust/include/dslens_client.h",
+      "language": "C",
+      "normativeReference": "docs/rcf/rust.md#contrato-público",
+      "parameters": [
+        "source"
+      ],
+      "returns": "bool",
+      "runtime": "C11",
+      "signature": "hasParserExpression(source)",
+      "stability": "experimental",
+      "synchronism": "sync"
+    },
+    {
+      "category": "function",
+      "compatibility": [
+        "Git",
+        "ABI 1"
+      ],
+      "dependencies": [],
+      "effects": [],
+      "errors": [],
+      "extension": [],
+      "id": "rust-c-detect-v1",
+      "import": "src/rust/include/dslens_client.h",
+      "language": "C",
+      "normativeReference": "docs/rcf/rust.md#contrato-público",
+      "parameters": [
+        "source"
+      ],
+      "returns": "int32_t",
+      "runtime": "C11",
+      "signature": "dslens_detect_v1(source)",
+      "stability": "experimental",
+      "synchronism": "sync"
+    },
+    {
+      "category": "type",
+      "compatibility": [
+        "Git"
+      ],
+      "dependencies": [],
+      "effects": [],
+      "errors": [],
+      "extension": [],
+      "id": "rust-c-dslensnotify",
+      "import": "src/rust/include/dslens_client.h",
+      "language": "C",
+      "normativeReference": "docs/rcf/rust.md#contrato-público",
+      "parameters": [],
+      "returns": "DslensNotify",
+      "runtime": "C11",
+      "signature": "DslensNotify",
+      "stability": "experimental",
+      "synchronism": "n/a"
+    },
+    {
+      "category": "type",
+      "compatibility": [
+        "Git"
+      ],
+      "dependencies": [],
+      "effects": [],
+      "errors": [],
+      "extension": [],
+      "id": "rust-c-dslensobserver",
+      "import": "src/rust/include/dslens_client.h",
+      "language": "C",
+      "normativeReference": "docs/rcf/rust.md#contrato-público",
+      "parameters": [],
+      "returns": "DslensObserver",
+      "runtime": "C11",
+      "signature": "DslensObserver",
+      "stability": "experimental",
+      "synchronism": "n/a"
+    },
+    {
+      "category": "type",
+      "compatibility": [
+        "Git"
+      ],
+      "dependencies": [],
+      "effects": [],
+      "errors": [],
+      "extension": [],
+      "id": "rust-c-dslensview",
+      "import": "src/rust/include/dslens_client.h",
+      "language": "C",
+      "normativeReference": "docs/rcf/rust.md#contrato-público",
+      "parameters": [],
+      "returns": "DslensView",
+      "runtime": "C11",
+      "signature": "DslensView",
+      "stability": "experimental",
+      "synchronism": "n/a"
+    },
+    {
+      "category": "function",
+      "compatibility": [
+        "Git",
+        "ABI 1"
+      ],
+      "dependencies": [],
+      "effects": [
+        "dslens_free_v1",
+        "HTTP sob feature http com allowedOrigin e POST condicionado a allowPost"
+      ],
+      "errors": [
+        "-1",
+        "-2",
+        "1",
+        "2"
+      ],
+      "extension": [],
+      "id": "rust-c-resolve-v1",
+      "import": "src/rust/include/dslens_client.h",
+      "language": "C",
+      "normativeReference": "docs/rcf/rust.md#contrato-público",
+      "parameters": [
+        "kind",
+        "first",
+        "second",
+        "observer",
+        "out"
+      ],
+      "returns": "int32_t",
+      "runtime": "C11",
+      "signature": "dslens_resolve_v1(kind, first, second, observer, out)",
+      "stability": "experimental",
+      "synchronism": "sync"
+    },
+    {
+      "category": "function",
+      "compatibility": [
+        "Git",
+        "UTF-8"
+      ],
+      "dependencies": [],
+      "effects": [
+        "callback local",
+        "HTTP sob feature http com allowedOrigin e POST condicionado a allowPost",
+        "dslens_free_v1"
+      ],
+      "errors": [
+        "INVALID_PATH",
+        "REGEX_LIMIT",
+        "TIMEOUT",
+        "CHAIN_FORBIDDEN",
+        "PARSE_FAILED",
+        "INVALID_EXPRESSION",
+        "INVALID_SOURCE",
+        "FETCH_FAILED",
+        "UNSUPPORTED_CAPABILITY",
+        "CANCELLED"
+      ],
+      "extension": [],
+      "id": "rust-c-source",
+      "import": "src/rust/include/dslens_client.h",
+      "language": "C",
+      "normativeReference": "docs/rcf/rust.md#contrato-público",
+      "parameters": [
+        "source",
+        "options",
+        "callback",
+        "out"
+      ],
+      "returns": "int32_t",
+      "runtime": "C11",
+      "signature": "resolveParserExpression(source, options, callback, out)",
+      "stability": "experimental",
+      "synchronism": "sync"
+    },
+    {
+      "category": "function",
+      "compatibility": [
+        "Git",
+        "ABI 1"
+      ],
+      "dependencies": [],
+      "effects": [],
+      "errors": [],
+      "extension": [],
+      "id": "rust-c-view",
+      "import": "src/rust/include/dslens_client.h",
+      "language": "C",
+      "normativeReference": "docs/rcf/rust.md#contrato-público",
+      "parameters": [
+        "data",
+        "len"
+      ],
+      "returns": "DslensView",
+      "runtime": "C11",
+      "signature": "dslens_view(data, len)",
+      "stability": "experimental",
+      "synchronism": "sync"
+    },
+    {
+      "category": "function",
+      "compatibility": [
+        "Git",
+        "UTF-8"
+      ],
+      "dependencies": [],
+      "effects": [
+        "callback local",
+        "dslens_free_v1"
+      ],
+      "errors": [
+        "INVALID_PATH",
+        "REGEX_LIMIT",
+        "TIMEOUT",
+        "CHAIN_FORBIDDEN",
+        "PARSE_FAILED"
+      ],
+      "extension": [],
+      "id": "rust-c-xml",
+      "import": "src/rust/include/dslens_client.h",
+      "language": "C",
+      "normativeReference": "docs/rcf/rust.md#contrato-público",
+      "parameters": [
+        "xml",
+        "path",
+        "callback",
+        "out"
+      ],
+      "returns": "int32_t",
+      "runtime": "C11",
+      "signature": "resolveDslXml(xml, path, callback, out)",
+      "stability": "experimental",
+      "synchronism": "sync"
+    },
+    {
+      "category": "command",
+      "compatibility": [
+        "Git",
+        "1 MiB",
+        "um pedido por processo"
+      ],
+      "dependencies": [],
+      "effects": [
+        "stdin",
+        "stdout",
+        "HTTP sob feature http com allowedOrigin e POST condicionado a allowPost"
+      ],
+      "errors": [
+        "INVALID_PATH",
+        "REGEX_LIMIT",
+        "TIMEOUT",
+        "CHAIN_FORBIDDEN",
+        "PARSE_FAILED",
+        "INVALID_EXPRESSION",
+        "INVALID_SOURCE",
+        "FETCH_FAILED",
+        "UNSUPPORTED_CAPABILITY",
+        "CANCELLED",
+        "INTERNAL_FAILURE"
+      ],
+      "extension": [],
+      "id": "rust-cli-command",
+      "import": "src/rust/src/main.rs",
+      "language": "CLI",
+      "normativeReference": "docs/rcf/rust.md#contrato-público",
+      "parameters": [
+        "stdin JSON UTF-8"
+      ],
+      "returns": "stdout JSON. Status 0 sucesso, 1 resolução, 2 uso",
+      "runtime": "nativo",
+      "signature": "dslens-cli",
+      "stability": "experimental",
+      "synchronism": "sync"
+    },
+    {
+      "category": "type",
+      "compatibility": [
+        "Git"
+      ],
+      "dependencies": [],
+      "effects": [],
+      "errors": [],
+      "extension": [],
+      "id": "rust-core-callback",
+      "import": "src/rust/src/lib.rs",
+      "language": "Rust",
+      "normativeReference": "docs/rcf/rust.md#contrato-público",
+      "parameters": [],
+      "returns": "Option<&dyn Fn(&str, &str)>",
+      "runtime": "Rust 2024",
+      "signature": "Callback<'a>",
+      "stability": "experimental",
+      "synchronism": "n/a"
+    },
+    {
+      "category": "method",
+      "compatibility": [
+        "Git",
+        "http"
+      ],
+      "dependencies": [],
+      "effects": [
+        "sinaliza cancelamento"
+      ],
+      "errors": [],
+      "extension": [],
+      "id": "rust-core-cancel",
+      "import": "src/rust/src/lib.rs",
+      "language": "Rust",
+      "normativeReference": "docs/rcf/rust.md#contrato-público",
+      "parameters": [
+        "self"
+      ],
+      "returns": "()",
+      "runtime": "Rust 2024",
+      "signature": "Cancellation::cancel(&self)",
+      "stability": "experimental",
+      "synchronism": "sync"
+    },
+    {
+      "category": "function",
+      "compatibility": [
+        "Git",
+        "http"
+      ],
+      "dependencies": [],
+      "effects": [
+        "HTTP sob feature http com allowedOrigin e POST condicionado a allowPost"
+      ],
+      "errors": [
+        "INVALID_PATH",
+        "REGEX_LIMIT",
+        "TIMEOUT",
+        "CHAIN_FORBIDDEN",
+        "PARSE_FAILED",
+        "INVALID_EXPRESSION",
+        "INVALID_SOURCE",
+        "FETCH_FAILED",
+        "UNSUPPORTED_CAPABILITY",
+        "CANCELLED"
+      ],
+      "extension": [],
+      "id": "rust-core-cancellable",
+      "import": "src/rust/src/lib.rs",
+      "language": "Rust",
+      "normativeReference": "docs/rcf/rust.md#contrato-público",
+      "parameters": [
+        "text",
+        "options",
+        "callback",
+        "signal"
+      ],
+      "returns": "Option<String>",
+      "runtime": "Rust 2024",
+      "signature": "resolve_cancellable(text, options, callback, signal)",
+      "stability": "experimental",
+      "synchronism": "sync"
+    },
+    {
+      "category": "type",
+      "compatibility": [
+        "Git",
+        "http"
+      ],
+      "dependencies": [],
+      "effects": [],
+      "errors": [],
+      "extension": [],
+      "id": "rust-core-cancellation",
+      "import": "src/rust/src/lib.rs",
+      "language": "Rust",
+      "normativeReference": "docs/rcf/rust.md#contrato-público",
+      "parameters": [],
+      "returns": "sinal de cancelamento",
+      "runtime": "Rust 2024",
+      "signature": "Cancellation",
+      "stability": "experimental",
+      "synchronism": "n/a"
+    },
+    {
+      "category": "function",
+      "compatibility": [
+        "Git",
+        "UTF-8",
+        "resolve_dsl_data"
+      ],
+      "dependencies": [],
+      "effects": [
+        "callback local"
+      ],
+      "errors": [
+        "INVALID_PATH",
+        "REGEX_LIMIT",
+        "TIMEOUT",
+        "CHAIN_FORBIDDEN",
+        "PARSE_FAILED"
+      ],
+      "extension": [],
+      "id": "rust-core-data",
+      "import": "src/rust/src/lib.rs",
+      "language": "Rust",
+      "normativeReference": "docs/rcf/rust.md#contrato-público",
+      "parameters": [
+        "data",
+        "path",
+        "callback"
+      ],
+      "returns": "Option<String>",
+      "runtime": "Rust 2024",
+      "signature": "resolveDslData(data, path, callback)",
+      "stability": "experimental",
+      "synchronism": "sync"
+    },
+    {
+      "category": "enum",
+      "compatibility": [
+        "Git"
+      ],
+      "dependencies": [],
+      "effects": [],
+      "errors": [],
+      "extension": [],
+      "id": "rust-core-data-type",
+      "import": "src/rust/src/lib.rs",
+      "language": "Rust",
+      "normativeReference": "docs/rcf/rust.md#contrato-público",
+      "parameters": [],
+      "returns": "Json ou Xml",
+      "runtime": "Rust 2024",
+      "signature": "Data<'a>",
+      "stability": "experimental",
+      "synchronism": "n/a"
+    },
+    {
+      "category": "function",
+      "compatibility": [
+        "Git",
+        "UTF-8",
+        "has_parser_expression"
+      ],
+      "dependencies": [],
+      "effects": [],
+      "errors": [],
+      "extension": [],
+      "id": "rust-core-detect",
+      "import": "src/rust/src/lib.rs",
+      "language": "Rust",
+      "normativeReference": "docs/rcf/rust.md#contrato-público",
+      "parameters": [
+        "text"
+      ],
+      "returns": "bool",
+      "runtime": "Rust 2024",
+      "signature": "hasParserExpression(text)",
+      "stability": "experimental",
+      "synchronism": "sync"
+    },
+    {
+      "category": "function",
+      "compatibility": [
+        "Git"
+      ],
+      "dependencies": [],
+      "effects": [
+        "HTTP sob feature http com allowedOrigin e POST condicionado a allowPost"
+      ],
+      "errors": [
+        "INVALID_PATH",
+        "REGEX_LIMIT",
+        "TIMEOUT",
+        "CHAIN_FORBIDDEN",
+        "PARSE_FAILED",
+        "INVALID_EXPRESSION",
+        "INVALID_SOURCE",
+        "FETCH_FAILED",
+        "UNSUPPORTED_CAPABILITY",
+        "CANCELLED",
+        "INTERNAL_FAILURE"
+      ],
+      "extension": [],
+      "id": "rust-core-execute",
+      "import": "src/rust/src/lib.rs",
+      "language": "Rust",
+      "normativeReference": "docs/rcf/rust.md#contrato-público",
+      "parameters": [
+        "input"
+      ],
+      "returns": "(u8, Vec<u8>)",
+      "runtime": "Rust 2024",
+      "signature": "execute(input: &[u8])",
+      "stability": "experimental",
+      "synchronism": "sync"
+    },
+    {
+      "category": "configuration",
+      "compatibility": [
+        "Git",
+        "timeoutMs=1..30000"
+      ],
+      "dependencies": [
+        "reqwest",
+        "tokio"
+      ],
+      "effects": [
+        "HTTP sob feature http com allowedOrigin e POST condicionado a allowPost"
+      ],
+      "errors": [
+        "INVALID_PATH",
+        "REGEX_LIMIT",
+        "TIMEOUT",
+        "CHAIN_FORBIDDEN",
+        "PARSE_FAILED",
+        "INVALID_EXPRESSION",
+        "INVALID_SOURCE",
+        "FETCH_FAILED",
+        "UNSUPPORTED_CAPABILITY",
+        "CANCELLED"
+      ],
+      "extension": [],
+      "id": "rust-core-http",
+      "import": "src/rust/src/lib.rs",
+      "language": "Rust",
+      "normativeReference": "docs/rcf/rust.md#contrato-público",
+      "parameters": [
+        "allowedOrigin",
+        "allowPost",
+        "timeoutMs",
+        "env"
+      ],
+      "returns": "feature opcional",
+      "runtime": "Rust 2024",
+      "signature": "http",
+      "stability": "experimental",
+      "synchronism": "n/a"
+    },
+    {
+      "category": "constant",
+      "compatibility": [
+        "Git"
+      ],
+      "dependencies": [],
+      "effects": [],
+      "errors": [],
+      "extension": [],
+      "id": "rust-core-max-input",
+      "import": "src/rust/src/lib.rs",
+      "language": "Rust",
+      "normativeReference": "docs/rcf/rust.md#contrato-público",
+      "parameters": [],
+      "returns": "1048576 bytes",
+      "runtime": "Rust 2024",
+      "signature": "MAX_INPUT",
+      "stability": "experimental",
+      "synchronism": "n/a"
+    },
+    {
+      "category": "function",
+      "compatibility": [
+        "Git",
+        "UTF-8",
+        "resolve_parser_expression"
+      ],
+      "dependencies": [],
+      "effects": [
+        "callback local",
+        "HTTP sob feature http com allowedOrigin e POST condicionado a allowPost"
+      ],
+      "errors": [
+        "INVALID_PATH",
+        "REGEX_LIMIT",
+        "TIMEOUT",
+        "CHAIN_FORBIDDEN",
+        "PARSE_FAILED",
+        "INVALID_EXPRESSION",
+        "INVALID_SOURCE",
+        "FETCH_FAILED",
+        "UNSUPPORTED_CAPABILITY",
+        "CANCELLED"
+      ],
+      "extension": [],
+      "id": "rust-core-source",
+      "import": "src/rust/src/lib.rs",
+      "language": "Rust",
+      "normativeReference": "docs/rcf/rust.md#contrato-público",
+      "parameters": [
+        "text",
+        "options",
+        "callback"
+      ],
+      "returns": "Option<String>",
+      "runtime": "Rust 2024",
+      "signature": "resolveParserExpression(text, options, callback)",
+      "stability": "experimental",
+      "synchronism": "sync"
+    },
+    {
+      "category": "type",
+      "compatibility": [
+        "Git"
+      ],
+      "dependencies": [],
+      "effects": [],
+      "errors": [],
+      "extension": [],
+      "id": "rust-cpp-callback",
+      "import": "src/rust/include/dslens_client.hpp",
+      "language": "C++",
+      "normativeReference": "docs/rcf/rust.md#contrato-público",
+      "parameters": [],
+      "returns": "Callback",
+      "runtime": "C++17",
+      "signature": "Callback",
+      "stability": "experimental",
+      "synchronism": "n/a"
+    },
+    {
+      "category": "function",
+      "compatibility": [
+        "Git",
+        "UTF-8"
+      ],
+      "dependencies": [],
+      "effects": [
+        "callback local"
+      ],
+      "errors": [
+        "INVALID_PATH",
+        "REGEX_LIMIT",
+        "TIMEOUT",
+        "CHAIN_FORBIDDEN",
+        "PARSE_FAILED"
+      ],
+      "extension": [],
+      "id": "rust-cpp-data",
+      "import": "src/rust/include/dslens_client.hpp",
+      "language": "C++",
+      "normativeReference": "docs/rcf/rust.md#contrato-público",
+      "parameters": [
+        "json",
+        "path",
+        "callback"
+      ],
+      "returns": "Text",
+      "runtime": "C++17",
+      "signature": "dslens::resolveDslData(json, path, callback={})",
+      "stability": "experimental",
+      "synchronism": "sync"
+    },
+    {
+      "category": "function",
+      "compatibility": [
+        "Git",
+        "UTF-8"
+      ],
+      "dependencies": [],
+      "effects": [],
+      "errors": [],
+      "extension": [],
+      "id": "rust-cpp-detect",
+      "import": "src/rust/include/dslens_client.hpp",
+      "language": "C++",
+      "normativeReference": "docs/rcf/rust.md#contrato-público",
+      "parameters": [
+        "source"
+      ],
+      "returns": "bool",
+      "runtime": "C++17",
+      "signature": "dslens::hasParserExpression(source)",
+      "stability": "experimental",
+      "synchronism": "sync"
+    },
+    {
+      "category": "function",
+      "compatibility": [
+        "Git",
+        "UTF-8"
+      ],
+      "dependencies": [],
+      "effects": [
+        "callback local",
+        "HTTP sob feature http com allowedOrigin e POST condicionado a allowPost"
+      ],
+      "errors": [
+        "INVALID_PATH",
+        "REGEX_LIMIT",
+        "TIMEOUT",
+        "CHAIN_FORBIDDEN",
+        "PARSE_FAILED",
+        "INVALID_EXPRESSION",
+        "INVALID_SOURCE",
+        "FETCH_FAILED",
+        "UNSUPPORTED_CAPABILITY",
+        "CANCELLED"
+      ],
+      "extension": [],
+      "id": "rust-cpp-source",
+      "import": "src/rust/include/dslens_client.hpp",
+      "language": "C++",
+      "normativeReference": "docs/rcf/rust.md#contrato-público",
+      "parameters": [
+        "source",
+        "options",
+        "callback"
+      ],
+      "returns": "Text",
+      "runtime": "C++17",
+      "signature": "dslens::resolveParserExpression(source, options={}, callback={})",
+      "stability": "experimental",
+      "synchronism": "sync"
+    },
+    {
+      "category": "type",
+      "compatibility": [
+        "Git"
+      ],
+      "dependencies": [],
+      "effects": [],
+      "errors": [],
+      "extension": [],
+      "id": "rust-cpp-text",
+      "import": "src/rust/include/dslens_client.hpp",
+      "language": "C++",
+      "normativeReference": "docs/rcf/rust.md#contrato-público",
+      "parameters": [],
+      "returns": "Text",
+      "runtime": "C++17",
+      "signature": "Text",
+      "stability": "experimental",
+      "synchronism": "n/a"
+    },
+    {
+      "category": "function",
+      "compatibility": [
+        "Git",
+        "UTF-8"
+      ],
+      "dependencies": [],
+      "effects": [
+        "callback local"
+      ],
+      "errors": [
+        "INVALID_PATH",
+        "REGEX_LIMIT",
+        "TIMEOUT",
+        "CHAIN_FORBIDDEN",
+        "PARSE_FAILED"
+      ],
+      "extension": [],
+      "id": "rust-cpp-xml",
+      "import": "src/rust/include/dslens_client.hpp",
+      "language": "C++",
+      "normativeReference": "docs/rcf/rust.md#contrato-público",
+      "parameters": [
+        "xml",
+        "path",
+        "callback"
+      ],
+      "returns": "Text",
+      "runtime": "C++17",
+      "signature": "dslens::resolveDslXml(xml, path, callback={})",
+      "stability": "experimental",
+      "synchronism": "sync"
+    },
+    {
+      "category": "method",
+      "compatibility": [
+        "Git",
+        "UTF-8",
+        "Koffi 3.5.1 somente para a biblioteca"
+      ],
+      "dependencies": [],
+      "effects": [
+        "processo",
+        "callback local"
+      ],
+      "errors": [
+        "INVALID_PATH",
+        "REGEX_LIMIT",
+        "TIMEOUT",
+        "CHAIN_FORBIDDEN",
+        "PARSE_FAILED"
+      ],
+      "extension": [],
+      "id": "rust-node-data",
+      "import": "src/rust/bindings/node/index.mjs",
+      "language": "JavaScript",
+      "normativeReference": "docs/rcf/rust.md#contrato-público",
+      "parameters": [
+        "data",
+        "path",
+        "callback",
+        "format"
+      ],
+      "returns": "string | null",
+      "runtime": "Node.js 20.19+",
+      "signature": "DSLens.resolveDslData(data, path, callback?, format=\"json\")",
+      "stability": "experimental",
+      "synchronism": "sync"
+    },
+    {
+      "category": "method",
+      "compatibility": [
+        "Git",
+        "UTF-8",
+        "Koffi 3.5.1 somente para a biblioteca"
+      ],
+      "dependencies": [],
+      "effects": [
+        "processo"
+      ],
+      "errors": [],
+      "extension": [],
+      "id": "rust-node-detect",
+      "import": "src/rust/bindings/node/index.mjs",
+      "language": "JavaScript",
+      "normativeReference": "docs/rcf/rust.md#contrato-público",
+      "parameters": [
+        "source"
+      ],
+      "returns": "boolean",
+      "runtime": "Node.js 20.19+",
+      "signature": "DSLens.hasParserExpression(source)",
+      "stability": "experimental",
+      "synchronism": "sync"
+    },
+    {
+      "category": "class",
+      "compatibility": [
+        "Git"
+      ],
+      "dependencies": [],
+      "effects": [],
+      "errors": [],
+      "extension": [],
+      "id": "rust-node-dslens",
+      "import": "src/rust/bindings/node/index.mjs",
+      "language": "JavaScript",
+      "normativeReference": "docs/rcf/rust.md#contrato-público",
+      "parameters": [
+        "library",
+        "cli",
+        "timeoutMs"
+      ],
+      "returns": "DSLens",
+      "runtime": "Node.js 20.19+",
+      "signature": "DSLens({ library, cli, timeoutMs })",
+      "stability": "experimental",
+      "synchronism": "sync"
+    },
+    {
+      "category": "method",
+      "compatibility": [
+        "Git",
+        "ABI 1 ou CLI",
+        "fallback somente antes de executar"
+      ],
+      "dependencies": [],
+      "effects": [
+        "processo",
+        "HTTP sob feature http com allowedOrigin e POST condicionado a allowPost"
+      ],
+      "errors": [
+        "INVALID_PATH",
+        "REGEX_LIMIT",
+        "TIMEOUT",
+        "CHAIN_FORBIDDEN",
+        "PARSE_FAILED",
+        "INVALID_EXPRESSION",
+        "INVALID_SOURCE",
+        "FETCH_FAILED",
+        "UNSUPPORTED_CAPABILITY",
+        "CANCELLED",
+        "INTERNAL_FAILURE"
+      ],
+      "extension": [],
+      "id": "rust-node-execute",
+      "import": "src/rust/bindings/node/index.mjs",
+      "language": "JavaScript",
+      "normativeReference": "docs/rcf/rust.md#contrato-público",
+      "parameters": [
+        "operation",
+        "args",
+        "format"
+      ],
+      "returns": "ok, value, error, metadata",
+      "runtime": "Node.js 20.19+",
+      "signature": "DSLens.execute(operation, args, format=\"json\")",
+      "stability": "experimental",
+      "synchronism": "sync"
+    },
+    {
+      "category": "method",
+      "compatibility": [
+        "Git",
+        "UTF-8",
+        "Koffi 3.5.1 somente para a biblioteca"
+      ],
+      "dependencies": [],
+      "effects": [
+        "processo",
+        "callback local",
+        "HTTP sob feature http com allowedOrigin e POST condicionado a allowPost"
+      ],
+      "errors": [
+        "INVALID_PATH",
+        "REGEX_LIMIT",
+        "TIMEOUT",
+        "CHAIN_FORBIDDEN",
+        "PARSE_FAILED",
+        "INVALID_EXPRESSION",
+        "INVALID_SOURCE",
+        "FETCH_FAILED",
+        "UNSUPPORTED_CAPABILITY",
+        "CANCELLED"
+      ],
+      "extension": [],
+      "id": "rust-node-source",
+      "import": "src/rust/bindings/node/index.mjs",
+      "language": "JavaScript",
+      "normativeReference": "docs/rcf/rust.md#contrato-público",
+      "parameters": [
+        "source",
+        "options",
+        "callback"
+      ],
+      "returns": "string | null",
+      "runtime": "Node.js 20.19+",
+      "signature": "DSLens.resolveParserExpression(source, options={}, callback?)",
+      "stability": "experimental",
+      "synchronism": "sync"
+    },
+    {
+      "category": "function",
+      "compatibility": [
+        "Git",
+        "UTF-8"
+      ],
+      "dependencies": [],
+      "effects": [
+        "processo",
+        "callback local",
+        "dslens_process_free_v1"
+      ],
+      "errors": [
+        "INVALID_PATH",
+        "REGEX_LIMIT",
+        "TIMEOUT",
+        "CHAIN_FORBIDDEN",
+        "PARSE_FAILED"
+      ],
+      "extension": [],
+      "id": "rust-process-c-data",
+      "import": "src/rust/include/dslens_process.h",
+      "language": "C",
+      "normativeReference": "docs/rcf/rust.md#contrato-público",
+      "parameters": [
+        "cfg",
+        "data",
+        "path",
+        "callback",
+        "out"
+      ],
+      "returns": "int32_t",
+      "runtime": "C11",
+      "signature": "dslens_process_resolveDslData(cfg, data, path, callback, out)",
+      "stability": "experimental",
+      "synchronism": "sync"
+    },
+    {
+      "category": "function",
+      "compatibility": [
+        "Git",
+        "UTF-8"
+      ],
+      "dependencies": [],
+      "effects": [
+        "processo"
+      ],
+      "errors": [],
+      "extension": [],
+      "id": "rust-process-c-detect",
+      "import": "src/rust/include/dslens_process.h",
+      "language": "C",
+      "normativeReference": "docs/rcf/rust.md#contrato-público",
+      "parameters": [
+        "cfg",
+        "source"
+      ],
+      "returns": "bool",
+      "runtime": "C11",
+      "signature": "dslens_process_hasParserExpression(cfg, source)",
+      "stability": "experimental",
+      "synchronism": "sync"
+    },
+    {
+      "category": "type",
+      "compatibility": [
+        "Git"
+      ],
+      "dependencies": [],
+      "effects": [],
+      "errors": [],
+      "extension": [],
+      "id": "rust-process-c-dslensprocess",
+      "import": "src/rust/include/dslens_process.h",
+      "language": "C",
+      "normativeReference": "docs/rcf/rust.md#contrato-público",
+      "parameters": [],
+      "returns": "DslensProcess",
+      "runtime": "C11",
+      "signature": "DslensProcess",
+      "stability": "experimental",
+      "synchronism": "n/a"
+    },
+    {
+      "category": "type",
+      "compatibility": [
+        "Git"
+      ],
+      "dependencies": [],
+      "effects": [],
+      "errors": [],
+      "extension": [],
+      "id": "rust-process-c-dslensprocessoutput",
+      "import": "src/rust/include/dslens_process.h",
+      "language": "C",
+      "normativeReference": "docs/rcf/rust.md#contrato-público",
+      "parameters": [],
+      "returns": "DslensProcessOutput",
+      "runtime": "C11",
+      "signature": "DslensProcessOutput",
+      "stability": "experimental",
+      "synchronism": "n/a"
+    },
+    {
+      "category": "function",
+      "compatibility": [
+        "Git",
+        "ABI 1"
+      ],
+      "dependencies": [],
+      "effects": [
+        "processo",
+        "dslens_process_free_v1",
+        "HTTP sob feature http com allowedOrigin e POST condicionado a allowPost"
+      ],
+      "errors": [
+        "-1",
+        "-2",
+        "1",
+        "2"
+      ],
+      "extension": [],
+      "id": "rust-process-c-execute",
+      "import": "src/rust/include/dslens_process.h",
+      "language": "C",
+      "normativeReference": "docs/rcf/rust.md#contrato-público",
+      "parameters": [
+        "config",
+        "operation",
+        "first",
+        "second",
+        "observer",
+        "out"
+      ],
+      "returns": "int32_t",
+      "runtime": "C11",
+      "signature": "dslens_process_v1(config, operation, first, second, observer, out)",
+      "stability": "experimental",
+      "synchronism": "sync"
+    },
+    {
+      "category": "function",
+      "compatibility": [
+        "Git",
+        "ABI 1"
+      ],
+      "dependencies": [],
+      "effects": [
+        "libera valor e envelope"
+      ],
+      "errors": [],
+      "extension": [],
+      "id": "rust-process-c-free",
+      "import": "src/rust/include/dslens_process.h",
+      "language": "C",
+      "normativeReference": "docs/rcf/rust.md#contrato-público",
+      "parameters": [
+        "out"
+      ],
+      "returns": "void",
+      "runtime": "C11",
+      "signature": "dslens_process_free_v1(out)",
+      "stability": "experimental",
+      "synchronism": "sync"
+    },
+    {
+      "category": "function",
+      "compatibility": [
+        "Git",
+        "UTF-8"
+      ],
+      "dependencies": [],
+      "effects": [
+        "processo",
+        "callback local",
+        "HTTP sob feature http com allowedOrigin e POST condicionado a allowPost",
+        "dslens_process_free_v1"
+      ],
+      "errors": [
+        "INVALID_PATH",
+        "REGEX_LIMIT",
+        "TIMEOUT",
+        "CHAIN_FORBIDDEN",
+        "PARSE_FAILED",
+        "INVALID_EXPRESSION",
+        "INVALID_SOURCE",
+        "FETCH_FAILED",
+        "UNSUPPORTED_CAPABILITY",
+        "CANCELLED"
+      ],
+      "extension": [],
+      "id": "rust-process-c-source",
+      "import": "src/rust/include/dslens_process.h",
+      "language": "C",
+      "normativeReference": "docs/rcf/rust.md#contrato-público",
+      "parameters": [
+        "cfg",
+        "source",
+        "options",
+        "callback",
+        "out"
+      ],
+      "returns": "int32_t",
+      "runtime": "C11",
+      "signature": "dslens_process_resolveParserExpression(cfg, source, options, callback, out)",
+      "stability": "experimental",
+      "synchronism": "sync"
+    },
+    {
+      "category": "function",
+      "compatibility": [
+        "Git",
+        "UTF-8"
+      ],
+      "dependencies": [],
+      "effects": [
+        "processo",
+        "callback local",
+        "dslens_process_free_v1"
+      ],
+      "errors": [
+        "INVALID_PATH",
+        "REGEX_LIMIT",
+        "TIMEOUT",
+        "CHAIN_FORBIDDEN",
+        "PARSE_FAILED"
+      ],
+      "extension": [],
+      "id": "rust-process-c-xml",
+      "import": "src/rust/include/dslens_process.h",
+      "language": "C",
+      "normativeReference": "docs/rcf/rust.md#contrato-público",
+      "parameters": [
+        "cfg",
+        "xml",
+        "path",
+        "callback",
+        "out"
+      ],
+      "returns": "int32_t",
+      "runtime": "C11",
+      "signature": "dslens_process_resolveDslXml(cfg, xml, path, callback, out)",
+      "stability": "experimental",
+      "synchronism": "sync"
+    },
+    {
+      "category": "method",
+      "compatibility": [
+        "Git",
+        "UTF-8"
+      ],
+      "dependencies": [],
+      "effects": [
+        "processo",
+        "callback local"
+      ],
+      "errors": [
+        "INVALID_PATH",
+        "REGEX_LIMIT",
+        "TIMEOUT",
+        "CHAIN_FORBIDDEN",
+        "PARSE_FAILED"
+      ],
+      "extension": [],
+      "id": "rust-process-cpp-data",
+      "import": "src/rust/include/dslens_process.hpp",
+      "language": "C++",
+      "normativeReference": "docs/rcf/rust.md#contrato-público",
+      "parameters": [
+        "json",
+        "path",
+        "cb"
+      ],
+      "returns": "Text",
+      "runtime": "C++17",
+      "signature": "dslens::Process::resolveDslData(json, path, cb={})",
+      "stability": "experimental",
+      "synchronism": "sync"
+    },
+    {
+      "category": "method",
+      "compatibility": [
+        "Git",
+        "UTF-8"
+      ],
+      "dependencies": [],
+      "effects": [
+        "processo"
+      ],
+      "errors": [],
+      "extension": [],
+      "id": "rust-process-cpp-detect",
+      "import": "src/rust/include/dslens_process.hpp",
+      "language": "C++",
+      "normativeReference": "docs/rcf/rust.md#contrato-público",
+      "parameters": [
+        "source"
+      ],
+      "returns": "bool",
+      "runtime": "C++17",
+      "signature": "dslens::Process::hasParserExpression(source)",
+      "stability": "experimental",
+      "synchronism": "sync"
+    },
+    {
+      "category": "class",
+      "compatibility": [
+        "Git"
+      ],
+      "dependencies": [],
+      "effects": [],
+      "errors": [],
+      "extension": [],
+      "id": "rust-process-cpp-process",
+      "import": "src/rust/include/dslens_process.hpp",
+      "language": "C++",
+      "normativeReference": "docs/rcf/rust.md#contrato-público",
+      "parameters": [
+        "path",
+        "sha256",
+        "timeout_ms"
+      ],
+      "returns": "Process",
+      "runtime": "C++17",
+      "signature": "Process(path, sha256, timeout_ms=30000)",
+      "stability": "experimental",
+      "synchronism": "sync"
+    },
+    {
+      "category": "method",
+      "compatibility": [
+        "Git",
+        "UTF-8"
+      ],
+      "dependencies": [],
+      "effects": [
+        "processo",
+        "callback local",
+        "HTTP sob feature http com allowedOrigin e POST condicionado a allowPost"
+      ],
+      "errors": [
+        "INVALID_PATH",
+        "REGEX_LIMIT",
+        "TIMEOUT",
+        "CHAIN_FORBIDDEN",
+        "PARSE_FAILED",
+        "INVALID_EXPRESSION",
+        "INVALID_SOURCE",
+        "FETCH_FAILED",
+        "UNSUPPORTED_CAPABILITY",
+        "CANCELLED"
+      ],
+      "extension": [],
+      "id": "rust-process-cpp-source",
+      "import": "src/rust/include/dslens_process.hpp",
+      "language": "C++",
+      "normativeReference": "docs/rcf/rust.md#contrato-público",
+      "parameters": [
+        "source",
+        "options",
+        "cb"
+      ],
+      "returns": "Text",
+      "runtime": "C++17",
+      "signature": "dslens::Process::resolveParserExpression(source, options={}, cb={})",
+      "stability": "experimental",
+      "synchronism": "sync"
+    },
+    {
+      "category": "method",
+      "compatibility": [
+        "Git",
+        "UTF-8"
+      ],
+      "dependencies": [],
+      "effects": [
+        "processo",
+        "callback local"
+      ],
+      "errors": [
+        "INVALID_PATH",
+        "REGEX_LIMIT",
+        "TIMEOUT",
+        "CHAIN_FORBIDDEN",
+        "PARSE_FAILED"
+      ],
+      "extension": [],
+      "id": "rust-process-cpp-xml",
+      "import": "src/rust/include/dslens_process.hpp",
+      "language": "C++",
+      "normativeReference": "docs/rcf/rust.md#contrato-público",
+      "parameters": [
+        "xml",
+        "path",
+        "cb"
+      ],
+      "returns": "Text",
+      "runtime": "C++17",
+      "signature": "dslens::Process::resolveDslXml(xml, path, cb={})",
+      "stability": "experimental",
+      "synchronism": "sync"
+    },
+    {
+      "category": "class",
+      "compatibility": [
+        "Git"
+      ],
+      "dependencies": [],
+      "effects": [],
+      "errors": [],
+      "extension": [],
+      "id": "rust-python-artifact",
+      "import": "src/rust/bindings/python/dslens_rust.py",
+      "language": "Python",
+      "normativeReference": "docs/rcf/rust.md#contrato-público",
+      "parameters": [
+        "path",
+        "sha256"
+      ],
+      "returns": "Artifact",
+      "runtime": "Python 3.11+",
+      "signature": "Artifact(path, sha256)",
+      "stability": "experimental",
+      "synchronism": "sync"
+    },
+    {
+      "category": "method",
+      "compatibility": [
+        "Git"
+      ],
+      "dependencies": [],
+      "effects": [
+        "leitura do binário"
+      ],
+      "errors": [
+        "OSError",
+        "ValueError",
+        "struct.error"
+      ],
+      "extension": [],
+      "id": "rust-python-checked",
+      "import": "src/rust/bindings/python/dslens_rust.py",
+      "language": "Python",
+      "normativeReference": "docs/rcf/rust.md#contrato-público",
+      "parameters": [
+        "library"
+      ],
+      "returns": "str",
+      "runtime": "Python 3.11+",
+      "signature": "Artifact.checked(library)",
+      "stability": "experimental",
+      "synchronism": "sync"
+    },
+    {
+      "category": "method",
+      "compatibility": [
+        "Git",
+        "UTF-8"
+      ],
+      "dependencies": [],
+      "effects": [
+        "processo",
+        "callback local"
+      ],
+      "errors": [
+        "INVALID_PATH",
+        "REGEX_LIMIT",
+        "TIMEOUT",
+        "CHAIN_FORBIDDEN",
+        "PARSE_FAILED"
+      ],
+      "extension": [],
+      "id": "rust-python-data",
+      "import": "src/rust/bindings/python/dslens_rust.py",
+      "language": "Python",
+      "normativeReference": "docs/rcf/rust.md#contrato-público",
+      "parameters": [
+        "data",
+        "path",
+        "callback",
+        "format"
+      ],
+      "returns": "str | None",
+      "runtime": "Python 3.11+",
+      "signature": "DSLens.resolveDslData(data, path, callback=None, *, format=\"json\")",
+      "stability": "experimental",
+      "synchronism": "sync"
+    },
+    {
+      "category": "method",
+      "compatibility": [
+        "Git",
+        "UTF-8"
+      ],
+      "dependencies": [],
+      "effects": [
+        "processo"
+      ],
+      "errors": [],
+      "extension": [],
+      "id": "rust-python-detect",
+      "import": "src/rust/bindings/python/dslens_rust.py",
+      "language": "Python",
+      "normativeReference": "docs/rcf/rust.md#contrato-público",
+      "parameters": [
+        "source"
+      ],
+      "returns": "bool",
+      "runtime": "Python 3.11+",
+      "signature": "DSLens.hasParserExpression(source)",
+      "stability": "experimental",
+      "synchronism": "sync"
+    },
+    {
+      "category": "class",
+      "compatibility": [
+        "Git"
+      ],
+      "dependencies": [],
+      "effects": [],
+      "errors": [],
+      "extension": [],
+      "id": "rust-python-dslens",
+      "import": "src/rust/bindings/python/dslens_rust.py",
+      "language": "Python",
+      "normativeReference": "docs/rcf/rust.md#contrato-público",
+      "parameters": [
+        "library",
+        "cli",
+        "timeout_ms"
+      ],
+      "returns": "DSLens",
+      "runtime": "Python 3.11+",
+      "signature": "DSLens(library=None, cli=None, timeout_ms=30000)",
+      "stability": "experimental",
+      "synchronism": "sync"
+    },
+    {
+      "category": "method",
+      "compatibility": [
+        "Git",
+        "ABI 1 ou CLI",
+        "fallback somente antes de executar"
+      ],
+      "dependencies": [],
+      "effects": [
+        "processo",
+        "HTTP sob feature http com allowedOrigin e POST condicionado a allowPost"
+      ],
+      "errors": [
+        "INVALID_PATH",
+        "REGEX_LIMIT",
+        "TIMEOUT",
+        "CHAIN_FORBIDDEN",
+        "PARSE_FAILED",
+        "INVALID_EXPRESSION",
+        "INVALID_SOURCE",
+        "FETCH_FAILED",
+        "UNSUPPORTED_CAPABILITY",
+        "CANCELLED",
+        "INTERNAL_FAILURE"
+      ],
+      "extension": [],
+      "id": "rust-python-execute",
+      "import": "src/rust/bindings/python/dslens_rust.py",
+      "language": "Python",
+      "normativeReference": "docs/rcf/rust.md#contrato-público",
+      "parameters": [
+        "operation",
+        "args",
+        "format"
+      ],
+      "returns": "ok, value, error, metadata",
+      "runtime": "Python 3.11+",
+      "signature": "DSLens.execute(operation, args, *, format=\"json\")",
+      "stability": "experimental",
+      "synchronism": "sync"
+    },
+    {
+      "category": "method",
+      "compatibility": [
+        "Git",
+        "UTF-8"
+      ],
+      "dependencies": [],
+      "effects": [
+        "processo",
+        "callback local",
+        "HTTP sob feature http com allowedOrigin e POST condicionado a allowPost"
+      ],
+      "errors": [
+        "INVALID_PATH",
+        "REGEX_LIMIT",
+        "TIMEOUT",
+        "CHAIN_FORBIDDEN",
+        "PARSE_FAILED",
+        "INVALID_EXPRESSION",
+        "INVALID_SOURCE",
+        "FETCH_FAILED",
+        "UNSUPPORTED_CAPABILITY",
+        "CANCELLED"
+      ],
+      "extension": [],
+      "id": "rust-python-source",
+      "import": "src/rust/bindings/python/dslens_rust.py",
+      "language": "Python",
+      "normativeReference": "docs/rcf/rust.md#contrato-público",
+      "parameters": [
+        "source",
+        "options",
+        "callback"
+      ],
+      "returns": "str | None",
+      "runtime": "Python 3.11+",
+      "signature": "DSLens.resolveParserExpression(source, options=None, callback=None)",
+      "stability": "experimental",
+      "synchronism": "sync"
     },
     {
       "category": "configuration",

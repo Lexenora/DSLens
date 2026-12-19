@@ -2,7 +2,11 @@
 import { readFile } from 'node:fs/promises';
 import { validateSelectorProfiles } from './selectors.mjs';
 
-validateSelectorProfiles(JSON.parse(await readFile('manifests/dslens.json', 'utf8')));
+import { validateRustManifest } from './rust.mjs';
+
+const contract = JSON.parse(await readFile('manifests/dslens.json', 'utf8'));
+validateSelectorProfiles(contract);
+validateRustManifest(contract);
 
 const index = JSON.parse(
   await readFile('manifests/components/index.json', 'utf8'),

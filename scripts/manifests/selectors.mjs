@@ -43,6 +43,7 @@ export function validateSelectorProfiles(manifest) {
     'javascript-server': [work],
     powershell: [timeout, xml, psYaml],
     python: [work, xml, pyYaml],
+    rust: [work, xml],
     typescript: [work, dom],
   };
   for (const [id, expected] of Object.entries(profiles)) {

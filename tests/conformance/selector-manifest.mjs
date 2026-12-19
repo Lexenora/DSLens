@@ -2,15 +2,37 @@
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import { pathToFileURL } from 'node:url';
+import { validateRustManifest } from '../../scripts/manifests/rust.mjs';
 import { validateSelectorProfiles } from '../../scripts/manifests/selectors.mjs';
 
 /** Exercita o contrato no pacote e simula regressões que um schema isolado aceitaria. */
 export function verifySelectorManifest(manifest, packaged) {
   validateSelectorProfiles(manifest);
+  validateRustManifest(manifest);
+  const rust = m => m.implementations.find(item => item.id === 'rust');
+  const entry = (m, id) => m.publicSurface.find(item => item.id === 'rust-' + id);
+  for (const change of [
+    m => { rust(m).version = '0.0.0'; },
+    m => { rust(m).status = 'supported'; },
+    m => { m.artifacts.find(item => item.id === 'rust-c').entryPoint = 'outside'; },
+    m => { m.publicSurface = m.publicSurface.filter(item => item.id !== 'rust-core-data'); },
+    m => { entry(m, 'node-source').signature = 'unknown()'; },
+    m => { entry(m, 'python-data').parameters.reverse(); },
+    m => { entry(m, 'python-source').stability = 'stable'; },
+    m => { entry(m, 'abi-version').returns = 'uint32_t = 2'; },
+    m => { entry(m, 'abi-free').signature = 'unknown()'; },
+    m => { m.capabilities.find(item => item.id === 'rust-http').status = 'required'; },
+    m => { entry(m, 'core-http').parameters.shift(); },
+  ]) {
+    const copy = structuredClone(manifest);
+    change(copy);
+    assert.throws(() => validateRustManifest(copy), assert.AssertionError, String(change));
+  }
   if (packaged !== undefined) assert.deepEqual(packaged, manifest, 'manifesto distribuído divergente');
   const implementation = (m, id) => m.implementations.find(item => item.id === id);
   const mutations = [
     m => m.implementations.pop(),
+    m => implementation(m, 'rust').capabilities.push('yaml-pyyaml'),
     m => { m.project = { name: m.project.name, license: m.project.license, repository: m.project.repository }; },
     m => { m.publicSurface.find(item => item.id === 'yaml-parser').errors = []; },
     m => m.capabilities.reverse(),
