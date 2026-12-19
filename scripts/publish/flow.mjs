@@ -72,6 +72,7 @@ async function publishVerify() {
     'site/dist/docs/history.json',
     'site/dist/demos/github.html',
     'site/dist/demos/json.html',
+    'site/dist/demos/pipeline.html',
     'site/dist/assets/query.js',
     'site/dist/assets/query.css',
     'site/dist/assets/plugin/dslens.browser.min.js',

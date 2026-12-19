@@ -4,6 +4,7 @@ type Plugin = typeof PluginApi;
 const api = (window as Window & { DSLens?: { browserPlugin?: Plugin } }).DSLens?.browserPlugin;
 const form = document.querySelector('form')!;
 const selector = document.querySelector<HTMLInputElement>('#selector')!;
+const transform = document.querySelector<HTMLSelectElement>('#pipeline');
 const source = document.querySelector<HTMLAnchorElement>('#source')!;
 const run = document.querySelector<HTMLButtonElement>('[type="submit"]')!;
 const cancel = document.querySelector<HTMLButtonElement>('[type="button"]')!;
@@ -41,6 +42,11 @@ async function execute(plugin: Plugin) {
   // A origem e o método são fixos. O campo só participa do seletor após o fechamento da fonte.
   host.dataset.dslensExpression = '$' + '{' + JSON.stringify(source.href) + '}' + selector.value;
   slot.dataset.dslensResult = '';
+  const pipeline = transform?.value;
+  if (pipeline) {
+    host.dataset.dslensOptions = JSON.stringify({ pipeline });
+    slot.textContent = 'Nome indisponível';
+  }
   host.append(slot);
   showMarkup(host);
   current = host;
@@ -53,6 +59,8 @@ async function execute(plugin: Plugin) {
     if (current !== host) return;
     if (result.state === 'resolved') {
       statusLine.textContent = 'Consulta concluída.';
+    } else if (result.code === 'DSLENS_PLUGIN_DEPENDENCY_FORMULAKIT_UNAVAILABLE') {
+      statusLine.textContent = 'Sem FormulaKit validado. O plugin manteve o texto original.';
     } else {
       clearHost();
       statusLine.textContent = 'Confira o seletor e a fonte.';
@@ -83,7 +91,7 @@ if (api) {
   run.disabled = false;
   statusLine.textContent = 'Aguardando consulta.';
   // Somente o cenário local conhecido pode executar na abertura, sem ler seletores da URL.
-  if (source.origin === location.origin && location.hash === '#ativos') {
+  if (!transform && source.origin === location.origin && location.hash === '#ativos') {
     selector.value = 'all(.users[?(@.active = true)].name)';
     void execute(api);
   }

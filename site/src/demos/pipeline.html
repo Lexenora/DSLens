@@ -1,0 +1,58 @@
+<!-- Origem: https://github.com/Lexenora/DSLens | Autor: JeanCarloEM | MPL-2.0 https://mozilla.org/MPL/2.0/ -->
+<!doctype html>
+<html lang="pt-BR">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta http-equiv="Content-Security-Policy"
+      content="default-src 'none'; script-src 'self'; style-src 'self'; connect-src 'self'; base-uri 'none'; form-action 'none'" />
+    <title>Pipeline sem FormulaKit · Demos do DSLens</title>
+    <link rel="stylesheet" href="../assets/plugin/dslens-plugin.css" />
+    <link rel="stylesheet" href="../assets/query.css" />
+    <script defer src="../assets/plugin/dslens.browser.min.js"></script>
+    <script defer src="../assets/plugin/dslens-plugin.browser.min.js"></script>
+    <script type="module" src="../assets/query.js"></script>
+  </head>
+  <body>
+    <a class="skip" href="#selector">Ir para a consulta</a>
+    <header>
+      <strong>DSLens</strong>
+      <nav aria-label="Principal">
+        <a href="../index.html#demo">Demos</a>
+        <a href="../docs/index.html">Documentação</a>
+        <a href="../manifests/plugin.json">Manifesto do plugin</a>
+      </nav>
+    </header>
+    <main>
+      <section>
+        <h1>Pipeline sem FormulaKit</h1>
+        <p>Compare a consulta ao <a id="source" href="../fixtures/users.json">JSON local</a>
+          com e sem uma transformação. Sem um FormulaKit validado, o plugin preserva o texto original do HTML.</p>
+        <form>
+          <label for="selector">Seletor DSLens</label>
+          <input id="selector" required maxlength="512" spellcheck="false"
+            value=".users[0].name" aria-describedby="hint" />
+          <p id="hint">Use <code>.users[1].name</code> para consultar outro nome.</p>
+          <label for="pipeline">Transformação</label>
+          <select id="pipeline" aria-describedby="policy">
+            <option>$.externa($.interna(@))</option>
+            <option>$.externa(@,@)</option>
+            <option value="">Sem transformação</option>
+          </select>
+          <p id="policy">Os nomes são ilustrativos. O símbolo <code>@</code> representa o valor consultado.
+            Escolha “Sem transformação” para ver o nome.</p>
+          <button type="submit" disabled>Executar</button>
+          <button type="button" disabled>Cancelar</button>
+        </form>
+      </section>
+      <section aria-labelledby="result">
+        <h2 id="result">Resultado</h2>
+        <p id="status" role="status">Consulta indisponível. Verifique se o JavaScript e o plugin foram carregados.</p>
+        <pre id="output" aria-live="polite"></pre>
+        <h2>HTML enviado ao plugin</h2>
+        <pre><code id="markup">Execute uma consulta para conferir o HTML.</code></pre>
+      </section>
+    </main>
+    <footer>DSLens · <a href="https://jeancarloem.com">JeanCarloEM</a> · MPL-2.0</footer>
+  </body>
+</html>

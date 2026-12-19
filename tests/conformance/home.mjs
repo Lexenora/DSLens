@@ -52,6 +52,9 @@ assert.ok(!main.includes('resolveDslData') && !main.includes('resolveParserExpre
 assert.ok(html.includes('href="#demo"') && html.includes('href="./docs/index.html"'));
 assert.ok(html.includes('href="https://jeancarloem.com"') && html.includes('href="https://github.com/Lexenora/DSLens"'));
 assert.ok(html.includes('href="./demos/json.html"'));
+assert.ok(html.includes('href="./demos/pipeline.html"'));
+const pipeline = await read('demos/pipeline.html');
+assert.ok(pipeline.includes("connect-src 'self';") && pipeline.includes('href="../fixtures/users.json"'));
 const query = await read('assets/query.js');
 assert.doesNotMatch(query, /resolveDslData|resolveParserExpression|innerHTML|eval\(|new Function|fetch\(/u);
 assert.match(query, /\.process\(/u);
@@ -123,7 +126,7 @@ for (const offline of [false, true]) {
       'demo/offline/fixtures/users.json', 'demo/offline/fixtures/users.yaml', 'demo/offline/fixtures/catalog.xml',
       'package/dslens/dist/javascript/plugin.js', 'package/dslens/dist/javascript/browser.js',
       'package/dslens/dist/css/dslens-plugin.css',
-    ] : ['index.html', 'assets/home.js', 'demos/json.html', 'docs/index.html'];
+    ] : ['index.html', 'assets/home.js', 'demos/json.html', 'demos/pipeline.html', 'docs/index.html'];
     for (const path of paths) {
       const response = await request('/' + path + '?test=1');
       assert.equal(response.status, 200, path);

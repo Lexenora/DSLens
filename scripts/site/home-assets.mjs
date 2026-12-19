@@ -4,7 +4,7 @@ import { compileStyles } from '../../site/styles.mjs';
 import { transform } from 'esbuild';
 import { resolveEcmascriptPolicy } from '../build/ecmascript-target.mjs';
 
-// Só os arquivos textuais da Home e das duas consultas passam pela transformação. Preservar o produto e as fixtures.
+// Só os arquivos textuais da Home e das consultas passam pela transformação. Preservar o produto e as fixtures.
 const client = new Map([
   ['site/src/assets/query.ts', 'ts'],
   ['site/src/assets/query.scss', 'css'],
@@ -38,7 +38,8 @@ export async function sourceBytes(source) {
   const data = await readAsset(source);
   if (source === 'site/src/assets/signal.svg')
     return Buffer.from(data.toString('utf8').replaceAll('\r\n', '\n'));
-  if (['site/src/index.html', 'site/src/demos/json.html', 'site/src/demos/github.html'].includes(source)) {
+  if (['site/src/index.html', 'site/src/demos/json.html', 'site/src/demos/github.html',
+    'site/src/demos/pipeline.html'].includes(source)) {
     const html = data.toString('utf8').replaceAll('\r\n', '\n');
     return Buffer.from(compactHtml(html));
   }

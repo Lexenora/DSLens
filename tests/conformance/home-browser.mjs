@@ -11,7 +11,7 @@ const files = new Map();
 const types = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript',
   '.css': 'text/css', '.svg': 'image/svg+xml', '.json': 'application/json' };
 for (const file of ['index.html', 'assets/home.js', 'assets/site.js', 'assets/demo-core.js',
-  'demos/github.html', 'demos/json.html', 'assets/query.js', 'assets/query.css',
+  'demos/github.html', 'demos/json.html', 'demos/pipeline.html', 'assets/query.js', 'assets/query.css',
   'assets/plugin/dslens.browser.min.js', 'assets/plugin/dslens-plugin.browser.min.js',
   'assets/plugin/dslens-plugin.css', 'assets/dslens.browser.min.js', 'assets/site.css', 'assets/signal.svg', 'fixtures/users.json'])
   files.set('/DSLens/' + file, await readFile('site/dist/' + file));
@@ -160,6 +160,41 @@ async function exercise() {
   await navigate('demos/github.html#ativos');
   await wait(() => find('#selector')?.value === '.license.spdx_id', 'fragmento ignorado');
   check(!external().length && !output() && state('Aguardando consulta.'), 'fragmento sem acesso externo');
+  await navigate('index.html');
+  await follow('a[href="./demos/pipeline.html"]');
+  const choice = find('#pipeline');
+  const api = frame.contentWindow.DSLens.browserPlugin;
+  check(choice && state('Aguardando consulta.') && !output(), 'pipeline sob demanda');
+  for (const width of [320, 390, 1280]) {
+    frame.width = width;
+    await pause();
+    check(page().documentElement.scrollWidth === page().documentElement.clientWidth, 'pipeline ' + width);
+  }
+  const attempts = ['$.externa($.interna(@))', '$.externa(@,@)'];
+  for (const [index, expression] of attempts.entries()) {
+    choice.selectedIndex = index;
+    submit();
+    await wait(() => state('Sem FormulaKit validado. O plugin manteve o texto original.'), 'indisponibilidade');
+    const target = find('#output [data-dslens-plugin]');
+    const example = new DOMParser().parseFromString(find('#markup').textContent, 'text/html');
+    const options = JSON.parse(example.querySelector('span').dataset.dslensOptions);
+    check(options.pipeline === expression && !target.dataset.dslensExpression.includes('$.') &&
+      target.dataset.dslensOptions === JSON.stringify(options), 'configuração destacada');
+    check(output() === 'Nome indisponível' &&
+      example.querySelector('[data-dslens-result]').textContent === output(), 'conteúdo original');
+    check(api.getState(target) === 'error' && api.getFormulaKitProvenance().state === 'unavailable' &&
+      (await api.process(target)).code === 'DSLENS_PLUGIN_DEPENDENCY_FORMULAKIT_UNAVAILABLE', 'diagnóstico do plugin');
+    check(!find('#output [data-dslens-loader]') && !find('#output [aria-busy]') &&
+      !find('#output').hasAttribute('aria-busy') && find('[type="button"]').disabled, 'fim do pipeline');
+  }
+  choice.value = '';
+  find('#selector').value = '.users[1].name';
+  submit();
+  await wait(done, 'consulta independente');
+  check(output() === 'Bruno' && !find('#output [data-dslens-options]') && !external().length, 'sem transformação');
+  await navigate('index.html');
+  await navigate('demos/pipeline.html#ativos');
+  check(!output() && state('Aguardando consulta.'), 'fragmento não autoriza execução do pipeline');
   await navigate('demo/offline/index.html');
   await wait(() => find('#panel [data-dslens-result]')?.textContent === '["Ana","Carla"]', 'demo local');
   check(!external().length && find('#panel a').pathname === '/DSLens/demo/offline/fixtures/users.json' &&
@@ -260,7 +295,7 @@ try {
   ], { timeout: 30000, windowsHide: true });
   assert.equal(report, 'HOME_BROWSER_OK');
   assert.equal(requests, 2);
-  assert.equal(reads, 5);
+  assert.equal(reads, 8);
   assert.equal(localReads, 4);
   console.log(report);
 } finally {
