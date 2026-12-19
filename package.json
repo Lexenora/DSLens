@@ -14,7 +14,11 @@
   "main": "README.md",
   "type": "commonjs",
   "types": "./package/dslens/dist/typescript/index.d.ts",
-  "sideEffects": false,
+  "sideEffects": [
+    "./package/dslens/dist/javascript/plugin.js",
+    "./package/dslens/dist/css/dslens-plugin.css",
+    "./package/dslens/dist/javascript/all-in-one.js"
+  ],
   "engines": {
     "node": ">=20.19.0"
   },
@@ -51,6 +55,17 @@
       "types": "./package/dslens/dist/typescript/browser.d.ts",
       "import": "./package/dslens/dist/javascript/browser.js",
       "require": "./package/dslens/dist/commonjs/browser.cjs"
+    },
+    "./plugin.css": "./package/dslens/dist/css/dslens-plugin.css",
+    "./all-in-one": {
+      "types": "./package/dslens/dist/typescript/all-in-one.d.ts",
+      "import": "./package/dslens/dist/javascript/all-in-one.js",
+      "default": "./package/dslens/dist/javascript/all-in-one.js"
+    },
+    "./plugin": {
+      "types": "./package/dslens/dist/typescript/plugin.d.ts",
+      "import": "./package/dslens/dist/javascript/plugin.js",
+      "default": "./package/dslens/dist/javascript/plugin.js"
     },
     "./worker": {
       "types": "./package/dslens/dist/typescript/worker.d.ts",
@@ -94,6 +109,7 @@
     },
     "./typescript": "./src/ts/index.ts",
     "./manifest": "./manifests/dslens.json",
+    "./manifests/plugin": "./manifests/plugin.json",
     "./manifests/components": "./manifests/components/index.json",
     "./manifests/components/detect": "./manifests/components/detect.json",
     "./manifests/components/resolve-data": "./manifests/components/resolve-data.json",

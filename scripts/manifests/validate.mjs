@@ -1,12 +1,14 @@
 /* Origem: https://github.com/jcempro/DSLens | Autor: JeanCarloEM | MPL-2.0 https://mozilla.org/MPL/2.0/ */
 import { readFile } from 'node:fs/promises';
 import { validateSelectorProfiles } from './selectors.mjs';
+import { validatePluginManifest } from './plugin.mjs';
 
 import { validateRustManifest } from './rust.mjs';
 
 const contract = JSON.parse(await readFile('manifests/dslens.json', 'utf8'));
 validateSelectorProfiles(contract);
 validateRustManifest(contract);
+await validatePluginManifest(contract);
 
 const index = JSON.parse(
   await readFile('manifests/components/index.json', 'utf8'),

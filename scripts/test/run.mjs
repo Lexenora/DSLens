@@ -58,6 +58,7 @@ try {
   run('provenance-discovery', process.execPath, ['tests/conformance/provenance.mjs']);
   run('plugin-pipeline', process.execPath, ['tests/conformance/pipeline.mjs']);
   run('plugin-host', process.execPath, ['tests/conformance/plugin-host.mjs']);
+  run('plugin-manifest', process.execPath, ['tests/conformance/plugin-manifest.mjs']);
   await stage('http-head-conformance', async () => {
     const { verifyHead } = await import('../../tests/conformance/head-http.mjs');
     const { resolveParserExpression } = await import('../../package/dslens/dist/javascript/browser.js');

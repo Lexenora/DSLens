@@ -9,6 +9,7 @@ import {
 } from 'node:fs/promises';
 import { execFileSync } from 'node:child_process';
 import { build } from 'esbuild';
+import { validatePluginManifest } from '../manifests/plugin.mjs';
 import { buildBrowserGlobals } from './browser-globals.mjs';
 import {
   GENERATED_TSCONFIG,
@@ -204,6 +205,7 @@ const publicPackage = {
       browserComponentExport('resolve-source'),
     './typescript': './src/index.ts',
     './manifest': './dist/manifest.json',
+    './manifests/plugin': './dist/manifests/plugin.json',
     './manifests/components': './dist/manifests/components/index.json',
     './manifests/components/detect':
       './dist/manifests/components/detect.json',
@@ -223,6 +225,7 @@ await cp(
   'package/dslens/dist/manifest.json',
 );
 await mkdir('package/dslens/dist/manifests', { recursive: true });
+await cp('manifests/plugin.json', 'package/dslens/dist/manifests/plugin.json');
 await cp('manifests/components', 'package/dslens/dist/manifests/components', {
   recursive: true,
 });
@@ -230,6 +233,8 @@ await writeGeneratedFile(
   'package/dslens/dist/build-target.json',
   `${JSON.stringify(ecmascript, null, 2)}\n`,
 );
+
+await validatePluginManifest(JSON.parse(await readFile('manifests/dslens.json', 'utf8')));
 
 async function writeGeneratedFile(path, content) {
   const temporary = `${path}.tmp-${process.pid}`;

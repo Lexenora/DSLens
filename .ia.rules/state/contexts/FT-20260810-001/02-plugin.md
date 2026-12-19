@@ -68,3 +68,9 @@ A CI 50490659087 de 2e5bf98 passou nos dez perfis. O job a2c89e51-807b-4afe-83dc
 O Git determinístico coincidiu nos 55 arquivos. Conferidos 48 hashes, patch reverso, 43 derivados reproduzíveis e os seis mapas IIFE. O plugin separado não contém o núcleo. A versão combinada contém uma cópia do núcleo, do controlador e da folha. Tamanho inicial do plugin global minificado de 16885 bytes, 6243 com gzip e 5653 com Brotli. O conjunto minificado mede 32251 bytes, 11838 com gzip e 10804 com Brotli.
 
 Passaram 14 cenários globais em Chrome, incluindo recuperação pelo evento dslens:init, conflitos de namespace, CSP, nonce e repetição. A suíte local em modo CI passou nas 25 etapas e a instalação do pacote de 180 arquivos passou em três perfis com tipos. Prosseguir com manifestos, orçamentos, documentação, exemplos e distribuição. A aprovação funcional do provedor continua pendente.
+
+## Manifesto público do plugin em 19 de dezembro de 2026
+
+A CI 50491521827 de f185e17 passou nos dez perfis, incluindo os seis destinos Rust. O job e4330adf-2d75-4f6c-8660-1193e442213e integrou o subcaminho `./manifests/plugin`, os exports da raiz e a conferência de 12 assinaturas e nove artefatos contra o pacote gerado. Os limites em bytes foram fixados a partir de f185e17. A conferência exata dos tamanhos comprimidos depende da mesma versão de cada compressor. A procedência FormulaKit permanece indisponível.
+
+O Git determinístico coincidiu nos 13 arquivos. Conferidos 58 hashes, patch reverso, três derivados reproduzíveis e 25 divergências rejeitadas. Passaram 26 etapas locais em modo CI e instalação do tarball de 181 arquivos em três perfis com TypeScript. Q8S 10/10. Seguir com Modo de uso, exemplos de ciclo de vida em React e Preact, procedência e distribuição.

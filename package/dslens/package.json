@@ -120,6 +120,7 @@
     },
     "./typescript": "./src/index.ts",
     "./manifest": "./dist/manifest.json",
+    "./manifests/plugin": "./dist/manifests/plugin.json",
     "./manifests/components": "./dist/manifests/components/index.json",
     "./manifests/components/detect": "./dist/manifests/components/detect.json",
     "./manifests/components/resolve-data": "./dist/manifests/components/resolve-data.json",

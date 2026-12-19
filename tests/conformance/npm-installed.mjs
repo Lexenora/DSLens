@@ -1,6 +1,7 @@
 /* Origem: https://github.com/Lexenora/DSLens | JeanCarloEM (https://jeancarloem.com)
  * Uso, cópia e distribuição sob MPL-2.0 https://mozilla.org/MPL/2.0/ | RCF de distribuição §5 */
 import assert from 'node:assert/strict';
+import { createHash } from 'node:crypto';
 import { readFile, writeFile } from 'node:fs/promises';
 import { createRequire } from 'node:module';
 import { resolve } from 'node:path';
@@ -18,11 +19,31 @@ assert.equal(manifest.version, version);
 const components = ['detect', 'resolve-data', 'resolve-source'];
 const entries = ['.', './browser', './worker', './server',
   ...components.flatMap(id => ['./components/' + id, './browser/components/' + id])];
-const json = ['./manifest', './manifests/components', './build-target',
+const json = ['./manifest', './manifests/plugin', './manifests/components', './build-target',
   ...components.map(id => './manifests/components/' + id)];
 assert.deepEqual(Object.keys(manifest.exports).sort(), [...entries, ...json, './all-in-one', './plugin', './plugin.css', './typescript'].sort());
 const specifier = key => name + key.slice(1);
 const target = path => resolve(root, path);
+const record = require(name + '/manifests/plugin');
+assert.equal(record.core.version, version);
+assert.equal(record.version, version);
+assert.equal(record.core.contractVersion, require(name + '/manifest').contractVersion);
+assert.equal(record.artifacts.length, 9);
+assert.equal(new Set(record.artifacts.map(a => a.entryPoint)).size, 9);
+const digest = bytes => createHash('sha256').update(bytes).digest('hex');
+for (const item of record.artifacts) {
+  assert.match(item.entryPoint, /^package\/dslens\/dist\/(?:css\/dslens-plugin\.css|javascript\/[a-z.-]+\.js)$/u);
+  const path = target(item.entryPoint.slice('package/dslens/'.length));
+  const bytes = await readFile(path);
+  assert.equal(bytes.length, item.bytes);
+  assert.ok(item.bytes <= item.budgetBytes);
+  assert.equal(digest(bytes), item.sha256);
+  if (item.sourceMap) assert.equal(digest(await readFile(path + '.map')), item.mapSha256);
+  if (item.types) {
+    assert.match(item.types, /^package\/dslens\/dist\/typescript\/(?:plugin|all-in-one)\.d\.ts$/u);
+    assert.equal(digest(await readFile(target(item.types.slice('package/dslens/'.length)))), item.typesSha256);
+  }
+}
 const types = [];
 const pluginSpec = name + '/plugin';
 const pluginPath = target('./dist/javascript/plugin.js');

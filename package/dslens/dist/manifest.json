@@ -127,6 +127,141 @@
       "types": "package/dslens/dist/typescript/worker.d.ts"
     },
     {
+      "budgetBytes": 1744,
+      "consumer": "browser",
+      "entryPoint": "package/dslens/dist/css/dslens-plugin.css",
+      "externalDependencies": [],
+      "format": "CSS",
+      "id": "plugin-css",
+      "implementation": "browser-plugin",
+      "minified": false,
+      "runtime": "CSS",
+      "sourceMap": false,
+      "stability": "experimental",
+      "types": null
+    },
+    {
+      "budgetBytes": 30141,
+      "consumer": "browser",
+      "entryPoint": "package/dslens/dist/javascript/plugin.js",
+      "externalDependencies": [
+        "javascript-browser"
+      ],
+      "format": "ESM",
+      "id": "plugin-esm",
+      "implementation": "browser-plugin",
+      "minified": false,
+      "runtime": "ES2021 browser",
+      "sourceMap": true,
+      "stability": "experimental",
+      "types": "package/dslens/dist/typescript/plugin.d.ts"
+    },
+    {
+      "budgetBytes": 2943,
+      "consumer": "browser",
+      "entryPoint": "package/dslens/dist/javascript/all-in-one.js",
+      "externalDependencies": [
+        "javascript-browser",
+        "plugin-esm"
+      ],
+      "format": "ESM",
+      "id": "plugin-esm-all",
+      "implementation": "browser-plugin",
+      "minified": false,
+      "runtime": "ES2021 browser",
+      "sourceMap": true,
+      "stability": "experimental",
+      "types": "package/dslens/dist/typescript/all-in-one.d.ts"
+    },
+    {
+      "budgetBytes": 65673,
+      "consumer": "browser",
+      "entryPoint": "package/dslens/dist/javascript/dslens-all.browser.js",
+      "externalDependencies": [],
+      "format": "IIFE",
+      "id": "plugin-global-all",
+      "implementation": "browser-plugin",
+      "minified": false,
+      "runtime": "ES2021 browser",
+      "sourceMap": true,
+      "stability": "experimental",
+      "types": null
+    },
+    {
+      "budgetBytes": 32251,
+      "consumer": "browser",
+      "entryPoint": "package/dslens/dist/javascript/dslens-all.browser.min.js",
+      "externalDependencies": [],
+      "format": "IIFE",
+      "id": "plugin-global-all-min",
+      "implementation": "browser-plugin",
+      "minified": true,
+      "runtime": "ES2021 browser",
+      "sourceMap": true,
+      "stability": "experimental",
+      "types": null
+    },
+    {
+      "budgetBytes": 30589,
+      "consumer": "browser",
+      "entryPoint": "package/dslens/dist/javascript/dslens.browser.js",
+      "externalDependencies": [],
+      "format": "IIFE",
+      "id": "plugin-global-core",
+      "implementation": "javascript-browser",
+      "minified": false,
+      "runtime": "ES2021 browser",
+      "sourceMap": true,
+      "stability": "experimental",
+      "types": null
+    },
+    {
+      "budgetBytes": 13615,
+      "consumer": "browser",
+      "entryPoint": "package/dslens/dist/javascript/dslens.browser.min.js",
+      "externalDependencies": [],
+      "format": "IIFE",
+      "id": "plugin-global-core-min",
+      "implementation": "javascript-browser",
+      "minified": true,
+      "runtime": "ES2021 browser",
+      "sourceMap": true,
+      "stability": "experimental",
+      "types": null
+    },
+    {
+      "budgetBytes": 33166,
+      "consumer": "browser",
+      "entryPoint": "package/dslens/dist/javascript/dslens-plugin.browser.js",
+      "externalDependencies": [
+        "plugin-global-core"
+      ],
+      "format": "IIFE",
+      "id": "plugin-global-plugin",
+      "implementation": "browser-plugin",
+      "minified": false,
+      "runtime": "ES2021 browser",
+      "sourceMap": true,
+      "stability": "experimental",
+      "types": null
+    },
+    {
+      "budgetBytes": 16885,
+      "consumer": "browser",
+      "entryPoint": "package/dslens/dist/javascript/dslens-plugin.browser.min.js",
+      "externalDependencies": [
+        "plugin-global-core"
+      ],
+      "format": "IIFE",
+      "id": "plugin-global-plugin-min",
+      "implementation": "browser-plugin",
+      "minified": true,
+      "runtime": "ES2021 browser",
+      "sourceMap": true,
+      "stability": "experimental",
+      "types": null
+    },
+    {
       "budgetBytes": null,
       "consumer": "C",
       "entryPoint": "src/rust/src/abi.rs",
@@ -280,6 +415,11 @@
   ],
   "capabilities": [
     {
+      "id": "browser-plugin",
+      "normativeReference": "docs/rcf/browser-plugin.md",
+      "status": "experimental"
+    },
+    {
       "id": "detect",
       "normativeReference": "RCF.md#6-entradas-saídas-falhas-e-telemetria",
       "status": "required"
@@ -352,6 +492,16 @@
   ],
   "contractVersion": "1.1.0",
   "implementations": [
+    {
+      "capabilities": [
+        "browser-plugin"
+      ],
+      "id": "browser-plugin",
+      "language": "TypeScript",
+      "runtime": "browser",
+      "status": "experimental",
+      "version": "0.0.1"
+    },
     {
       "capabilities": [
         "detect",
@@ -501,6 +651,402 @@
       "signature": "hasParserExpression(source: string): boolean",
       "stability": "stable",
       "synchronism": "sync"
+    },
+    {
+      "category": "subpath",
+      "id": "plugin-combined",
+      "import": "@jeancarloem/dslens/all-in-one",
+      "language": "TypeScript/JavaScript",
+      "normativeReference": "docs/rcf/browser-plugin.md",
+      "runtime": "browser",
+      "signature": "./all-in-one",
+      "stability": "experimental",
+      "synchronism": "n/a"
+    },
+    {
+      "category": "function",
+      "id": "plugin-configure",
+      "import": "@jeancarloem/dslens/plugin",
+      "language": "TypeScript/JavaScript",
+      "normativeReference": "docs/rcf/browser-plugin.md",
+      "runtime": "browser",
+      "signature": "configure(options: Partial<PluginOptions>): boolean",
+      "stability": "experimental",
+      "synchronism": "sync"
+    },
+    {
+      "category": "function",
+      "id": "plugin-disconnect",
+      "import": "@jeancarloem/dslens/plugin",
+      "language": "TypeScript/JavaScript",
+      "normativeReference": "docs/rcf/browser-plugin.md",
+      "runtime": "browser",
+      "signature": "disconnect(root?: PluginRoot): void",
+      "stability": "experimental",
+      "synchronism": "sync"
+    },
+    {
+      "category": "function",
+      "id": "plugin-dispose",
+      "import": "@jeancarloem/dslens/plugin",
+      "language": "TypeScript/JavaScript",
+      "normativeReference": "docs/rcf/browser-plugin.md",
+      "runtime": "browser",
+      "signature": "dispose(target: Target): void",
+      "stability": "experimental",
+      "synchronism": "sync"
+    },
+    {
+      "category": "function",
+      "id": "plugin-get-config",
+      "import": "@jeancarloem/dslens/plugin",
+      "language": "TypeScript/JavaScript",
+      "normativeReference": "docs/rcf/browser-plugin.md",
+      "runtime": "browser",
+      "signature": "getConfig(): PluginOptions",
+      "stability": "experimental",
+      "synchronism": "sync"
+    },
+    {
+      "category": "function",
+      "id": "plugin-get-formula-kit-provenance",
+      "import": "@jeancarloem/dslens/plugin",
+      "language": "TypeScript/JavaScript",
+      "normativeReference": "docs/rcf/browser-plugin.md",
+      "runtime": "browser",
+      "signature": "getFormulaKitProvenance(): Readonly<{ readonly state: \"unavailable\"; readonly code: \"DSLENS_PLUGIN_DEPENDENCY_TRUST_ANCHOR_REQUIRED\"; }>",
+      "stability": "experimental",
+      "synchronism": "sync"
+    },
+    {
+      "category": "function",
+      "id": "plugin-get-loaders",
+      "import": "@jeancarloem/dslens/plugin",
+      "language": "TypeScript/JavaScript",
+      "normativeReference": "docs/rcf/browser-plugin.md",
+      "runtime": "browser",
+      "signature": "getLoaders(): readonly string[]",
+      "stability": "experimental",
+      "synchronism": "sync"
+    },
+    {
+      "category": "function",
+      "id": "plugin-get-state",
+      "import": "@jeancarloem/dslens/plugin",
+      "language": "TypeScript/JavaScript",
+      "normativeReference": "docs/rcf/browser-plugin.md",
+      "runtime": "browser",
+      "signature": "getState(element: Element): \"error\" | \"loading\" | \"resolved\" | \"disposed\" | \"queued\" | \"idle\"",
+      "stability": "experimental",
+      "synchronism": "sync"
+    },
+    {
+      "category": "object",
+      "id": "plugin-global",
+      "import": "@jeancarloem/dslens/plugin",
+      "language": "TypeScript/JavaScript",
+      "normativeReference": "docs/rcf/browser-plugin.md",
+      "runtime": "browser",
+      "signature": "DSLens.browserPlugin",
+      "stability": "experimental",
+      "synchronism": "n/a"
+    },
+    {
+      "category": "function",
+      "id": "plugin-install-plugin-styles",
+      "import": "@jeancarloem/dslens/all-in-one",
+      "language": "TypeScript/JavaScript",
+      "normativeReference": "docs/rcf/browser-plugin.md",
+      "runtime": "browser",
+      "signature": "installPluginStyles(nonce?: string): boolean",
+      "stability": "experimental",
+      "synchronism": "sync"
+    },
+    {
+      "category": "subpath",
+      "id": "plugin-manifest",
+      "import": "@jeancarloem/dslens/manifests/plugin",
+      "language": "TypeScript/JavaScript",
+      "normativeReference": "docs/rcf/browser-plugin.md",
+      "runtime": "browser",
+      "signature": "./manifests/plugin",
+      "stability": "experimental",
+      "synchronism": "n/a"
+    },
+    {
+      "category": "subpath",
+      "id": "plugin-module",
+      "import": "@jeancarloem/dslens/plugin",
+      "language": "TypeScript/JavaScript",
+      "normativeReference": "docs/rcf/browser-plugin.md",
+      "runtime": "browser",
+      "signature": "./plugin",
+      "stability": "experimental",
+      "synchronism": "n/a"
+    },
+    {
+      "category": "function",
+      "id": "plugin-observe",
+      "import": "@jeancarloem/dslens/plugin",
+      "language": "TypeScript/JavaScript",
+      "normativeReference": "docs/rcf/browser-plugin.md",
+      "runtime": "browser",
+      "signature": "observe(root?: PluginRoot | undefined): boolean",
+      "stability": "experimental",
+      "synchronism": "sync"
+    },
+    {
+      "category": "configuration",
+      "id": "plugin-option-accessibility",
+      "import": "@jeancarloem/dslens/plugin",
+      "language": "TypeScript/JavaScript",
+      "normativeReference": "docs/rcf/browser-plugin.md",
+      "runtime": "browser",
+      "signature": "accessibility",
+      "stability": "experimental",
+      "synchronism": "n/a"
+    },
+    {
+      "category": "configuration",
+      "id": "plugin-option-error-mode",
+      "import": "@jeancarloem/dslens/plugin",
+      "language": "TypeScript/JavaScript",
+      "normativeReference": "docs/rcf/browser-plugin.md",
+      "runtime": "browser",
+      "signature": "errorMode",
+      "stability": "experimental",
+      "synchronism": "n/a"
+    },
+    {
+      "category": "configuration",
+      "id": "plugin-option-formula-kit-fallback",
+      "import": "@jeancarloem/dslens/plugin",
+      "language": "TypeScript/JavaScript",
+      "normativeReference": "docs/rcf/browser-plugin.md",
+      "runtime": "browser",
+      "signature": "formulaKitFallback",
+      "stability": "experimental",
+      "synchronism": "n/a"
+    },
+    {
+      "category": "configuration",
+      "id": "plugin-option-formula-kit-policy",
+      "import": "@jeancarloem/dslens/plugin",
+      "language": "TypeScript/JavaScript",
+      "normativeReference": "docs/rcf/browser-plugin.md",
+      "runtime": "browser",
+      "signature": "formulaKitPolicy",
+      "stability": "experimental",
+      "synchronism": "n/a"
+    },
+    {
+      "category": "configuration",
+      "id": "plugin-option-loader",
+      "import": "@jeancarloem/dslens/plugin",
+      "language": "TypeScript/JavaScript",
+      "normativeReference": "docs/rcf/browser-plugin.md",
+      "runtime": "browser",
+      "signature": "loader",
+      "stability": "experimental",
+      "synchronism": "n/a"
+    },
+    {
+      "category": "configuration",
+      "id": "plugin-option-loading",
+      "import": "@jeancarloem/dslens/plugin",
+      "language": "TypeScript/JavaScript",
+      "normativeReference": "docs/rcf/browser-plugin.md",
+      "runtime": "browser",
+      "signature": "loading",
+      "stability": "experimental",
+      "synchronism": "n/a"
+    },
+    {
+      "category": "configuration",
+      "id": "plugin-option-loading-position",
+      "import": "@jeancarloem/dslens/plugin",
+      "language": "TypeScript/JavaScript",
+      "normativeReference": "docs/rcf/browser-plugin.md",
+      "runtime": "browser",
+      "signature": "loadingPosition",
+      "stability": "experimental",
+      "synchronism": "n/a"
+    },
+    {
+      "category": "configuration",
+      "id": "plugin-option-observe",
+      "import": "@jeancarloem/dslens/plugin",
+      "language": "TypeScript/JavaScript",
+      "normativeReference": "docs/rcf/browser-plugin.md",
+      "runtime": "browser",
+      "signature": "observe",
+      "stability": "experimental",
+      "synchronism": "n/a"
+    },
+    {
+      "category": "configuration",
+      "id": "plugin-option-pipeline",
+      "import": "@jeancarloem/dslens/plugin",
+      "language": "TypeScript/JavaScript",
+      "normativeReference": "docs/rcf/browser-plugin.md",
+      "runtime": "browser",
+      "signature": "pipeline",
+      "stability": "experimental",
+      "synchronism": "n/a"
+    },
+    {
+      "category": "configuration",
+      "id": "plugin-option-placeholder",
+      "import": "@jeancarloem/dslens/plugin",
+      "language": "TypeScript/JavaScript",
+      "normativeReference": "docs/rcf/browser-plugin.md",
+      "runtime": "browser",
+      "signature": "placeholder",
+      "stability": "experimental",
+      "synchronism": "n/a"
+    },
+    {
+      "category": "configuration",
+      "id": "plugin-option-timeout-ms",
+      "import": "@jeancarloem/dslens/plugin",
+      "language": "TypeScript/JavaScript",
+      "normativeReference": "docs/rcf/browser-plugin.md",
+      "runtime": "browser",
+      "signature": "timeoutMs",
+      "stability": "experimental",
+      "synchronism": "n/a"
+    },
+    {
+      "category": "function",
+      "id": "plugin-process",
+      "import": "@jeancarloem/dslens/plugin",
+      "language": "TypeScript/JavaScript",
+      "normativeReference": "docs/rcf/browser-plugin.md",
+      "runtime": "browser",
+      "signature": "process(target: Target, options?: ProcessOptions): Promise<RenderResult>",
+      "stability": "experimental",
+      "synchronism": "async"
+    },
+    {
+      "category": "function",
+      "id": "plugin-register-loader",
+      "import": "@jeancarloem/dslens/plugin",
+      "language": "TypeScript/JavaScript",
+      "normativeReference": "docs/rcf/browser-plugin.md",
+      "runtime": "browser",
+      "signature": "registerLoader(name: string, factory: LoaderFactory): boolean",
+      "stability": "experimental",
+      "synchronism": "sync"
+    },
+    {
+      "category": "event",
+      "id": "plugin-retry",
+      "import": "@jeancarloem/dslens/plugin",
+      "language": "TypeScript/JavaScript",
+      "normativeReference": "docs/rcf/browser-plugin.md",
+      "runtime": "browser",
+      "signature": "dslens:init",
+      "stability": "experimental",
+      "synchronism": "n/a"
+    },
+    {
+      "category": "function",
+      "id": "plugin-scan",
+      "import": "@jeancarloem/dslens/plugin",
+      "language": "TypeScript/JavaScript",
+      "normativeReference": "docs/rcf/browser-plugin.md",
+      "runtime": "browser",
+      "signature": "scan(root?: PluginRoot | undefined): Promise<ScanReport>",
+      "stability": "experimental",
+      "synchronism": "async"
+    },
+    {
+      "category": "subpath",
+      "id": "plugin-style",
+      "import": "@jeancarloem/dslens/plugin.css",
+      "language": "CSS",
+      "normativeReference": "docs/rcf/browser-plugin.md",
+      "runtime": "browser",
+      "signature": "./plugin.css",
+      "stability": "experimental",
+      "synchronism": "n/a"
+    },
+    {
+      "category": "type",
+      "id": "plugin-type-loader-factory",
+      "import": "@jeancarloem/dslens/plugin",
+      "language": "TypeScript/JavaScript",
+      "normativeReference": "docs/rcf/browser-plugin.md",
+      "runtime": "browser",
+      "signature": "LoaderFactory",
+      "stability": "experimental",
+      "synchronism": "n/a"
+    },
+    {
+      "category": "type",
+      "id": "plugin-type-plugin-options",
+      "import": "@jeancarloem/dslens/plugin",
+      "language": "TypeScript/JavaScript",
+      "normativeReference": "docs/rcf/browser-plugin.md",
+      "runtime": "browser",
+      "signature": "PluginOptions",
+      "stability": "experimental",
+      "synchronism": "n/a"
+    },
+    {
+      "category": "type",
+      "id": "plugin-type-plugin-root",
+      "import": "@jeancarloem/dslens/plugin",
+      "language": "TypeScript/JavaScript",
+      "normativeReference": "docs/rcf/browser-plugin.md",
+      "runtime": "browser",
+      "signature": "PluginRoot",
+      "stability": "experimental",
+      "synchronism": "n/a"
+    },
+    {
+      "category": "type",
+      "id": "plugin-type-process-options",
+      "import": "@jeancarloem/dslens/plugin",
+      "language": "TypeScript/JavaScript",
+      "normativeReference": "docs/rcf/browser-plugin.md",
+      "runtime": "browser",
+      "signature": "ProcessOptions",
+      "stability": "experimental",
+      "synchronism": "n/a"
+    },
+    {
+      "category": "type",
+      "id": "plugin-type-render-result",
+      "import": "@jeancarloem/dslens/plugin",
+      "language": "TypeScript/JavaScript",
+      "normativeReference": "docs/rcf/browser-plugin.md",
+      "runtime": "browser",
+      "signature": "RenderResult",
+      "stability": "experimental",
+      "synchronism": "n/a"
+    },
+    {
+      "category": "type",
+      "id": "plugin-type-scan-report",
+      "import": "@jeancarloem/dslens/plugin",
+      "language": "TypeScript/JavaScript",
+      "normativeReference": "docs/rcf/browser-plugin.md",
+      "runtime": "browser",
+      "signature": "ScanReport",
+      "stability": "experimental",
+      "synchronism": "n/a"
+    },
+    {
+      "category": "type",
+      "id": "plugin-type-target",
+      "import": "@jeancarloem/dslens/plugin",
+      "language": "TypeScript/JavaScript",
+      "normativeReference": "docs/rcf/browser-plugin.md",
+      "runtime": "browser",
+      "signature": "Target",
+      "stability": "experimental",
+      "synchronism": "n/a"
     },
     {
       "category": "function",

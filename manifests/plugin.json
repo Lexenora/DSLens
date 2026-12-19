@@ -1,0 +1,359 @@
+{
+  "allInOne": {
+    "manifests": [
+      "./manifest",
+      "./manifests/plugin"
+    ],
+    "module": "./all-in-one",
+    "style": "./plugin.css"
+  },
+  "artifacts": [
+    {
+      "brotliBytes": 555,
+      "budgetBytes": 1744,
+      "bytes": 1744,
+      "consumer": "browser",
+      "entryPoint": "package/dslens/dist/css/dslens-plugin.css",
+      "extension": ".css",
+      "externalDependencies": [],
+      "format": "CSS",
+      "gzipBytes": 654,
+      "id": "plugin-css",
+      "implementation": "browser-plugin",
+      "license": "MPL-2.0",
+      "loading": "stylesheet",
+      "mapSha256": null,
+      "minified": false,
+      "runtime": "CSS",
+      "sha256": "4a5a829e09b313df1ba572f872512d8b49609f1da940cbf3e1298bd037676c1d",
+      "sourceMap": false,
+      "stability": "experimental",
+      "types": null,
+      "typesSha256": null
+    },
+    {
+      "brotliBytes": 6995,
+      "budgetBytes": 30141,
+      "bytes": 30141,
+      "consumer": "browser",
+      "entryPoint": "package/dslens/dist/javascript/plugin.js",
+      "extension": ".js",
+      "externalDependencies": [
+        "javascript-browser"
+      ],
+      "format": "ESM",
+      "gzipBytes": 7989,
+      "id": "plugin-esm",
+      "implementation": "browser-plugin",
+      "license": "MPL-2.0",
+      "loading": "import",
+      "mapSha256": "91ebe08a3e2e43c7492e2cee07ea391626c348b2fc1c52b1f0585dac7d0c58cd",
+      "minified": false,
+      "runtime": "ES2021 browser",
+      "sha256": "07cddbab7d00db8d3aafc6aa37d89017f2bc167fad9d34ecfa07cc8a273439b8",
+      "sourceMap": true,
+      "stability": "experimental",
+      "types": "package/dslens/dist/typescript/plugin.d.ts",
+      "typesSha256": "4b589005f13ec1a384d072272a34dfd166467a16e4bd03c7c3ba072b412e8eaf"
+    },
+    {
+      "brotliBytes": 927,
+      "budgetBytes": 2943,
+      "bytes": 2943,
+      "consumer": "browser",
+      "entryPoint": "package/dslens/dist/javascript/all-in-one.js",
+      "extension": ".js",
+      "externalDependencies": [
+        "javascript-browser",
+        "plugin-esm"
+      ],
+      "format": "ESM",
+      "gzipBytes": 1079,
+      "id": "plugin-esm-all",
+      "implementation": "browser-plugin",
+      "license": "MPL-2.0",
+      "loading": "import",
+      "mapSha256": "ba7b5395f7e9e165919cc99e7c05124f92510496d82655cbbfce0f686dea1c3b",
+      "minified": false,
+      "runtime": "ES2021 browser",
+      "sha256": "63a2b1798455b339e7c40990444081988738a88eee7c6cb72487b1adc65e3b44",
+      "sourceMap": true,
+      "stability": "experimental",
+      "types": "package/dslens/dist/typescript/all-in-one.d.ts",
+      "typesSha256": "9b1b408c189317d58a88dd302dd649cf0f928a620bd2e9a5774e89908d94592e"
+    },
+    {
+      "brotliBytes": 14216,
+      "budgetBytes": 65673,
+      "bytes": 65673,
+      "consumer": "browser",
+      "entryPoint": "package/dslens/dist/javascript/dslens-all.browser.js",
+      "extension": ".js",
+      "externalDependencies": [],
+      "format": "IIFE",
+      "gzipBytes": 16299,
+      "id": "plugin-global-all",
+      "implementation": "browser-plugin",
+      "license": "MPL-2.0",
+      "loading": "script",
+      "mapSha256": "67fcb75bf9bef8497ef991aa155c05b19d1e7ee03ed1927100d5dcd38cf3242e",
+      "minified": false,
+      "runtime": "ES2021 browser",
+      "sha256": "771995fa8d03ad7638feb3cec132b7d14e7382fde24587f29bf19b80067a2fd2",
+      "sourceMap": true,
+      "stability": "experimental",
+      "types": null,
+      "typesSha256": null
+    },
+    {
+      "brotliBytes": 10804,
+      "budgetBytes": 32251,
+      "bytes": 32251,
+      "consumer": "browser",
+      "entryPoint": "package/dslens/dist/javascript/dslens-all.browser.min.js",
+      "extension": ".js",
+      "externalDependencies": [],
+      "format": "IIFE",
+      "gzipBytes": 11838,
+      "id": "plugin-global-all-min",
+      "implementation": "browser-plugin",
+      "license": "MPL-2.0",
+      "loading": "script",
+      "mapSha256": "a731a885542c03bf83ae9bdb4cbffc8b106b4389eb99cc978fc34284135547d5",
+      "minified": true,
+      "runtime": "ES2021 browser",
+      "sha256": "ad16fcc17f5ca4e2ab8f7af3af56c3b2936dd3af847cd86c402b575ffc691416",
+      "sourceMap": true,
+      "stability": "experimental",
+      "types": null,
+      "typesSha256": null
+    },
+    {
+      "brotliBytes": 7055,
+      "budgetBytes": 30589,
+      "bytes": 30589,
+      "consumer": "browser",
+      "entryPoint": "package/dslens/dist/javascript/dslens.browser.js",
+      "extension": ".js",
+      "externalDependencies": [],
+      "format": "IIFE",
+      "gzipBytes": 7998,
+      "id": "plugin-global-core",
+      "implementation": "javascript-browser",
+      "license": "MPL-2.0",
+      "loading": "script",
+      "mapSha256": "0b5f8dda976c526374f5979b6b7d58a9318f6a05eacf96f38090e2893402c037",
+      "minified": false,
+      "runtime": "ES2021 browser",
+      "sha256": "28537e1df54d0697dc31fcf7ea62c8ada74dc0080cfe0c5f64ee6e1dc4d7be5e",
+      "sourceMap": true,
+      "stability": "experimental",
+      "types": null,
+      "typesSha256": null
+    },
+    {
+      "brotliBytes": 5206,
+      "budgetBytes": 13615,
+      "bytes": 13615,
+      "consumer": "browser",
+      "entryPoint": "package/dslens/dist/javascript/dslens.browser.min.js",
+      "extension": ".js",
+      "externalDependencies": [],
+      "format": "IIFE",
+      "gzipBytes": 5736,
+      "id": "plugin-global-core-min",
+      "implementation": "javascript-browser",
+      "license": "MPL-2.0",
+      "loading": "script",
+      "mapSha256": "1addf31245d3602703ff2d87de29061ea531ed53b826bd8ac15d1dcdfc442eb7",
+      "minified": true,
+      "runtime": "ES2021 browser",
+      "sha256": "79942c59a5bd9d5aeef4b8509ff35537537bea0151bf08be14169e2b7562046f",
+      "sourceMap": true,
+      "stability": "experimental",
+      "types": null,
+      "typesSha256": null
+    },
+    {
+      "brotliBytes": 7382,
+      "budgetBytes": 33166,
+      "bytes": 33166,
+      "consumer": "browser",
+      "entryPoint": "package/dslens/dist/javascript/dslens-plugin.browser.js",
+      "extension": ".js",
+      "externalDependencies": [
+        "plugin-global-core"
+      ],
+      "format": "IIFE",
+      "gzipBytes": 8426,
+      "id": "plugin-global-plugin",
+      "implementation": "browser-plugin",
+      "license": "MPL-2.0",
+      "loading": "script",
+      "mapSha256": "9ea54e6433bf43a62b4cbab343c03cf43e5a4d47b25f5c7eb89ad3ad896e99b9",
+      "minified": false,
+      "runtime": "ES2021 browser",
+      "sha256": "7f6ea388f8b7f476609dabf860fa319a3f130043115c1ff5531c3e3e45d54246",
+      "sourceMap": true,
+      "stability": "experimental",
+      "types": null,
+      "typesSha256": null
+    },
+    {
+      "brotliBytes": 5653,
+      "budgetBytes": 16885,
+      "bytes": 16885,
+      "consumer": "browser",
+      "entryPoint": "package/dslens/dist/javascript/dslens-plugin.browser.min.js",
+      "extension": ".js",
+      "externalDependencies": [
+        "plugin-global-core"
+      ],
+      "format": "IIFE",
+      "gzipBytes": 6243,
+      "id": "plugin-global-plugin-min",
+      "implementation": "browser-plugin",
+      "license": "MPL-2.0",
+      "loading": "script",
+      "mapSha256": "23b8b450d50509caea77b8ebdc38c923c8f29d687c1576ed63f430094012d0b2",
+      "minified": true,
+      "runtime": "ES2021 browser",
+      "sha256": "6d22ea64dd76af9c6c0ebd07bec65b816c98e38cf89c671448f549f7783262bb",
+      "sourceMap": true,
+      "stability": "experimental",
+      "types": null,
+      "typesSha256": null
+    }
+  ],
+  "compression": {
+    "brotli": "1.1.0",
+    "node": "v22.21.0",
+    "zlib": "1.3.1-470d3a2"
+  },
+  "core": {
+    "contractVersion": "1.1.0",
+    "manifest": "./manifest",
+    "package": "@jeancarloem/dslens",
+    "version": "0.0.1"
+  },
+  "diagnostics": [
+    "DSLENS_PLUGIN_CONFIG_",
+    "DSLENS_PLUGIN_DEPENDENCY_",
+    "DSLENS_PLUGIN_LIFECYCLE_",
+    "DSLENS_PLUGIN_MARKUP_",
+    "DSLENS_PLUGIN_PIPE_",
+    "DSLENS_PLUGIN_RENDER_",
+    "DSLENS_PLUGIN_RESOLVE_"
+  ],
+  "events": [
+    "DOMContentLoaded",
+    "dslens:init"
+  ],
+  "formulaKit": {
+    "policies": [
+      "fail",
+      "ignore"
+    ],
+    "provenance": {
+      "code": "DSLENS_PLUGIN_DEPENDENCY_TRUST_ANCHOR_REQUIRED",
+      "state": "unavailable"
+    },
+    "provider": "FormulaKit",
+    "reference": "https://github.com/jcempro/FormulaKit",
+    "validatedRelease": null
+  },
+  "functions": [
+    {
+      "entry": "plugin",
+      "id": "configure",
+      "signature": "configure(options: Partial<PluginOptions>): boolean"
+    },
+    {
+      "entry": "plugin",
+      "id": "disconnect",
+      "signature": "disconnect(root?: PluginRoot): void"
+    },
+    {
+      "entry": "plugin",
+      "id": "dispose",
+      "signature": "dispose(target: Target): void"
+    },
+    {
+      "entry": "plugin",
+      "id": "getConfig",
+      "signature": "getConfig(): PluginOptions"
+    },
+    {
+      "entry": "plugin",
+      "id": "getFormulaKitProvenance",
+      "signature": "getFormulaKitProvenance(): Readonly<{ readonly state: \"unavailable\"; readonly code: \"DSLENS_PLUGIN_DEPENDENCY_TRUST_ANCHOR_REQUIRED\"; }>"
+    },
+    {
+      "entry": "plugin",
+      "id": "getLoaders",
+      "signature": "getLoaders(): readonly string[]"
+    },
+    {
+      "entry": "plugin",
+      "id": "getState",
+      "signature": "getState(element: Element): \"error\" | \"loading\" | \"resolved\" | \"disposed\" | \"queued\" | \"idle\""
+    },
+    {
+      "entry": "all-in-one",
+      "id": "installPluginStyles",
+      "signature": "installPluginStyles(nonce?: string): boolean"
+    },
+    {
+      "entry": "plugin",
+      "id": "observe",
+      "signature": "observe(root?: PluginRoot | undefined): boolean"
+    },
+    {
+      "entry": "plugin",
+      "id": "process",
+      "signature": "process(target: Target, options?: ProcessOptions): Promise<RenderResult>"
+    },
+    {
+      "entry": "plugin",
+      "id": "registerLoader",
+      "signature": "registerLoader(name: string, factory: LoaderFactory): boolean"
+    },
+    {
+      "entry": "plugin",
+      "id": "scan",
+      "signature": "scan(root?: PluginRoot | undefined): Promise<ScanReport>"
+    }
+  ],
+  "globals": {
+    "core": "DSLens",
+    "plugin": "DSLens.browserPlugin"
+  },
+  "id": "browser-plugin",
+  "loaders": [
+    "default"
+  ],
+  "normativeReference": "docs/rcf/browser-plugin.md",
+  "options": {
+    "accessibility": false,
+    "errorMode": "preserve",
+    "formulaKitFallback": "[error]",
+    "formulaKitPolicy": "ignore",
+    "loader": "default",
+    "loading": true,
+    "loadingPosition": "after",
+    "observe": true,
+    "pipeline": null,
+    "placeholder": true,
+    "timeoutMs": 30000
+  },
+  "schemaVersion": 1,
+  "states": [
+    "idle",
+    "queued",
+    "loading",
+    "resolved",
+    "error",
+    "disposed"
+  ],
+  "version": "0.0.1"
+}
