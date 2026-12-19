@@ -5,11 +5,11 @@
  * Resumo: uso, cópia, modificação e distribuição conforme a MPL-2.0.
  */
 
-export * from './core.js';
+export * from './index.js';
 import {
   type DslCallback,
   parseDslExpression,
-  resolveDslData,
+  compileSelector,
 } from './core.js';
 
 /** Opções da fachada assíncrona client-side. */
@@ -22,7 +22,7 @@ export interface ResolveSourceOptions {
 
 const privateHeader = /^(?:authorization|proxy-authorization|cookie|set-cookie2?)$/iu;
 
-function notify(callback: DslCallback | undefined, message: string, severity: string): void {
+function notify(callback: DslCallback | undefined, message: string, severity = 'error'): void {
   try {
     callback?.(message, severity);
   } catch {
@@ -55,9 +55,11 @@ export async function resolveParserExpression(
 ): Promise<string | null> {
   const expression = parseDslExpression(source);
   if (!expression) {
-    notify(callback, 'Invalid DSL expression', 'error');
+    notify(callback, 'Invalid DSL expression');
     return null;
   }
+  const select = compileSelector(expression.path, callback);
+  if (!select) return null;
   const request = expression.request;
   const metadataOnly = request?.method === 'HEAD';
   const controller = new AbortController();
@@ -83,7 +85,7 @@ export async function resolveParserExpression(
       if (privateHeader.test(key) || typeof value !== 'string') sensitiveNames.add(key.toLowerCase());
       const resolved = typeof value === 'string' ? value : options.env?.[value.env];
       if (typeof resolved !== 'string') {
-        notify(callback, 'Environment value unavailable', 'error');
+        notify(callback, 'Environment value unavailable');
         return null;
       }
       headers.set(key, resolved);
@@ -114,7 +116,7 @@ export async function resolveParserExpression(
         if (!privatePost && (response.status === 405 || response.status === 501))
           notify(callback, 'HEAD unsupported by endpoint', 'warning');
         notify(callback, `Metadata received in ${Date.now() - started} ms`, 'info');
-        return resolveDslData(metadata, expression.path, callback);
+        return select(metadata);
       } finally {
         if (response.body) {
           try {
@@ -127,14 +129,14 @@ export async function resolveParserExpression(
       }
     }
     if (!response.ok) {
-      notify(callback, 'Source request failed', 'error');
+      notify(callback, 'Source request failed');
       return null;
     }
-    return resolveDslData(await response.json(), expression.path, callback);
+    return select(await response.json());
   } catch {
     let reason = 'Source resolution failed';
     if (controller.signal.aborted) reason = timedOut ? 'Source request timed out' : 'Source request aborted';
-    notify(callback, reason, 'error');
+    notify(callback, reason);
     return null;
   } finally {
     clearTimeout(timeout);

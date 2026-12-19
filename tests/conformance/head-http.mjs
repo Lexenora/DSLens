@@ -30,6 +30,30 @@ function metadataTransport(status, headers = {}) {
 export async function verifyHead(resolve) {
   const run = (request, path, options, callback) =>
     resolve('${"' + origin + '";' + JSON.stringify(request) + '}' + path, options, callback);
+  // Um seletor inválido não pode iniciar pedidos nem ler valores de ambiente.
+  const invalid = [
+    ['all(.items[?(@.id)]->bogus)', 'INVALID_PATH select 21'],
+    ['count(.items[?(' + ' '.repeat(2030) + '@.id)])', 'INVALID_PATH select 0'],
+    ['.a'.repeat(65), 'INVALID_PATH select 128'],
+    ['count(.x[?(regex(@,"segredo[","i"))])', 'INVALID_PATH regex 11'],
+  ];
+  for (const method of ['GET', 'HEAD', 'POST']) {
+    for (const [path, expected] of invalid) {
+      const transport = metadataTransport(200);
+      const messages = [];
+      let reads = 0;
+      const env = { get KEY() { reads++; return 'nao-ler'; } };
+      const request = { method, headers: { 'X-Key': { env: 'KEY' } } };
+      const result = await run(request, path, { ...transport, env }, (message, level) => {
+        messages.push([message, level]);
+        throw new Error('observador');
+      });
+      assert.equal(result, null);
+      assert.deepEqual(messages, [[expected, 'error']]);
+      assert.equal(reads, 0);
+      assert.equal(transport.calls.length, 0);
+    }
+  }
   const head = { method: 'HEAD' };
   const missing = metadataTransport(404);
   assert.equal(await run({ ...head, query: { page: 2 } }, '.status', missing), '404');

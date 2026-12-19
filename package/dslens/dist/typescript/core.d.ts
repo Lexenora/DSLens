@@ -37,6 +37,8 @@ export declare function parseDslExpression(source: string): ParsedDslExpression 
 export declare function hasParserExpression(source: string): boolean;
 /** Resolve sincronamente um path canônico sobre dado estruturado carregado. */
 export declare function resolveDslData(data: unknown, path: string, callback?: DslCallback): string | null;
+/** Compila uma vez por resolução, antes de iniciar o transporte. @internal */
+export declare function compileSelector(source: string, callback?: DslCallback): ((data: unknown) => string | null) | null;
 /** Constrói resultado estruturado para integrações e transportes assíncronos. */
 export declare function toDslResult(value: string | null, code?: string): DslResult;
 //# sourceMappingURL=core.d.ts.map

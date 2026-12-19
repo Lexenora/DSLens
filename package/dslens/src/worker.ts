@@ -5,7 +5,7 @@
  * Resumo: uso, cópia, modificação e distribuição conforme a MPL-2.0.
  */
 
-export * from './core.js';
+export * from './index.js';
 import { resolveDslData } from './core.js';
 
 /** Mensagem aceita pelo adaptador Web Worker. */

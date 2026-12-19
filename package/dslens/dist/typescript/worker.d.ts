@@ -1,4 +1,4 @@
-export * from './core.js';
+export * from './index.js';
 /** Mensagem aceita pelo adaptador Web Worker. */
 export interface WorkerRequest {
     readonly id: string;

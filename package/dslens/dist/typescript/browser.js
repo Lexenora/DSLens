@@ -4,10 +4,10 @@
  * Licença: MPL-2.0 - https://mozilla.org/MPL/2.0/
  * Resumo: uso, cópia, modificação e distribuição conforme a MPL-2.0.
  */
-export * from './core.js';
-import { parseDslExpression, resolveDslData, } from './core.js';
+export * from './index.js';
+import { parseDslExpression, compileSelector, } from './core.js';
 const privateHeader = /^(?:authorization|proxy-authorization|cookie|set-cookie2?)$/iu;
-function notify(callback, message, severity) {
+function notify(callback, message, severity = 'error') {
     try {
         callback?.(message, severity);
     }
@@ -39,9 +39,12 @@ function readMetadata(response, sensitiveNames) {
 export async function resolveParserExpression(source, options = {}, callback) {
     const expression = parseDslExpression(source);
     if (!expression) {
-        notify(callback, 'Invalid DSL expression', 'error');
+        notify(callback, 'Invalid DSL expression');
         return null;
     }
+    const select = compileSelector(expression.path, callback);
+    if (!select)
+        return null;
     const request = expression.request;
     const metadataOnly = request?.method === 'HEAD';
     const controller = new AbortController();
@@ -70,7 +73,7 @@ export async function resolveParserExpression(source, options = {}, callback) {
                 sensitiveNames.add(key.toLowerCase());
             const resolved = typeof value === 'string' ? value : options.env?.[value.env];
             if (typeof resolved !== 'string') {
-                notify(callback, 'Environment value unavailable', 'error');
+                notify(callback, 'Environment value unavailable');
                 return null;
             }
             headers.set(key, resolved);
@@ -107,7 +110,7 @@ export async function resolveParserExpression(source, options = {}, callback) {
                 if (!privatePost && (response.status === 405 || response.status === 501))
                     notify(callback, 'HEAD unsupported by endpoint', 'warning');
                 notify(callback, `Metadata received in ${Date.now() - started} ms`, 'info');
-                return resolveDslData(metadata, expression.path, callback);
+                return select(metadata);
             }
             finally {
                 if (response.body) {
@@ -124,16 +127,16 @@ export async function resolveParserExpression(source, options = {}, callback) {
             }
         }
         if (!response.ok) {
-            notify(callback, 'Source request failed', 'error');
+            notify(callback, 'Source request failed');
             return null;
         }
-        return resolveDslData(await response.json(), expression.path, callback);
+        return select(await response.json());
     }
     catch {
         let reason = 'Source resolution failed';
         if (controller.signal.aborted)
             reason = timedOut ? 'Source request timed out' : 'Source request aborted';
-        notify(callback, reason, 'error');
+        notify(callback, reason);
         return null;
     }
     finally {

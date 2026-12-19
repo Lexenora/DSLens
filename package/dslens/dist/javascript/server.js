@@ -134,17 +134,28 @@ function hasParserExpression(source) {
   return DSL_EXPRESSION.test(source) || parseDslExpression(source) !== null;
 }
 function resolveDslData(data, path, callback) {
+  return compileSelector(path, callback)?.(data) ?? null;
+}
+function compileSelector(source, callback) {
   let cursor = 0;
   let filters = 0;
-  let source = path;
   let work = 8e6;
   const deadline = Date.now() + 45e3;
   const patterns = /* @__PURE__ */ new Map();
   let diagnostic = "";
   try {
     const compiled = parsePath();
-    return materialize(evaluateSelector(data, compiled), compiled.mode);
+    return (data) => {
+      try {
+        return materialize(evaluateSelector(data, compiled), compiled.mode);
+      } catch {
+        return fail();
+      }
+    };
   } catch {
+    return fail();
+  }
+  function fail() {
     try {
       callback?.(diagnostic || "INVALID_PATH select " + cursor, "error");
     } catch {
@@ -212,10 +223,10 @@ function resolveDslData(data, path, callback) {
     if (consume("literal(")) return parseTextPredicate(12 /* Literal */);
     if (consume("token(")) return parseTextPredicate(13 /* Token */);
     expect("@");
-    const path2 = parsePredicatePath();
+    const path = parsePredicatePath();
     const operator = readToken(/^(?:[<>!]=|[<>=])/u);
-    if (!operator) return { kind: 11 /* Exists */, path: path2 };
-    return { kind: 14 /* Compare */, path: path2, operator, value: parseScalar() };
+    if (!operator) return { kind: 11 /* Exists */, path };
+    return { kind: 14 /* Compare */, path, operator, value: parseScalar() };
   }
   function parsePredicatePath() {
     const steps = [];
@@ -276,13 +287,13 @@ function resolveDslData(data, path, callback) {
     const wrapped = direction === 1 /* Name */ || consume("value(");
     if (wrapped) skipSpaces();
     expect("@");
-    const path2 = parsePredicatePath();
+    const path = parsePredicatePath();
     if (wrapped) {
       expect(")");
       skipSpaces();
     }
-    if (direction === 1 /* Name */) namedMember(path2);
-    return { path: path2, direction };
+    if (direction === 1 /* Name */) namedMember(path);
+    return { path, direction };
   }
   function parseIndexOrLegacyFilter() {
     expect("[");
@@ -626,7 +637,7 @@ function stableJson(value) {
 
 // src/ts/browser.ts
 var privateHeader = /^(?:authorization|proxy-authorization|cookie|set-cookie2?)$/iu;
-function notify(callback, message, severity) {
+function notify(callback, message, severity = "error") {
   try {
     callback?.(message, severity);
   } catch {
@@ -650,9 +661,11 @@ function readMetadata(response, sensitiveNames) {
 async function resolveParserExpression(source, options = {}, callback) {
   const expression = parseDslExpression(source);
   if (!expression) {
-    notify(callback, "Invalid DSL expression", "error");
+    notify(callback, "Invalid DSL expression");
     return null;
   }
+  const select = compileSelector(expression.path, callback);
+  if (!select) return null;
   const request = expression.request;
   const metadataOnly = request?.method === "HEAD";
   const controller = new AbortController();
@@ -677,7 +690,7 @@ async function resolveParserExpression(source, options = {}, callback) {
       if (privateHeader.test(key) || typeof value !== "string") sensitiveNames.add(key.toLowerCase());
       const resolved = typeof value === "string" ? value : options.env?.[value.env];
       if (typeof resolved !== "string") {
-        notify(callback, "Environment value unavailable", "error");
+        notify(callback, "Environment value unavailable");
         return null;
       }
       headers.set(key, resolved);
@@ -708,7 +721,7 @@ async function resolveParserExpression(source, options = {}, callback) {
         if (!privatePost && (response.status === 405 || response.status === 501))
           notify(callback, "HEAD unsupported by endpoint", "warning");
         notify(callback, `Metadata received in ${Date.now() - started} ms`, "info");
-        return resolveDslData(metadata, expression.path, callback);
+        return select(metadata);
       } finally {
         if (response.body) {
           try {
@@ -721,14 +734,14 @@ async function resolveParserExpression(source, options = {}, callback) {
       }
     }
     if (!response.ok) {
-      notify(callback, "Source request failed", "error");
+      notify(callback, "Source request failed");
       return null;
     }
-    return resolveDslData(await response.json(), expression.path, callback);
+    return select(await response.json());
   } catch {
     let reason = "Source resolution failed";
     if (controller.signal.aborted) reason = timedOut ? "Source request timed out" : "Source request aborted";
-    notify(callback, reason, "error");
+    notify(callback, reason);
     return null;
   } finally {
     clearTimeout(timeout);

@@ -4,5 +4,5 @@
  * Licença: MPL-2.0 - https://mozilla.org/MPL/2.0/
  * Resumo: uso, cópia, modificação e distribuição conforme a MPL-2.0.
  */
-export * from './core.js';
+export { hasParserExpression, parseDslExpression, resolveDslData, toDslResult, } from './core.js';
 //# sourceMappingURL=index.js.map

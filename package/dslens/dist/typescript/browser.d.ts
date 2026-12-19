@@ -1,4 +1,4 @@
-export * from './core.js';
+export * from './index.js';
 import { type DslCallback } from './core.js';
 /** Opções da fachada assíncrona client-side. */
 export interface ResolveSourceOptions {

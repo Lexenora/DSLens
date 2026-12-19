@@ -164,18 +164,31 @@ export function hasParserExpression(source) {
 }
 /** Resolve sincronamente um path canônico sobre dado estruturado carregado. */
 export function resolveDslData(data, path, callback) {
+    return compileSelector(path, callback)?.(data) ?? null;
+}
+/** Compila uma vez por resolução, antes de iniciar o transporte. @internal */
+export function compileSelector(source, callback) {
     let cursor = 0;
     let filters = 0;
-    let source = path;
     let work = 8_000_000;
     const deadline = Date.now() + 45_000;
     const patterns = new Map();
     let diagnostic = '';
     try {
         const compiled = parsePath();
-        return materialize(evaluateSelector(data, compiled), compiled.mode);
+        return (data) => {
+            try {
+                return materialize(evaluateSelector(data, compiled), compiled.mode);
+            }
+            catch {
+                return fail();
+            }
+        };
     }
     catch {
+        return fail();
+    }
+    function fail() {
         // Nunca encaminhar texto de exceção, expressão ou dados ao observador.
         try {
             callback?.(diagnostic || 'INVALID_PATH select ' + cursor, 'error');

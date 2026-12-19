@@ -46,17 +46,28 @@ var LIMITS = {
   literalLength: 512
 };
 function resolveDslData(data, path, callback) {
+  return compileSelector(path, callback)?.(data) ?? null;
+}
+function compileSelector(source, callback) {
   let cursor = 0;
   let filters = 0;
-  let source = path;
   let work = 8e6;
   const deadline = Date.now() + 45e3;
   const patterns = /* @__PURE__ */ new Map();
   let diagnostic = "";
   try {
     const compiled = parsePath();
-    return materialize(evaluateSelector(data, compiled), compiled.mode);
+    return (data) => {
+      try {
+        return materialize(evaluateSelector(data, compiled), compiled.mode);
+      } catch {
+        return fail();
+      }
+    };
   } catch {
+    return fail();
+  }
+  function fail() {
     try {
       callback?.(diagnostic || "INVALID_PATH select " + cursor, "error");
     } catch {
@@ -124,10 +135,10 @@ function resolveDslData(data, path, callback) {
     if (consume("literal(")) return parseTextPredicate(12 /* Literal */);
     if (consume("token(")) return parseTextPredicate(13 /* Token */);
     expect("@");
-    const path2 = parsePredicatePath();
+    const path = parsePredicatePath();
     const operator = readToken(/^(?:[<>!]=|[<>=])/u);
-    if (!operator) return { kind: 11 /* Exists */, path: path2 };
-    return { kind: 14 /* Compare */, path: path2, operator, value: parseScalar() };
+    if (!operator) return { kind: 11 /* Exists */, path };
+    return { kind: 14 /* Compare */, path, operator, value: parseScalar() };
   }
   function parsePredicatePath() {
     const steps = [];
@@ -188,13 +199,13 @@ function resolveDslData(data, path, callback) {
     const wrapped = direction === 1 /* Name */ || consume("value(");
     if (wrapped) skipSpaces();
     expect("@");
-    const path2 = parsePredicatePath();
+    const path = parsePredicatePath();
     if (wrapped) {
       expect(")");
       skipSpaces();
     }
-    if (direction === 1 /* Name */) namedMember(path2);
-    return { path: path2, direction };
+    if (direction === 1 /* Name */) namedMember(path);
+    return { path, direction };
   }
   function parseIndexOrLegacyFilter() {
     expect("[");

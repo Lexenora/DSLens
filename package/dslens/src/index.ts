@@ -5,4 +5,15 @@
  * Resumo: uso, cópia, modificação e distribuição conforme a MPL-2.0.
  */
 
-export * from './core.js';
+export {
+  hasParserExpression,
+  parseDslExpression,
+  resolveDslData,
+  toDslResult,
+  type DslCallback,
+  type DslEnvReference,
+  type DslError,
+  type DslRequest,
+  type DslResult,
+  type ParsedDslExpression,
+} from './core.js';
