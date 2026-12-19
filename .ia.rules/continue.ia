@@ -490,12 +490,12 @@ autorizacao_codigo=humana|base=8e71824|escopo=implementação e testes locais em
 dependencias=FT-20261214002
 contexto=.ia.rules/state/contexts/FT-20261214001/FT-20261214006.md
 
-FT-20261214007|nome=Seleção, correspondência e projeção (código)|tipo=implementacao_codigo|classe=implementacao_codigo|status=em_andamento|criado_em=2026-12-14T03:58:46.007Z
+FT-20261214007|nome=Seleção, correspondência e projeção (código)|tipo=implementacao_codigo|classe=implementacao_codigo|status=concluido|criado_em=2026-12-14T03:58:46.007Z
 autorizacao_codigo=humana|base=8e71824|escopo=implementação e testes locais em dev
 dependencias=FT-20261214003
 contexto=.ia.rules/state/contexts/FT-20261214001/FT-20261214007.md
 
-FT-20261214008|nome=Rust e interoperabilidade (código)|tipo=implementacao_codigo|classe=implementacao_codigo|status=pendente|criado_em=2026-12-14T03:58:46.008Z
+FT-20261214008|nome=Rust e interoperabilidade (código)|tipo=implementacao_codigo|classe=implementacao_codigo|status=em_andamento|criado_em=2026-12-14T03:58:46.008Z
 autorizacao_codigo=humana|base=8e71824|escopo=implementação e testes locais em dev
 dependencias=FT-20261214004, FT-20261214006, FT-20261214007
 contexto=.ia.rules/state/contexts/FT-20261214001/FT-20261214008.md
@@ -506,4 +506,4 @@ dependencias=FT-20261214005, FT-20261214006 para a qualificação inicial da CI.
 contexto=.ia.rules/state/contexts/FT-20261214001/FT-20261214009.md
 
 CONTINUIDADE=FT-20261214001 adendos 01 e 02, plano em .ia.rules/state/contexts/FT-20261214001/master.md. LocalWorker obrigatório. Push de incrementos seguros e validados em dev. Release patch por recurso validado e minor final após conclusão integral do DSLens. Encadeamento somente após publicação final comprovada.
-PROXIMO=FT-20261214006 aceita nos perfis locais, enviada a dev em 7b1714b. Qualificação global e release pendentes. FT-20261214007 em andamento, retomar pelo último checkpoint do contexto. Integrar as pendências de procedência, plugin e Demos com as FTs de Rust e validação/portal conforme as dependências do plano.
+PROXIMO=FT-20261214006 e FT-20261214007 aceitas nos perfis locais, enviadas a dev em 7b1714b e fc5b24e. Qualificação global e releases pendentes. Retomar FT-20261214008 pelo último checkpoint do contexto. Integrar as pendências de procedência, plugin e Demos com as FTs de Rust e validação/portal conforme as dependências do plano.
