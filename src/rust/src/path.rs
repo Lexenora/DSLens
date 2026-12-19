@@ -5,6 +5,9 @@ mod pattern;
 
 use crate::Failure::{self, Path};
 use serde_json::Value;
+use std::time::{Duration, Instant};
+
+const QUERY_TIMEOUT: Duration = Duration::from_secs(45);
 
 enum Mode {
     Default,
@@ -59,6 +62,7 @@ enum Operator {
 }
 
 pub(crate) struct Selector {
+    deadline: Option<Instant>,
     mode: Mode,
     steps: Vec<Step>,
 }
@@ -370,6 +374,7 @@ impl Parser<'_> {
 
 impl Selector {
     pub(crate) fn parse(input: &str) -> Result<Self, Failure> {
+        let started = Instant::now();
         if input.len() > 8192 || input.encode_utf16().count() > 2048 {
             return Err(Path);
         }
@@ -404,6 +409,59 @@ impl Selector {
         if !parser.rest.is_empty() {
             return Err(Failure::PathAt(parser.position()));
         }
-        Ok(Self { steps, mode })
+        let deadline = (!parser.patterns.is_empty()).then(|| started + QUERY_TIMEOUT);
+        Ok(Self {
+            steps,
+            mode,
+            deadline,
+        })
+    }
+}
+
+#[cfg(test)]
+mod deadline_tests {
+    use super::*;
+    use serde_json::json;
+
+    /// Injeta o vencimento no seletor pronto, sem dormir ou alterar o relógio global.
+    #[test]
+    fn one_deadline_for_json_and_xml() {
+        assert_eq!(QUERY_TIMEOUT.as_millis(), 45000);
+        let mut selector = Selector::parse(r#"all(.v[?(regex(@,"^a",""))])"#).unwrap();
+        assert!(selector.deadline.is_some());
+        let json = json!({"v":["a","b"]});
+        let xml = "<r><v>a</v><v>b</v></r>";
+        assert_eq!(
+            selector.resolve(&json).unwrap().as_deref(),
+            Some(r#"["a"]"#)
+        );
+        assert_eq!(
+            selector.resolve_xml(xml).unwrap().as_deref(),
+            Some(r#"["a"]"#)
+        );
+        selector.deadline = Some(Instant::now());
+        for failed in [
+            selector.resolve(&json),
+            selector.resolve_xml(xml),
+            selector.resolve(&json!({})),
+        ] {
+            assert!(matches!(failed, Err(Failure::SelectTimeout)));
+        }
+        let (status, bytes) = crate::envelope(Err(Failure::SelectTimeout), crate::Trace::default());
+        let reply: Value = serde_json::from_slice(&bytes).unwrap();
+        assert_eq!(status, 1);
+        assert_eq!(reply["error"]["code"], "TIMEOUT");
+        assert_eq!(reply["error"]["stage"], "select");
+        assert!(reply["value"].is_null());
+    }
+
+    #[test]
+    fn plain_selectors_do_not_acquire_a_regex_deadline() {
+        let selector = Selector::parse(".v").unwrap();
+        assert!(selector.deadline.is_none());
+        assert_eq!(
+            selector.resolve(&json!({"v":"a"})).unwrap().as_deref(),
+            Some("a")
+        );
     }
 }

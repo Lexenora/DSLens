@@ -43,12 +43,36 @@ fn compare(actual: &Value, op: &Operator, expected: &Value) -> bool {
 }
 
 struct Budget {
+    deadline: Option<std::time::Instant>,
     nodes: usize,
     work: u64,
     tokens: HashMap<String, HashSet<String>>,
 }
 impl Budget {
+    /// Uma consulta inteira compartilha o prazo criado antes da análise.
+    fn new(selector: &Selector) -> Result<Self, Failure> {
+        let budget = Self {
+            deadline: selector.deadline,
+            nodes: 10_000,
+            work: 8_000_000,
+            tokens: HashMap::new(),
+        };
+        budget.check_time()?;
+        Ok(budget)
+    }
+
+    fn check_time(&self) -> Result<(), Failure> {
+        if self
+            .deadline
+            .is_some_and(|end| std::time::Instant::now() >= end)
+        {
+            return Err(Failure::SelectTimeout);
+        }
+        Ok(())
+    }
+
     fn visit(&mut self) -> Result<(), Failure> {
+        self.check_time()?;
         self.nodes = self.nodes.checked_sub(1).ok_or(Path)?;
         Ok(())
     }
@@ -236,7 +260,12 @@ impl Test {
             },
             Self::Literal(term) => text.is_some_and(|s| s.contains(term)),
             Self::Regex(pattern) => match text {
-                Some(s) => pattern.matches(s, &mut budget.work)?,
+                Some(s) => {
+                    budget.check_time()?;
+                    let matched = pattern.matches(s, &mut budget.work)?;
+                    budget.check_time()?;
+                    matched
+                }
                 None => false,
             },
             Self::Token(term) => match hit {
@@ -367,12 +396,9 @@ fn canonical(value: &Value, depth: u8, budget: &mut Budget) -> Result<Value, Fai
 
 impl Selector {
     pub(crate) fn resolve(&self, data: &Value) -> Result<Option<String>, Failure> {
-        let mut budget = Budget {
-            nodes: 10_000,
-            work: 8_000_000,
-            tokens: HashMap::new(),
-        };
+        let mut budget = Budget::new(self)?;
         let values = select(data, &self.steps, &mut budget)?;
+        budget.check_time()?;
         let result = match self.mode {
             Mode::Count => values.len().to_string(),
             Mode::Exists => (!values.is_empty()).to_string(),
@@ -392,9 +418,24 @@ impl Selector {
                 Some(v) => v.materialize(0, &mut budget)?.to_string(),
             },
         };
+        budget.check_time()?;
         if result.contains(crate::expression::OPEN) {
             return Err(Chain);
         }
         Ok(Some(result))
+    }
+}
+
+#[cfg(test)]
+mod budget_tests {
+    use super::*;
+
+    #[test]
+    fn deadline_persists_between_visits() {
+        let mut budget = Budget::new(&Selector::parse(".a").unwrap()).unwrap();
+        budget.visit().unwrap();
+        budget.deadline = Some(std::time::Instant::now());
+        assert!(matches!(budget.visit(), Err(Failure::SelectTimeout)));
+        assert_eq!(budget.nodes, 9999);
     }
 }

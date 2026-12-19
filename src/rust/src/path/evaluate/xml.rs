@@ -6,7 +6,7 @@ use crate::{
     MAX_INPUT, Resolution,
 };
 use roxmltree::{Document, Node, ParsingOptions};
-use std::collections::{HashMap, HashSet};
+use std::collections::HashSet;
 
 enum Item<'a> {
     Element(Node<'a, 'a>),
@@ -263,6 +263,7 @@ fn select<'a>(
 impl Selector {
     /// Recebe XML explícito, com DTD e resolução externa desativadas pelo parser.
     pub(crate) fn resolve_xml(&self, xml: &str) -> Resolution {
+        let budget = Budget::new(self)?;
         if xml.len() > MAX_INPUT {
             return Err(Parse);
         }
@@ -277,14 +278,11 @@ impl Selector {
             return Err(Parse);
         }
         let mut state = State {
-            budget: Budget {
-                nodes: 10_000,
-                work: 8_000_000,
-                tokens: HashMap::new(),
-            },
+            budget,
             remaining: 8 * MAX_INPUT,
         };
         let items = select(root, &self.steps, &mut state)?;
+        state.budget.check_time()?;
         let result = match self.mode {
             Mode::Count => items.len().to_string(),
             Mode::Exists => (!items.is_empty()).to_string(),
@@ -303,6 +301,7 @@ impl Selector {
                 }
             }
         };
+        state.budget.check_time()?;
         if result.contains(crate::expression::OPEN) {
             return Err(Chain);
         }

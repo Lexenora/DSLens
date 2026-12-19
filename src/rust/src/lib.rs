@@ -34,6 +34,7 @@ enum Failure {
     #[cfg(feature = "http")]
     Cancelled,
     PathAt(usize),
+    SelectTimeout,
     RegexLimit(usize),
     RegexSyntax(usize),
 }
@@ -60,6 +61,7 @@ impl Failure {
                 "fetch",
                 "Transporte indisponível neste perfil.",
             ),
+            Self::SelectTimeout => ("TIMEOUT", "select", "Prazo da consulta excedido."),
             Self::RegexLimit(_) => ("REGEX_LIMIT", "regex", "Limite de trabalho excedido."),
             Self::RegexSyntax(_) => ("INVALID_PATH", "regex", "Padrão ou flags inválidos."),
             #[cfg(feature = "http")]
