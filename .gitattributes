@@ -12,3 +12,4 @@
 
 # Preserva os bytes das fontes externas capturadas pela campanha.
 .ia.rules/state/requests/FT-2026121400[1-5]/request.md -text
+.ia.rules/state/requests/FT-20261214001/adendo-0[12].md -text

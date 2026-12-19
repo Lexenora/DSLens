@@ -42,3 +42,15 @@ Base aprovada do produto em c55c35d, captura e conciliação em ffabea2. O índi
 O módulo oficial de rastreabilidade preparou 30 entradas pendentes (7 + 7 + 7 + 9). A verificação focada comparou IDs, hashes, linhas, marcadores e FT a cada unidade, preservou as 79 entradas anteriores e confirmou os cinco originais contra o commit de captura. O leitor oficial resolveu todos os links do RCF. Foram exercitados em memória o layout legado, o módulo órfão, o link quebrado e a exceção de diretório do DSLens.
 
 O npm test atual passou pela verificação de consumidor e falhou ao procurar test/documentation-policy.test.js. Esse resultado substitui para a suíte a antiga hipótese de TSCONFIG_AUSENTE. O rastreador global continua apontando RCF.md:5 antes e depois. Esses resultados impedem afirmar aceite global do produto. Código, suíte visual completa, qualificação multiplataforma e efeitos remotos continuam pendentes.
+
+## Continuidade autorizada em 19 de dezembro de 2026
+
+Os pedidos desta conversa foram preservados em `.ia.rules/state/requests/FT-20261214001/` como adendo-01.md (SHA-256 0574546f9ae5c0788bc7b5ed5974077d30af17991a9261223f28b377907c9304) e adendo-02.md (SHA-256 0b687d74d06ee675bea683f3f7416b56437539ac2ffd72ff20bc8e8fd094b88f). O segundo explicita o uso obrigatório do LocalWorker. Não há índice de recusas. O inventário remoto continua com as duas issues abertas acima, sem mudança nas datas de atualização, e a mesma main. A fila operacional de dev registra HEAD e seletores. A autorização agora inclui as FTs pendentes do DSLens já normatizadas, os pushes dos incrementos seguros e as releases após validação.
+
+1/4 HEAD passou nos perfis locais. O push da série até 7b1714b avançou dev de c55c35d e acionou Tests 50457948203. Qualificar o pacote e a CI antes do primeiro incremento. Antecipar de FT-20261214009 a correção dos bloqueios do executor necessários à qualificação, preservando os testes de produto e o núcleo gerenciado.
+
+2/4 Concluir FT-20261214007, depois FT-20261214008 (#1). Na integração do DSLens com a API pública do FormulaKit, executar FT-20260810-002, FT-20260809-002 e FT-20260810-003 na ordem normativa, sem editar outra raiz. Convergir as evidências no portal e na validação FT-20261214009 (#2).
+
+3/4 Para cada recurso completo e validado, confirmar versão vigente, pacote, tag, ZIP documental e release remota com incremento patch. O GitHub não listou releases e os dois manifestos indicam 0.0.1. Verificar o registro npm e a sucessão antes de publicar. Incrementos técnicos de um recurso incompleto não geram releases. Após o aceite integral, publicar e conferir o incremento minor final, incluindo convergência da primária e situação das issues.
+
+4/4 Somente após esse marco final, acionar o chat “FormulaKit: Executar prompt com localworker”. Repassar a mesma condição de conclusão e publicação para a transição do FormulaKit ao sitemath. O sitemath encerra a sequência sem novo chat.

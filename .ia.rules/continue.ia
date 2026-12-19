@@ -505,4 +505,5 @@ autorizacao_codigo=humana|base=8e71824|escopo=implementação e testes locais em
 dependencias=FT-20261214005, FT-20261214006, FT-20261214007, FT-20261214008, FT-20260810-003
 contexto=.ia.rules/state/contexts/FT-20261214001/FT-20261214009.md
 
-PROXIMO=FT-20261214006 aceita em dev nos perfis locais. FT-20261214007 em andamento: implementar a negação de predicados de existência e comparação, depois correspondência textual, projeção e paridade. Rust e validação/portal/demo seguem suas dependências do plano.
+CONTINUIDADE=FT-20261214001 adendos 01 e 02, plano em .ia.rules/state/contexts/FT-20261214001/master.md. LocalWorker obrigatório. Push de incrementos seguros e validados em dev. Release patch por recurso validado e minor final após conclusão integral do DSLens. Encadeamento somente após publicação final comprovada.
+PROXIMO=FT-20261214006 aceita nos perfis locais, enviada a dev em 7b1714b. Qualificação global e release pendentes. FT-20261214007 em andamento, retomar pelo último checkpoint do contexto. Integrar as pendências de procedência, plugin e Demos com as FTs de Rust e validação/portal conforme as dependências do plano.
