@@ -8,6 +8,14 @@ Ordem normativa do produto: `./RCF.md` → sub-RCF aplicável → manifesto can�
 
 Aplicam-se `./AGENTS.md` §§0.13, 10–14 e `./.ia.rules/core/contracts.md` CT-1–CT-4. Linguagem normativa segue `./.ia.rules/core/concepts/microconceitos.md` MN-2119, MN-DENS, MN-PRES, MN-REF e MN-VAL.
 
+### 1.1 Idiomas da documentação
+
+Somente o README e o RCF completo (índice e módulos) DEVEM existir em português do Brasil (PT-BR), inglês dos EUA (EN-US) e espanhol (ES). O PT-BR permanece o idioma principal do projeto e a fonte de autoridade nos caminhos originais. A governança está fora deste escopo.
+
+Cada documento DEVE oferecer links diretos para o mesmo documento nos três idiomas, preservando a revisão. No GitHub Pages, a entrada desses documentos DEVE usar EN-US por padrão e respeitar a escolha explícita do leitor. Revisões anteriores à internacionalização preservam os idiomas de origem.
+
+Toda inclusão, alteração ou remoção DEVE atualizar as três edições no mesmo conjunto. A revisão DEVE confirmar equivalência de significado, força normativa, exceções, exemplos e referências. A validação automatizada DEVE rejeitar edições ausentes, órfãs, desatualizadas ou com estrutura, destinos ou exemplos incompatíveis antes da publicação.
+
 ## 2. Finalidade e limites
 
 DSLens é uma especificação implementável e uma família de bibliotecas para resolução declarativa e determinística de valores em dados estruturados. O núcleo DEVE transformar uma expressão DSL e uma origem autorizada em valor textual ou falha normalizada, sem avaliação de código, scraping ou heurística.

@@ -2,9 +2,7 @@ SCHEMA=1
 MACHINE_ID=JEAN-DESKTOP
 DATA_REF=20261214
 CONTRATO=./RCF.md
-FT-20261219001|nome=Contrato trilíngue|tipo=implementacao_normativa|status=em_andamento|criado_em=2026-12-19T12:23:19.001-03:00
-contexto=.ia.rules/state/contexts/FT-20261219001/FT-20261219001.md
-FT-20261219002|nome=Traduções e Pages|tipo=implementacao_codigo|status=pendente|criado_em=2026-12-19T12:23:19.002-03:00
+FT-20261219002|nome=Traduções e Pages|tipo=implementacao_codigo|status=em_andamento|criado_em=2026-12-19T12:23:19.002-03:00
 contexto=.ia.rules/state/contexts/FT-20261219001/FT-20261219002.md
 dependencias=FT-20261219001
 autorizacao_codigo=humana|origem=.ia.rules/state/requests/FT-20261219001/request.md
