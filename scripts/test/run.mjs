@@ -454,6 +454,7 @@ nullish: null
     run('documentation-languages', process.execPath, ['tests/conformance/languages.mjs']);
     run('site:build', process.execPath, ['scripts/site/build.mjs']);
     run('portal', process.execPath, ['tests/conformance/portal.mjs']);
+    run('documentation-zip', process.execPath, ['tests/conformance/documentation-zip.mjs']);
     run('site-integrity', process.execPath, ['tests/conformance/site-integrity.mjs']);
     run('pages-dispatch', process.execPath, ['tests/conformance/pages-dispatch.mjs']);
     run('site-home', process.execPath, ['tests/conformance/home.mjs']);
