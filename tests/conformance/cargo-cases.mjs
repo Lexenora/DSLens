@@ -1,6 +1,6 @@
 /* Origem: https://github.com/Lexenora/DSLens | Autor: JeanCarloEM | MPL-2.0 https://mozilla.org/MPL/2.0/ */
 import assert from 'node:assert/strict';
-import { cargoCases, integrationCases } from '../../scripts/test/cargo-cases.mjs';
+import { cargoCases, cargoReport, integrationCases } from '../../scripts/test/cargo-cases.mjs';
 import { readCases } from '../../scripts/test/cases.mjs';
 
 const steps = ['Test local profile', 'Test HTTP on loopback', 'Test static process adapter']
@@ -65,6 +65,39 @@ for (const [conclusion, result] of [['cancelled', 'CANCEL'], ['timed_out', 'TIME
   assert.equal(cargoCases(beforeAdapter, interrupted).length, 4);
 }
 
+for (const [conclusion, state] of [['cancelled', 'CANCEL'], ['timed_out', 'TIMEOUT']]) {
+  for (const [i, step] of steps.entries()) {
+    const sequence = [...steps.slice(0, i), { ...step, conclusion }, ...steps.slice(i + 1).map(skipped)];
+    const marker = stamp + '##[group]Run ' + commands[i];
+    const previous = log.slice(0, log.indexOf(marker));
+    const interrupted = previous + marker + '\n' + stamp + 'running 2 tests\n' + stamp + 'test read ... ok';
+    const cargoInterruption = { profile: step.name, result: state };
+    for (const sample of [previous, interrupted, interrupted + '\n' + stamp + '##[error]private']) {
+      const report = cargoReport(sample, sequence);
+      assert.deepEqual(report.cargoInterruption, cargoInterruption);
+      assert.deepEqual(report.cargo, i ? output.slice(0, i * 2) : undefined);
+      assert.throws(() => cargoCases(sample, sequence), /CARGO_LOG/u);
+    }
+    const complete = i === 2 ? log : log.split(stamp + '##[group]Run ' + commands[i + 1])[0];
+    assert.deepEqual(cargoReport(complete, sequence), { cargo: output.slice(0, 2 * i + 2), cargoInterruption });
+    if (!i) {
+      const finished = cargoReport(failed, sequence);
+      assert.deepEqual(finished.cargoInterruption, cargoInterruption);
+      assert.equal(finished.cargo[1].result, 'FAIL');
+      const next = log.split(stamp + 'running 0 tests')[0];
+      assert.deepEqual(cargoReport(next + stamp + 'running 1 test\n' + stamp + 'test cut ... ok', sequence).cargo,
+        output.slice(0, 2));
+    }
+    for (const bad of [complete.replace('2 passed', '3 passed'), interrupted + '\n' + marker,
+      interrupted + '\n' + stamp + 'test read ... ok', interrupted + '\n' + stamp + 'test <b> ... ok'])
+      assert.throws(() => cargoReport(bad, sequence), /CARGO_LOG/u);
+    if (i < 2) {
+      assert.throws(() => cargoReport(log, sequence), /CARGO_LOG/u);
+      assert.throws(() => cargoReport(interrupted, sequence.with(i + 1, steps[i + 1])), /CARGO_LOG/u);
+    }
+  }
+}
+
 const revision = 'a'.repeat(40);
 const names = ['20.19.0', '22'].flatMap(node => ['3.11', '3.14'].map(py => 'Node ' + node + ' / Python ' + py));
 const jobs = names.map((name, id) => ({
@@ -93,4 +126,8 @@ for (const fields of [{ run_attempt: 2 }, { name: 'Rust / other' }, { head_sha: 
   await assert.rejects(readCases(page, 19, revision, id => reads.push(id)), /TESTS_JOBS/u);
   assert.equal(reads.length, 5);
 }
+const cut = { ...all[5], steps: [steps[0], { ...steps[1], conclusion: 'cancelled' }, skipped(steps[2])] };
+const partial = await readCases({ total_count: 5, jobs: [...jobs, cut] }, 19, revision, () => beforeAdapter);
+assert.deepEqual(partial[4].cargo, output.slice(0, 4));
+assert.deepEqual(partial[4].cargoInterruption, { profile: steps[1].name, result: 'CANCEL' });
 console.log('CARGO_CASES_OK');

@@ -12,7 +12,7 @@ function check(valid) {
 }
 
 /** Ler somente nomes e desfechos do libtest nos três comandos do workflow. Descartar diagnósticos livres. */
-export function cargoCases(stdout, steps) {
+export function cargoReport(stdout, steps) {
   check(typeof stdout === 'string' && stdout.length <= 262144);
   const lines = stdout.split(/\r?\n/u).map(line =>
     /^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d\.\d{7}Z /u.test(line) ? line.slice(29) : '');
@@ -33,10 +33,11 @@ export function cargoCases(stdout, steps) {
       check(!lines.includes('##[group]Run ' + command));
       break;
     }
-    check(outcome === 'success' || outcome === 'failure');
+    const interrupted = outcome === 'cancelled' || outcome === 'timed_out';
+    check(interrupted || outcome === 'success' || outcome === 'failure');
     const marker = '##[group]Run ' + command;
     const first = lines.indexOf(marker);
-    check(first > previous && first === lines.lastIndexOf(marker));
+    check((first > previous || (interrupted && first < 0)) && first === lines.lastIndexOf(marker));
     previous = first;
     previousStep = position;
     const seen = new Set();
@@ -44,7 +45,9 @@ export function cargoCases(stdout, steps) {
     let expected;
     let passed = 0;
     let failed = 0;
-    for (const line of lines.slice(first + 1)) {
+    let confirmed = records.length;
+    for (const line of first < 0 ? [] : lines.slice(first + 1)) {
+      if (interrupted && line.startsWith('##[error]')) break;
       if (line.startsWith('##[group]Run ')) break;
       if (line.startsWith('running ')) {
         const count = /^running (\d{1,3}) tests?$/u.exec(line);
@@ -56,27 +59,42 @@ export function cargoCases(stdout, steps) {
         check(result && expected === passed + failed && Number(result[2]) === passed &&
           Number(result[3]) === failed && (result[1] === 'ok') === !failed);
         expected = undefined;
+        confirmed = records.length;
       } else if (line.startsWith('test ')) {
         const test = name.exec(line);
-        check(test && expected !== undefined && test[1].length <= 160 && !seen.has(test[1]) && records.length < 512);
+        check(test && expected !== undefined && passed + failed < expected &&
+          test[1].length <= 160 && !seen.has(test[1]) && records.length < 512);
         seen.add(test[1]);
         if (test[2] === 'ok') passed++;
         else failed++;
         records.push({ profile, name: test[1], result: test[2] === 'ok' ? 'PASS' : 'FAIL' });
       }
     }
-    check(expected === undefined && seen.size > 0 && (outcome === 'failure') === Boolean(failed));
-    if (failed) {
+    if (!interrupted) check(expected === undefined && seen.size > 0 && (outcome === 'failure') === Boolean(failed));
+    if (interrupted || failed) {
       for (const [title, invocation] of groups.slice(index + 1)) {
         const later = steps.filter(step => step?.name === title);
-        check(!later.length || (later.length === 1 && later[0].status === 'completed' && later[0].conclusion === 'skipped'));
+        check(!later.length || (later.length === 1 && steps.indexOf(later[0]) > position &&
+          later[0].status === 'completed' && later[0].conclusion === 'skipped'));
         check(!lines.includes('##[group]Run ' + invocation));
+      }
+      if (interrupted) {
+        // Só os blocos que fecharam com totais coerentes contam como casos verificados.
+        const cargoInterruption = { profile, result: labels.get(outcome) };
+        return confirmed ? { cargo: records.slice(0, confirmed), cargoInterruption } : { cargoInterruption };
       }
       break;
     }
     check(suite === suites);
   }
-  return records;
+  return { cargo: records };
+}
+
+/** O leitor que só retorna casos não pode omitir uma interrupção. */
+export function cargoCases(stdout, steps) {
+  const report = cargoReport(stdout, steps);
+  check(!report.cargoInterruption);
+  return report.cargo;
 }
 
 const integrations = [

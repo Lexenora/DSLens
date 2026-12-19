@@ -25,6 +25,7 @@ type Report = {
   installation?: { result: 'PASS'; version: string; files: number; comparison: 'IDENTICAL' | 'DIFFERENT' | 'INCOMPLETE' } |
     { result: 'FAIL' | 'TIMEOUT' | 'CANCEL' | 'SKIP' | 'INCOMPLETE' };
   integrations?: { title: string; result: string; duration?: number }[];
+  cargoInterruption?: { profile: string; result: 'CANCEL' | 'TIMEOUT' };
   cargo?: { profile: string; name: string; result: 'PASS' | 'FAIL' }[];
   stages?: { name: string; profile: string; result?: string; exit?: number; duration?: number; cause?: string }[];
 };
@@ -93,15 +94,22 @@ cases.addEventListener('click', async () => {
       const title = document.createElement('summary');
       if (native.has(item.name)) {
         if (item.stages || item.installation) throw Error('CARGO');
-        const { cargo, integrations } = item;
+        const { cargo, cargoInterruption, integrations } = item;
         const lines: string[] = [];
         let label = 'registro Cargo indisponível';
         if (cargo) {
           if (!cargo.length) throw Error('CARGO');
           const failures = cargo.filter(test => test.result === 'FAIL').length;
-          const partial = new Set(cargo.map(test => test.profile)).size < 3 || failures > 0;
+          const partial = !cargoInterruption && (new Set(cargo.map(test => test.profile)).size < 3 || failures > 0);
           label = cargo.length + ' casos Cargo · falhas ' + failures + (partial ? ' · execução interrompida' : '');
           lines.push(...cargo.map(test => test.result + ' · ' + test.profile + ' · ' + test.name));
+        }
+        if (cargoInterruption) {
+          const { profile, result } = cargoInterruption;
+          const state = result === 'CANCEL' ? 'etapa cancelada' : 'tempo esgotado';
+          if (!cargo) label = 'Nenhum caso Cargo confirmado';
+          label += ' · ' + profile + ' · ' + state;
+          lines.push(result + ' · ' + profile);
         }
         if (integrations) {
           if (integrations.length !== 6) throw Error('INTEGRATIONS');
@@ -120,7 +128,7 @@ cases.addEventListener('click', async () => {
         fragment.append(details);
         continue;
       }
-      if (item.cargo || item.integrations) throw Error('CASES');
+      if (item.cargo || item.cargoInterruption || item.integrations) throw Error('CASES');
       const installed = item.installation;
       let tests = item.stages ? 'npm test · saída ' + item.exit : 'registro indisponível';
       if (item.interruption) {

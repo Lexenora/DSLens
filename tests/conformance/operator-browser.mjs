@@ -72,9 +72,17 @@ async function exercise(scenario) {
   check(find('#report').textContent.includes(partial), 'comparação parcial');
   const native = find('#results details:last-child');
   check(native.querySelector('pre').textContent.includes('PASS · Test local profile · tests::case'), 'cargo');
-  check(native.querySelector('summary').textContent.includes('execução interrompida'), 'interrupção');
-  check(native.querySelector('summary').textContent.includes('falha ou interrupção em C e C++'), 'falha');
-  check(native.querySelector('pre').textContent.includes('FAIL · C e C++ · 3 s'), 'duração');
+  if (scenario === 'interrupted') {
+    check(native.querySelector('summary').textContent.includes('execução interrompida'), 'interrupção');
+    check(native.querySelector('summary').textContent.includes('falha ou interrupção em C e C++'), 'falha');
+  } else {
+    const cancelled = scenario === 'node';
+    check(native.querySelector('summary').textContent.includes('Test HTTP on loopback · ' +
+      (cancelled ? 'etapa cancelada' : 'tempo esgotado')), 'etapa Cargo interrompida');
+    check(native.querySelector('pre').textContent.includes((cancelled ? 'CANCEL' : 'TIMEOUT') +
+      ' · Test HTTP on loopback'), 'estado Cargo');
+  }
+  if (scenario === 'interrupted') check(native.querySelector('pre').textContent.includes('FAIL · C e C++ · 3 s'), 'duração');
   check(native.querySelector('pre').textContent.endsWith('SKIP · Distribuição instalada'), 'etapa não executada');
   find('#refresh').click();
   await wait(() => count === 4 && !find('#refresh').disabled);
@@ -150,8 +158,10 @@ for (const scenario of ['interrupted', 'node', 'rust']) {
       }] })).concat(reads === 2 ? [] : [{ name: 'Rust / ubuntu-latest', id: reads === 3 && scenario === 'rust' ? 9000 : 1238, cargo: [
         { result: 'PASS', profile: 'Test local profile', name: 'tests::case' },
         { result: 'PASS', profile: 'Test HTTP on loopback', name: 'tests::case' },
-      ], integrations: ['CLI e biblioteca', 'Python', 'Node', 'C e C++', 'Processo', 'Distribuição instalada']
-        .map((title, i) => i < 4 ? { title, result: i === 3 ? 'FAIL' : 'PASS', duration: 3000 } : { title, result: 'SKIP' }) }]);
+      ], ...(scenario === 'interrupted' ? {} : {
+        cargoInterruption: { profile: 'Test HTTP on loopback', result: scenario === 'node' ? 'CANCEL' : 'TIMEOUT' },
+      }), integrations: ['CLI e biblioteca', 'Python', 'Node', 'C e C++', 'Processo', 'Distribuição instalada']
+        .map((title, i) => scenario === 'interrupted' && i < 4 ? { title, result: i === 3 ? 'FAIL' : 'PASS', duration: 3000 } : { title, result: 'SKIP' }) }]);
   } });
   try {
     // Apenas no teste, carregar o simulador antes do módulo real sob a mesma política do operador.
