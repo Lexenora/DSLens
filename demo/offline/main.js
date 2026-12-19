@@ -43,8 +43,9 @@ async function render(example, selected) {
       const host = document.createElement('span');
       const slot = document.createElement('span');
       host.dataset.dslensPlugin = '';
+      const request = example.method === 'HEAD' ? ';{"method":"HEAD"}' : '';
       host.dataset.dslensExpression = example.classification === 'live' ? example.command
-        : '$' + '{' + JSON.stringify(source.href) + '}' + example.command;
+        : '$' + '{' + JSON.stringify(source.href) + request + '}' + example.command;
       slot.dataset.dslensResult = '';
       host.append(slot);
       // Exibir o HTML do próprio host como texto, sem interpretar a resposta da fonte.

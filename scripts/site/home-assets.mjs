@@ -43,7 +43,7 @@ export async function sourceBytes(source) {
   if (source === 'site/src/assets/signal.svg')
     return Buffer.from(data.toString('utf8').replaceAll('\r\n', '\n'));
   if (['site/src/index.html', 'site/src/suite.html', 'site/src/ci.html', 'site/src/demos/json.html', 'site/src/demos/github.html',
-    'site/src/demos/pipeline.html', 'site/src/demos/xml.html'].includes(source)) {
+    'site/src/demos/head.html', 'site/src/demos/pipeline.html', 'site/src/demos/xml.html'].includes(source)) {
     const html = data.toString('utf8').replaceAll('\r\n', '\n');
     return Buffer.from(compactHtml(html));
   }

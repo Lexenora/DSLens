@@ -11,7 +11,7 @@ const files = new Map();
 const types = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript',
   '.css': 'text/css', '.svg': 'image/svg+xml', '.json': 'application/json', '.xml': 'application/xml' };
 for (const file of ['index.html', 'ci.html', 'assets/ci.js', 'suite.html', 'assets/suite.js', 'assets/suite.css', 'assets/home.js', 'assets/site.js', 'assets/demo-core.js',
-  'demos/github.html', 'demos/json.html', 'demos/pipeline.html', 'demos/xml.html', 'fixtures/catalog.xml', 'assets/query.js', 'assets/query.css',
+  'demos/github.html', 'demos/json.html', 'demos/head.html', 'demos/pipeline.html', 'demos/xml.html', 'fixtures/catalog.xml', 'assets/query.js', 'assets/query.css',
   'assets/plugin/dslens.browser.min.js', 'assets/plugin/dslens-plugin.browser.min.js',
   'assets/plugin/dslens-plugin.css', 'assets/dslens.browser.min.js', 'assets/site.css', 'assets/signal.svg', 'fixtures/users.json'])
   files.set('/DSLens/' + file, await readFile('site/dist/' + file));
@@ -182,6 +182,25 @@ async function exercise() {
   await active();
   await navigate('index.html#offline-users-json');
   await active();
+  await navigate('index.html');
+  await follow('#offline-head');
+  check(state('Aguardando consulta.') && !output() && find('#selector').value === '.status', 'HEAD sob demanda');
+  submit();
+  await wait(() => done() && output() === '200', 'status HEAD');
+  const metadata = find('#output [data-dslens-plugin]');
+  const expression = '$' + '{' + JSON.stringify(find('#source').href) + ';{"method":"HEAD"}}.status';
+  check(metadata.dataset.dslensExpression === expression &&
+    new DOMParser().parseFromString(find('#markup').textContent, 'text/html')
+      .querySelector('span').dataset.dslensExpression === expression, 'HTML do HEAD');
+  find('#selector').value = '.headers.["content-type"]';
+  submit();
+  await wait(() => done() && output() === 'application/json', 'cabeçalho HEAD');
+  find('#selector').value = '.status';
+  submit();
+  await wait(() => done() && output() === '405', 'status sem repetir como GET');
+  await navigate('index.html');
+  await navigate('demos/head.html#ativos');
+  check(state('Aguardando consulta.') && !output() && find('#selector').value === '.status', 'HEAD sem GET implícito');
   await navigate('index.html');
   await follow('#github-license-live');
   const external = () => frame.contentWindow.performance.getEntriesByType('resource')
@@ -421,6 +440,12 @@ async function exercise() {
   check(!external().length && find('#panel a').pathname === '/DSLens/demo/offline/fixtures/users.json' &&
     find('#panel pre strong') && find('#panel [data-dslens-state="resolved"]'), 'plugin local');
   await navigate('index.html');
+  await navigate('demo/offline/index.html#offline-head');
+  await wait(() => find('#panel [data-dslens-result]')?.textContent === '200', 'HEAD local');
+  check(find('#panel a').pathname.endsWith('/demo/offline/fixtures/users.json') &&
+    find('#panel [data-dslens-plugin]').dataset.dslensExpression.endsWith(';{"method":"HEAD"}}.status') &&
+    !external().length, 'fonte HEAD local');
+  await navigate('index.html');
   await navigate('demo/offline/index.html#github-license-live');
   check(!external().length && !find('#panel [data-dslens-plugin]'), 'fragmento local sem rede');
   find('#github-license-live').click();
@@ -472,6 +497,7 @@ let pending;
 let requests = 0;
 let reads = 0;
 let localReads = 0;
+const heads = [];
 let xmlReads = 0;
 let offlineXmlReads = 0;
 let cancelDelayed;
@@ -505,6 +531,9 @@ const server = createServer(async (req, res) => {
   } else if (req.url === '/release') {
     delayed?.end(files.get('/DSLens/fixtures/users.json'));
     res.end();
+  } else if (req.method === 'HEAD' && ['/DSLens/fixtures/users.json', '/DSLens/demo/offline/fixtures/users.json'].includes(req.url)) {
+    heads.push(req.url);
+    res.writeHead(heads.length === 3 ? 405 : 200, { 'content-type': 'application/json', 'cache-control': 'no-store' }).end();
   } else if (req.url === '/DSLens/fixtures/users.json' && req.method === 'GET' && ++reads === 2) {
     delayed = res;
     arrived();
@@ -568,6 +597,7 @@ try {
   assert.equal(report, 'HOME_BROWSER_OK');
   assert.equal(requests, 2);
   assert.equal(reads, 8);
+  assert.deepEqual(heads, [...Array(3).fill('/DSLens/fixtures/users.json'), '/DSLens/demo/offline/fixtures/users.json']);
   assert.equal(localReads, 5);
   assert.equal(xmlReads, 6);
   assert.equal(offlineXmlReads, 2);

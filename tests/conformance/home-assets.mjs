@@ -38,7 +38,7 @@ export async function measureQueries(site) {
   const size = async path => (await readFile(site + path)).length + 300;
   const shared = (await Promise.all(assets.map(size))).reduce((sum, bytes) => sum + bytes, 0);
   const costs = {};
-  for (const page of ['json', 'github', 'pipeline', 'xml']) {
+  for (const page of ['json', 'github', 'pipeline', 'xml', 'head']) {
     const path = 'demos/' + page + '.html';
     const html = await readFile(site + path, 'utf8');
     const source = (await readFile('site/src/' + path, 'utf8')).replaceAll('\r\n', '\n');
@@ -52,7 +52,9 @@ export async function measureQueries(site) {
     assert.ok(urls.at(-1).index < html.indexOf('</head>'));
     const cold = shared + await size(path);
     // O corpo variável da API pública não faz parte dos ativos do site.
-    const total = cold + (page !== 'github' ? await size(page === 'xml' ? 'fixtures/catalog.xml' : 'fixtures/users.json') : 0);
+    const response = page === 'head' ? 300 : page === 'github' ? 0
+      : await size(page === 'xml' ? 'fixtures/catalog.xml' : 'fixtures/users.json');
+    const total = cold + response;
     const [opening, limit] = page === 'pipeline' ? [41100, 41600] : [40600, 41000];
     assert.ok(cold <= opening && total <= limit, path + ' acima do orçamento ' + cold + '/' + total);
     costs[page] = { cold, total };

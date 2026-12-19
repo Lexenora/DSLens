@@ -7,6 +7,7 @@ const form = find('form')!;
 const selector = find<HTMLInputElement>('#selector')!;
 const transform = find<HTMLSelectElement>('#pipeline');
 const source = find<HTMLAnchorElement>('#source')!;
+const request = source.hasAttribute('data-head') ? ';{"method":"HEAD"}' : '';
 const run = find<HTMLButtonElement>('[type="submit"]')!;
 const cancel = find<HTMLButtonElement>('[type="button"]')!;
 const statusLine = find('#status')!;
@@ -46,8 +47,8 @@ async function execute(plugin: Plugin) {
   const host = document.createElement('span');
   const slot = document.createElement('span');
   host.dataset.dslensPlugin = '';
-  // A origem e o método são fixos. O campo só participa do seletor após o fechamento da fonte.
-  host.dataset.dslensExpression = '$' + '{' + JSON.stringify(source.href) + '}' + selector.value;
+  // Só a página de metadados usa HEAD. O campo fica fora da declaração da fonte.
+  host.dataset.dslensExpression = '$' + '{' + JSON.stringify(source.href) + request + '}' + selector.value;
   slot.dataset.dslensResult = '';
   const pipeline = transform?.value;
   if (pipeline) {
@@ -98,7 +99,7 @@ if (api) {
   run.disabled = false;
   report('Aguardando consulta.');
   // Somente o cenário local conhecido pode executar na abertura, sem ler seletores da URL.
-  if (!transform && source.origin === location.origin) {
+  if (!transform && !request && source.origin === location.origin) {
     if (location.hash === '#ativos' && source.pathname.endsWith('/users.json')) {
       selector.value = 'all(.users[?(@.active = true)].name)';
       void execute(api);

@@ -76,6 +76,7 @@ async function publishVerify() {
     'site/dist/docs/index.html',
     'site/dist/docs/history.json',
     'site/dist/demos/github.html',
+    'site/dist/demos/head.html',
     'site/dist/demos/json.html',
     'site/dist/demos/pipeline.html',
     'site/dist/demos/xml.html',

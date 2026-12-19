@@ -85,8 +85,9 @@ for (const example of examples) {
   if (example.mode === 'source') {
     const xml = example.format === 'xml';
     const live = example.classification === 'live';
-    const path = live ? 'demos/github.html' : xml ? 'demos/xml.html' : 'demos/json.html';
-    const link = './' + path + (live ? '' : xml ? '#titulo' : '#ativos');
+    const metadata = example.method === 'HEAD';
+    const path = metadata ? 'demos/head.html' : live ? 'demos/github.html' : xml ? 'demos/xml.html' : 'demos/json.html';
+    const link = './' + path + (live || metadata ? '' : xml ? '#titulo' : '#ativos');
     assert.ok(html.includes('id="' + example.id + '" href="' + link + '"'));
     const page = await read(path);
     assert.deepEqual([...page.matchAll(/<script[^>]*src="([^"]+)"/gu)].map(match => match[1]), [
@@ -100,9 +101,14 @@ for (const example of examples) {
       assert.ok(!html.includes('api.github.com'));
       continue;
     }
-    assert.ok(page.includes('id="source" href=".' + example.sourceUrl + '"'));
+    if (metadata) {
+      assert.equal(example.command, '.status');
+      assert.ok(page.includes('id="source" data-head href=".' + example.sourceUrl + '"'));
+      assert.ok(page.includes('value=".status"') && page.includes('.headers.["content-type"]'));
+      assert.ok(page.includes("connect-src 'self';"));
+    } else assert.ok(page.includes('id="source" href=".' + example.sourceUrl + '"'));
     if (xml) assert.ok(page.includes('value="' + example.command + '"') && page.includes('.book.@id'));
-    assert.ok(query.includes(example.command) && page.includes("connect-src 'self';"));
+    if (!metadata) assert.ok(query.includes(example.command) && page.includes("connect-src 'self';"));
   } else assert.equal(html.split('href="#' + example.id + '"').length, 2);
   assert.match(example.sourceUrl, /^\.\/fixtures\/[\w-]+\.(?:xml|json|yaml)$/u);
   const bytes = await read(example.sourceUrl);
@@ -183,7 +189,7 @@ for (const offline of [false, true]) {
       'demo/offline/fixtures/users.json', 'demo/offline/fixtures/users.yaml', 'demo/offline/fixtures/catalog.xml',
       'package/dslens/dist/javascript/plugin.js', 'package/dslens/dist/javascript/browser.js',
       'package/dslens/dist/css/dslens-plugin.css',
-    ] : ['index.html', 'ci.html', 'assets/ci.js', 'suite.html', 'assets/suite.js', 'assets/suite.css', 'assets/home.js', 'demos/json.html', 'demos/pipeline.html', 'demos/xml.html', 'fixtures/catalog.xml', 'docs/index.html'];
+    ] : ['index.html', 'ci.html', 'assets/ci.js', 'suite.html', 'assets/suite.js', 'assets/suite.css', 'assets/home.js', 'demos/json.html', 'demos/head.html', 'demos/pipeline.html', 'demos/xml.html', 'fixtures/catalog.xml', 'docs/index.html'];
     for (const path of paths) {
       const response = await request('/' + path + '?test=1');
       assert.equal(response.status, 200, path);

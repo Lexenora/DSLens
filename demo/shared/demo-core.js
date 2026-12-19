@@ -22,6 +22,17 @@ export const DSLENS_DEMO_EXAMPLES = [
     mode: 'source',
   },
   {
+    id: 'offline-head',
+    title: 'Status HTTP com HEAD',
+    classification: 'offline',
+    format: 'json',
+    sourceUrl: './fixtures/users.json',
+    sourceLabel: 'Metadados de users.json',
+    method: 'HEAD',
+    command: '.status',
+    mode: 'source',
+  },
+  {
     id: 'offline-xml-dom',
     title: 'Título em XML local',
     classification: 'offline',

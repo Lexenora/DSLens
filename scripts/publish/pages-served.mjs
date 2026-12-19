@@ -8,7 +8,7 @@ import { gzipSync, gunzipSync } from 'node:zlib';
 const destinations = new Set(['https://dslens.jcem.pro/', 'https://lexenora.github.io/DSLens/']);
 const digest = bytes => createHash('sha256').update(bytes).digest('hex');
 const required = ['index.html', 'docs/index.html', 'docs/history.json', 'manifests/plugin.json',
-  'assets/home.js', 'assets/browser.min.js.map', 'demos/json.html', 'demos/xml.html'];
+  'assets/home.js', 'assets/browser.min.js.map', 'demos/head.html', 'demos/json.html', 'demos/xml.html'];
 
 function validate(revision, files) {
   if (!/^[0-9a-f]{40}$/u.test(revision) || !Array.isArray(files)) throw Error('PAGES_REVISAO');
