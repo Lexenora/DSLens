@@ -65,6 +65,7 @@ try {
   }));
   run('runner-progress', process.execPath, ['tests/conformance/progress.mjs']);
   run('workflow-syntax', process.execPath, ['tests/conformance/workflows.mjs']);
+  run('cargo-cases', process.execPath, ['tests/conformance/cargo-cases.mjs']);
   run('tests-cases', process.execPath, ['tests/conformance/tests-cases.mjs']);
   run('tests-operator', process.execPath, ['tests/conformance/tests-operator.mjs']);
   run('tests-dispatch', process.execPath, ['tests/conformance/tests-dispatch.mjs']);

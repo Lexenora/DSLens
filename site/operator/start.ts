@@ -21,6 +21,7 @@ const explanations = new Map([
 
 type Report = {
   id: number; name: string; execution?: string; exit?: number;
+  cargo?: { profile: string; name: string; result: 'PASS' | 'FAIL' }[];
   stages?: { name: string; profile: string; result: string; exit: number; duration: number; cause: string }[];
 };
 const cases = document.querySelector<HTMLButtonElement>('#cases')!;
@@ -28,6 +29,7 @@ const results = document.querySelector('#results')!;
 const report = document.querySelector('#report')!;
 const panel = document.querySelector<HTMLElement>('section section')!;
 let remaining = 3;
+const native = new Map<string, number>();
 const expected = new Map<string, number>();
 
 function post(route: '/cases' | '/start') {
@@ -46,15 +48,26 @@ cases.addEventListener('click', async () => {
     const reply = await post('/cases');
     if (!reply.ok) throw Error('CASES');
     const records: Report[] = await reply.json();
-    if (!Array.isArray(records) || records.length !== 4) throw Error('CASES');
+    if (!Array.isArray(records) || records.length < 4 || records.length > 10) throw Error('CASES');
     const fragment = document.createDocumentFragment();
-    const pending = new Map(expected);
+    const pending = new Map([...expected, ...native]);
     let available = 0;
     for (const item of records) {
       if (!pending.has(item.name) || pending.get(item.name) !== item.id) throw Error('CASES');
       pending.delete(item.name);
       const details = document.createElement('details');
       const title = document.createElement('summary');
+      if (item.cargo) {
+        if (!native.has(item.name) || !item.cargo.length) throw Error('CARGO');
+        available++;
+        const failures = item.cargo.filter(test => test.result === 'FAIL').length;
+        title.textContent = item.name + ' · ' + item.cargo.length + ' casos Cargo · falhas ' + failures;
+        const body = document.createElement('pre');
+        body.textContent = item.cargo.map(test => test.result + ' · ' + test.profile + ' · ' + test.name).join('\n');
+        details.append(title, body);
+        fragment.append(details);
+        continue;
+      }
       title.textContent = item.name + ' · ' + (item.stages ? 'saída ' + item.exit : 'registro indisponível');
       details.append(title);
       if (item.stages) {
@@ -67,8 +80,9 @@ cases.addEventListener('click', async () => {
       }
       fragment.append(details);
     }
+    if ([...expected.keys()].some(name => pending.has(name))) throw Error('CASES');
     results.replaceChildren(fragment);
-    report.textContent = 'Registros disponíveis em ' + available + ' de 4 perfis.';
+    report.textContent = 'Registros disponíveis em ' + available + ' de ' + records.length + ' perfis consultados.';
   } catch {
     results.replaceChildren();
     report.textContent = 'Registros indisponíveis ou divergentes. Consulte os perfis no GitHub.';
@@ -82,6 +96,7 @@ cases.addEventListener('click', async () => {
 async function progress(id: number) {
   if (refresh.disabled) return;
   refresh.disabled = true;
+  native.clear();
   expected.clear();
   panel.hidden = true;
   status.textContent = 'Consultando a matriz…';
@@ -90,6 +105,7 @@ async function progress(id: number) {
     if (result.event !== 'workflow_dispatch') throw Error('EVENT');
     list.replaceChildren();
     for (const { name, job } of result.rows) {
+      if (name.startsWith('Rust / ') && job) native.set(name, job.id);
       if (name.startsWith('Node ') && job && ['success', 'failure', 'cancelled', 'timed_out', 'skipped'].includes(job.status))
         expected.set(name, job.id);
       const row = document.createElement('li');

@@ -1,6 +1,10 @@
 /* Origem: https://github.com/Lexenora/DSLens | Autor: JeanCarloEM | MPL-2.0 https://mozilla.org/MPL/2.0/ */
 import { sourceBytes } from '../site/home-assets.mjs';
 
+import { cargoCases } from './cargo-cases.mjs';
+
+const rust = ['ubuntu-latest', 'ubuntu-24.04-arm', 'windows-latest', 'windows-11-arm', 'macos-latest', 'macos-26-intel']
+  .map(os => 'Rust / ' + os);
 const profiles = ['20.19.0', '22'].flatMap(node => ['3.11', '3.14'].map(py => 'Node ' + node + ' / Python ' + py));
 let parser;
 
@@ -32,12 +36,12 @@ export async function readCases(page, id, revision, read) {
     if (!Number.isSafeInteger(job?.id) || job.id < 1 || ids.has(job.id) || job.run_id !== id ||
       job.run_attempt !== 1 || job.head_sha !== revision) throw Error('TESTS_JOBS');
     ids.add(job.id);
-    if (!profiles.includes(job.name)) continue;
+    if (!profiles.includes(job.name) && !rust.includes(job.name)) throw Error('TESTS_JOBS');
     if (jobs.has(job.name) || !Array.isArray(job.steps)) throw Error('TESTS_JOBS');
     jobs.set(job.name, job);
   }
-  if (jobs.size !== profiles.length) throw Error('TESTS_JOBS');
-  return Promise.all(profiles.map(async name => {
+  if (!profiles.every(name => jobs.has(name))) throw Error('TESTS_JOBS');
+  const reports = await Promise.all(profiles.map(async name => {
     const job = jobs.get(name);
     const tests = job.steps.filter(step => step?.name === 'Test');
     if (job.status !== 'completed' || tests.length !== 1 || tests[0].status !== 'completed' ||
@@ -48,4 +52,18 @@ export async function readCases(page, id, revision, read) {
       return { id: job.id, name };
     }
   }));
+
+  // A leitura dos quatro registros de npm test termina antes dos lotes de até três perfis nativos.
+  for (let i = 0; i < rust.length; i += 3) {
+    const ready = rust.slice(i, i + 3).filter(name => jobs.get(name)?.status === 'completed');
+    reports.push(...await Promise.all(ready.map(async name => {
+      const job = jobs.get(name);
+      try {
+        return { id: job.id, name, cargo: cargoCases(await read(job.id), job.steps) };
+      } catch {
+        return { id: job.id, name };
+      }
+    })));
+  }
+  return reports;
 }

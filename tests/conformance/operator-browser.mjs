@@ -39,6 +39,7 @@ async function exercise() {
     };
     const names = ['20.19.0', '22'].flatMap(version => ['3.11', '3.14'].map(py => 'Node ' + version + ' / Python ' + py));
     const jobs = names.map((name, i) => ({ ...baseJob, name, id: 1234 + i }));
+    jobs.push({ ...baseJob, id: 1238 });
     return Response.json({ total_count: jobs.length, jobs });
   };
   await import('./start.js');
@@ -56,6 +57,7 @@ async function exercise() {
   find('#cases').click();
   await wait(() => find('#results pre'));
   check(find('#results pre').textContent.includes('CHILD_EXIT') && find('#results details').textContent.includes('1 ms'), 'saída');
+  check(find('#results details:last-child pre').textContent === 'FAIL · Test local profile · tests::case', 'cargo');
   find('#refresh').click();
   await wait(() => find('#status').textContent.includes('divergentes'));
   check(!find('li') && !find('#results pre') && count === 3, 'revisão');
@@ -76,7 +78,9 @@ const { server, url } = await startOperator({ revision, start() {
   return ['20.19.0', '22'].flatMap(version => ['3.11', '3.14'].map(py => 'Node ' + version + ' / Python ' + py))
     .map((name, i) => ({ name, id: 1234 + i, execution: 'example', exit: 1, stages: [{
       name: 'build', result: 'FAIL', exit: 1, duration: 1, cause: 'CHILD_EXIT', profile: 'node',
-    }] }));
+    }] })).concat([{ name: 'Rust / ubuntu-latest', id: 1238, cargo: [
+      { result: 'FAIL', profile: 'Test local profile', name: 'tests::case' },
+    ] }]);
 } });
 try {
   // Apenas no teste, carregar o simulador antes do módulo real sob a mesma política do operador.
