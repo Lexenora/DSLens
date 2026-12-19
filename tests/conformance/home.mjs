@@ -10,7 +10,9 @@ import { compactHtml } from '../../scripts/site/home-assets.mjs';
 import { measureHome, measureQueries } from './home-assets.mjs';
 import { readFile } from 'node:fs/promises';
 import { resolveEcmascriptPolicy } from '../../scripts/build/ecmascript-target.mjs';
+import { sources } from '../../scripts/site/verify.mjs';
 
+assert.ok(!sources.some(([file]) => file.startsWith('site/operator/')));
 const benchmark = 'tests/conformance/query-performance.mjs';
 execFileSync(process.execPath, ['--check', benchmark], { windowsHide: true });
 assert.throws(() => execFileSync(process.execPath, [benchmark], {
@@ -21,7 +23,7 @@ const { target, module } = resolveEcmascriptPolicy(new Date().getUTCFullYear());
 execFileSync(process.execPath, ['node_modules/typescript/bin/tsc', '--target', target, '--module', module,
   '--lib', target + ',DOM', '--moduleResolution', 'Bundler', '--allowJs', '--noEmit', '--strict',
   '--isolatedModules', '--noImplicitOverride', '--noUncheckedIndexedAccess', '--exactOptionalPropertyTypes',
-  '--jsx', 'react', 'site/src/assets/home.ts', 'site/src/assets/ci.ts', 'site/src/assets/suite.ts', 'site/src/assets/query.ts'], { stdio: 'inherit', windowsHide: true });
+  '--jsx', 'react', 'site/src/assets/home.ts', 'site/operator/start.ts', 'site/src/assets/ci.ts', 'site/src/assets/suite.ts', 'site/src/assets/query.ts'], { stdio: 'inherit', windowsHide: true });
 for (const tag of ['pre', 'textarea', 'script', 'style', 'template']) {
   const literal = '<' + tag + ' class="sample">\n  x = 1;\n</' + tag + '>';
   assert.equal(compactHtml('  ' + literal), literal);

@@ -262,4 +262,4 @@ function mount() {
   }
 }
 
-if (typeof document !== 'undefined') mount();
+if (typeof document !== 'undefined' && document.querySelector('#read')) mount();

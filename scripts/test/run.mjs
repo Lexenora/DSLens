@@ -65,6 +65,7 @@ try {
   }));
   run('runner-progress', process.execPath, ['tests/conformance/progress.mjs']);
   run('workflow-syntax', process.execPath, ['tests/conformance/workflows.mjs']);
+  run('tests-operator', process.execPath, ['tests/conformance/tests-operator.mjs']);
   run('tests-dispatch', process.execPath, ['tests/conformance/tests-dispatch.mjs']);
   run('typecheck', process.execPath, ['scripts/build/typecheck.mjs']);
   run('build', process.execPath, ['scripts/build/build.mjs']);
@@ -101,6 +102,7 @@ try {
   ]);
   run('powershell-http-head', process.execPath, ['tests/conformance/head-http-powershell.mjs']);
   if (browser) {
+    run('browser-http-operator', process.execPath, ['tests/conformance/operator-browser.mjs']);
     run('browser-http-head-cors', process.execPath, ['tests/conformance/head-http-browser.mjs']);
   }
   run(

@@ -1,0 +1,37 @@
+<!-- Origem: https://github.com/Lexenora/DSLens | Autor: JeanCarloEM | MPL-2.0 https://mozilla.org/MPL/2.0/ -->
+<!doctype html>
+<html lang="pt-BR">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Executar Tests em dev · DSLens</title>
+    <link rel="stylesheet" href="./suite.css" />
+    <script type="module" src="./start.js"></script>
+  </head>
+  <body>
+    <header>
+      <strong>DSLens · Operador local</strong>
+      <nav><a href="https://github.com/Lexenora/DSLens/actions/workflows/tests.yml?query=branch%3Adev"
+        target="_blank" rel="noopener noreferrer">Histórico no GitHub (nova aba)</a></nav>
+    </header>
+    <main>
+      <h1>Executar Tests em dev</h1>
+      <p>Confira a revisão remota de Lexenora/DSLens antes de confirmar.</p>
+      <pre id="revision">REVISION_SHA</pre>
+      <p>Esta ação usa sua sessão do GitHub CLI para iniciar a matriz no GitHub Actions.
+        O link local vale por cinco minutos e permite uma solicitação. Fechar a página não cancela os testes.</p>
+      <button id="start" type="button" disabled>Executar suíte no GitHub</button>
+      <noscript>Ative o JavaScript para usar o operador local.</noscript>
+      <p id="message" role="status">Abra o endereço privado exibido no terminal.</p>
+      <p><a id="attempt" hidden target="_blank" rel="noopener noreferrer"></a></p>
+      <section hidden aria-labelledby="title">
+        <h2 id="title">Progresso por perfil</h2>
+        <p>Consulta pública da primeira tentativa. Abra os registros no GitHub para ver a saída dos testes.</p>
+        <button id="refresh" type="button">Atualizar progresso</button>
+        <p id="status" role="status"></p>
+        <ol></ol>
+      </section>
+    </main>
+    <footer>DSLens · JeanCarloEM · MPL-2.0</footer>
+  </body>
+</html>

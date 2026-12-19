@@ -1,0 +1,107 @@
+/* Origem: https://github.com/Lexenora/DSLens | Autor: JeanCarloEM | MPL-2.0 https://mozilla.org/MPL/2.0/ */
+import assert from 'node:assert/strict';
+import { execFile } from 'node:child_process';
+import { mkdtemp, realpath, rm } from 'node:fs/promises';
+import { join, resolve } from 'node:path';
+import { promisify } from 'node:util';
+import { startOperator } from '../../scripts/test/operator.mjs';
+
+async function exercise() {
+  const find = selector => document.querySelector(selector);
+  const check = (ok, name) => { if (!ok) throw Error(name); };
+  const wait = async predicate => {
+    for (let i = 0; i < 250; i++) {
+      if (predicate()) return;
+      await new Promise(done => setTimeout(done, 20));
+    }
+    throw Error('timeout');
+  };
+  const original = window.fetch;
+  let count = 0;
+  const base = 'https://api.github.com/repos/Lexenora/DSLens/actions/runs/123/attempts/1';
+  const revision = 'a'.repeat(40);
+  const run = {
+    id: 123, run_attempt: 1, repository: { full_name: 'Lexenora/DSLens' }, name: 'Tests',
+    path: '.github/workflows/tests.yml', head_branch: 'dev', event: 'workflow_dispatch', head_sha: revision,
+    created_at: '2026-12-19T00:00:00Z', status: 'in_progress', conclusion: null,
+  };
+  window.fetch = async (url, options) => {
+    if (url === '/start' || url === '/report') return original(url, options);
+    check(options.credentials === 'omit' && !options.headers && options.method === 'GET', 'credenciais');
+    count++;
+    if (url === base + '?exclude_pull_requests=true')
+      return Response.json(count === 1 ? run : { ...run, head_sha: 'b'.repeat(40) });
+    check(url === base + '/jobs?per_page=100', 'rota');
+    return Response.json({ total_count: 1, jobs: [{
+      id: 1234, name: 'Rust / ubuntu-latest', run_id: 123, run_attempt: 1, head_sha: revision,
+      status: 'completed', conclusion: 'failure',
+      steps: [{ name: '<b>Test</b>', number: 1, status: 'completed', conclusion: 'failure' }],
+    }] });
+  };
+  await import('./start.js');
+  const start = find('#start');
+  check(!location.hash && !start.disabled && count === 0, 'abertura');
+  start.click();
+  start.click();
+  await wait(() => find('li'));
+  check(start.disabled && find('#attempt').href.endsWith('/runs/123/attempts/1'), 'tentativa');
+  check(find('#status').textContent.includes('in_progress') && count === 2, 'progresso');
+  check(find('li pre').textContent === '<b>Test</b> · failure' && !find('li b'), 'falha em texto');
+  check(find('li a').href.endsWith('/runs/123/job/1234'), 'registro');
+  check(document.documentElement.scrollWidth <= document.documentElement.clientWidth, 'largura');
+  find('#refresh').click();
+  await wait(() => find('#status').textContent.includes('divergentes'));
+  check(!find('li') && count === 3, 'revisão');
+  return 'OPERATOR_BROWSER_OK';
+}
+
+const root = resolve('.runtime');
+assert.equal(await realpath(root), root);
+const profile = await mkdtemp(join(root, 'chrome-operator-'));
+let starts = 0;
+const revision = 'a'.repeat(40);
+const { server, url } = await startOperator({ revision, start() {
+  starts++;
+  return { id: 123, attempt: 1, revision, verified: true };
+} });
+try {
+  // Apenas no teste, carregar o simulador antes do módulo real sob a mesma política do operador.
+  const [handle] = server.listeners('request');
+  server.removeListener('request', handle);
+  let report;
+  let pending;
+  server.on('request', async (req, res) => {
+    if (req.url === '/check.js') {
+      res.writeHead(200, { 'Content-Type': 'text/javascript' }).end(
+        "const hold=document.createElement('script');hold.src='/hold.js';document.head.append(hold);" +
+        'const report=await (' + exercise.toString() + ')().catch(e=>e.message);' +
+        'await fetch("/report",{method:"POST",body:report})');
+      return;
+    }
+    if (req.url === '/hold.js' && !report) { pending = res; return; }
+    if (req.url === '/report') {
+      report = '';
+      for await (const data of req) report += data;
+      res.end();
+      pending?.writeHead(200, { 'Content-Type': 'text/javascript' }).end();
+      return;
+    }
+    if (req.url === '/') {
+      const end = res.end.bind(res);
+      res.end = html => end(html.toString().replace('./start.js', './check.js'));
+    }
+    await handle(req, res);
+  });
+  await promisify(execFile)(process.env.DSLENS_BROWSER_EXECUTABLE, [
+    '--headless', '--dump-dom', '--no-first-run', '--disable-extensions', '--disable-sync',
+    '--disable-background-networking', '--no-proxy-server', '--user-data-dir=' + profile,
+    '--host-resolver-rules=MAP * ~NOTFOUND, EXCLUDE 127.0.0.1', '--window-size=320,850', url,
+  ], { timeout: 30000, windowsHide: true }).catch(() => { throw Error('OPERATOR_CHROME'); });
+  assert.equal(report, 'OPERATOR_BROWSER_OK');
+  assert.equal(starts, 1);
+  console.log(report);
+} finally {
+  server.closeAllConnections();
+  server.close();
+  await rm(profile, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 });
+}
