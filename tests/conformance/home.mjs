@@ -60,15 +60,19 @@ assert.doesNotMatch(query, /resolveDslData|resolveParserExpression|innerHTML|eva
 assert.match(query, /\.process\(/u);
 const panel = await read('assets/site.js');
 assert.deepEqual([...panel.matchAll(/from\s*"([^"]+)"/gu)].map(match => match[1]).sort(),
-  ['./demo-core.js', './dslens.browser.min.js']);
+  ['./demo-core.js']);
+assert.doesNotMatch(main + panel, /dslens\.browser|DOMParser|resolveDslData|resolveParserExpression/u);
+assert.deepEqual(await readFile(site + 'assets/dslens.browser.min.js'),
+  await readFile('package/dslens/dist/javascript/browser.min.js'));
 assert.doesNotMatch(panel, /innerHTML|outerHTML|insertAdjacentHTML|dangerouslySetInnerHTML/u);
 const moduleBytes = await readFile(site + 'assets/demo-core.js');
 const { DSLENS_DEMO_EXAMPLES: examples } = await import('data:text/javascript;base64,' + moduleBytes.toString('base64'));
 for (const example of examples) {
-  if (example.format === 'json') {
+  if (example.mode === 'source') {
+    const xml = example.format === 'xml';
     const live = example.classification === 'live';
-    const path = live ? 'demos/github.html' : 'demos/json.html';
-    const link = './' + path + (live ? '' : '#ativos');
+    const path = live ? 'demos/github.html' : xml ? 'demos/xml.html' : 'demos/json.html';
+    const link = './' + path + (live ? '' : xml ? '#titulo' : '#ativos');
     assert.ok(html.includes('id="' + example.id + '" href="' + link + '"'));
     const page = await read(path);
     assert.deepEqual([...page.matchAll(/<script[^>]*src="([^"]+)"/gu)].map(match => match[1]), [
@@ -82,24 +86,25 @@ for (const example of examples) {
       assert.ok(!html.includes('api.github.com'));
       continue;
     }
+    assert.ok(page.includes('id="source" href=".' + example.sourceUrl + '"'));
+    if (xml) assert.ok(page.includes('value="' + example.command + '"') && page.includes('.book.@id'));
     assert.ok(query.includes(example.command) && page.includes("connect-src 'self';"));
   } else assert.equal(html.split('href="#' + example.id + '"').length, 2);
   assert.match(example.sourceUrl, /^\.\/fixtures\/[\w-]+\.(?:xml|json|yaml)$/u);
   const bytes = await read(example.sourceUrl);
   assert.ok(bytes.trim());
-  if (example.format === 'json') {
+  if (['json', 'xml'].includes(example.format)) {
     assert.equal(example.mode, 'source');
     assert.ok(!('data' in example));
     assert.deepEqual(await readFile(site + example.sourceUrl), await readFile('demo/offline/' + example.sourceUrl));
-    assert.equal(JSON.parse(bytes).users.length, 3);
+    if (example.format === 'json') assert.equal(JSON.parse(bytes).users.length, 3);
   }
-  if (example.format === 'xml') assert.equal(bytes.trim(), example.data);
 }
 const { cold, total } = await measureHome(site);
 const literals = text => text.match(/<pre>[\s\S]*?<\/pre>/gu);
 assert.deepEqual(literals(html), literals((await readFile('site/src/index.html', 'utf8')).replaceAll('\r\n', '\n')));
 const local = await readFile('demo/offline/main.js', 'utf8');
-assert.doesNotMatch(local, /innerHTML|insertAdjacentHTML|resolveParserExpression/u);
+assert.doesNotMatch(local + moduleBytes.toString(), /innerHTML|insertAdjacentHTML|resolveParserExpression|resolveDslData|DOMParser|<catalog/u);
 assert.match(local, /await processHost\(host\)/u);
 // Os arquivos .js da demo são módulos do navegador, embora a raiz npm seja CommonJS.
 assert.match(await readFile('demo/offline/index.html', 'utf8'), /<script type="module" src="\.\/main\.js">/u);
@@ -126,13 +131,14 @@ for (const offline of [false, true]) {
       'demo/offline/fixtures/users.json', 'demo/offline/fixtures/users.yaml', 'demo/offline/fixtures/catalog.xml',
       'package/dslens/dist/javascript/plugin.js', 'package/dslens/dist/javascript/browser.js',
       'package/dslens/dist/css/dslens-plugin.css',
-    ] : ['index.html', 'assets/home.js', 'demos/json.html', 'demos/pipeline.html', 'docs/index.html'];
+    ] : ['index.html', 'assets/home.js', 'demos/json.html', 'demos/pipeline.html', 'demos/xml.html', 'fixtures/catalog.xml', 'docs/index.html'];
     for (const path of paths) {
       const response = await request('/' + path + '?test=1');
       assert.equal(response.status, 200, path);
       const bytes = await readFile((offline ? '' : 'site/dist/') + path);
       assert.deepEqual(Buffer.from(await response.arrayBuffer()), bytes);
       if (path.endsWith('.js')) assert.match(response.headers.get('content-type'), /^text\/javascript/u);
+      if (path.endsWith('.xml')) assert.match(response.headers.get('content-type'), /^application\/xml;/u);
       const head = await request('/' + path, 'HEAD');
       assert.equal(head.status, 200);
       assert.equal(head.headers.get('content-length'), String(bytes.length));
@@ -150,4 +156,6 @@ for (const offline of [false, true]) {
 const original = await readFile('demo/shared/demo-core.js');
 const catalog = await import('data:text/javascript;base64,' + original.toString('base64'));
 assert.deepEqual(examples, catalog.DSLENS_DEMO_EXAMPLES);
+for (const item of examples.filter(x => x.mode === 'source'))
+  await assert.rejects(catalog.runDslensDemoExample(item), /DEMO_PLUGIN_REQUIRED/u);
 console.log('HOME_OK', examples.length, cold, total);

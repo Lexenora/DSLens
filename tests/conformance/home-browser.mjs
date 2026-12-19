@@ -9,15 +9,15 @@ import { promisify } from 'node:util';
 
 const files = new Map();
 const types = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript',
-  '.css': 'text/css', '.svg': 'image/svg+xml', '.json': 'application/json' };
+  '.css': 'text/css', '.svg': 'image/svg+xml', '.json': 'application/json', '.xml': 'application/xml' };
 for (const file of ['index.html', 'assets/home.js', 'assets/site.js', 'assets/demo-core.js',
-  'demos/github.html', 'demos/json.html', 'demos/pipeline.html', 'assets/query.js', 'assets/query.css',
+  'demos/github.html', 'demos/json.html', 'demos/pipeline.html', 'demos/xml.html', 'fixtures/catalog.xml', 'assets/query.js', 'assets/query.css',
   'assets/plugin/dslens.browser.min.js', 'assets/plugin/dslens-plugin.browser.min.js',
   'assets/plugin/dslens-plugin.css', 'assets/dslens.browser.min.js', 'assets/site.css', 'assets/signal.svg', 'fixtures/users.json'])
   files.set('/DSLens/' + file, await readFile('site/dist/' + file));
 
 for (const file of ['demo/offline/index.html', 'demo/offline/main.js', 'demo/offline/style.css',
-  'demo/offline/fixtures/users.json', 'demo/shared/demo-core.js', 'package/dslens/dist/css/dslens-plugin.css',
+  'demo/offline/fixtures/users.json', 'demo/offline/fixtures/catalog.xml', 'demo/shared/demo-core.js', 'package/dslens/dist/css/dslens-plugin.css',
   'package/dslens/dist/javascript/plugin.js', 'package/dslens/dist/javascript/browser.js'])
   files.set('/DSLens/' + file, await readFile(file));
 
@@ -54,7 +54,7 @@ async function exercise() {
   }
   const initial = frame.contentWindow.performance.getEntriesByType('resource');
   check(!initial.some(r => /\/(?:site|demo-core|dslens.browser.min)\.js|api\.github/u.test(r.name)), 'carga inicial');
-  const select = () => find('[href="#offline-xml-dom"]').click();
+  const select = () => find('[href="#yaml-documental"]').click();
   select();
   await wait(() => find('#panel a')?.textContent === 'Recarregar a página', 'falha');
   check(page().activeElement === find('#panel') && !find('#panel').hasAttribute('aria-busy'), 'foco');
@@ -63,20 +63,17 @@ async function exercise() {
   await recovered;
   await wait(() => !!find('#panel pre:last-of-type code'), 'recuperação');
   const result = () => JSON.parse(find('#panel pre:last-of-type code').textContent);
-  check(result().id === 'offline-xml-dom' && result().result === 'Ana', 'XML recuperado');
+  check(result().id === 'yaml-documental' && result().result === null, 'YAML recuperado');
   find('[href="#yaml-documental"]').click();
   await wait(() => find('#panel pre:last-of-type code') && result().id === 'yaml-documental', 'YAML');
   check(result().status === 'source-incompatible' && result().result === null, 'limite YAML');
   check(find('#panel a').pathname === '/DSLens/fixtures/users.yaml', 'fonte YAML');
   find('[href="#yaml-documental"]').click();
-  find('[href="#offline-xml-dom"]').click();
-  await wait(() => !!find('#panel pre:last-of-type code'), 'troca');
-  check(result().id === 'offline-xml-dom' && result().result === 'Ana', 'última seleção');
-  check(find('#panel pre:first-of-type code').textContent === result().command, 'expressão XML');
-  check(find('#panel a').pathname === '/DSLens/fixtures/catalog.xml', 'fonte XML');
+  await wait(() => !!find('#panel pre:last-of-type code'), 'nova seleção');
+  check(find('#panel pre:first-of-type code').textContent === result().command, 'expressão documental');
   check(page().querySelectorAll('[aria-current]').length === 1, 'seleção');
   check(!frame.contentWindow.performance.getEntriesByType('resource')
-    .some(r => r.name.includes('/assets/plugin/')), 'plugin antecipado');
+    .some(r => r.name.includes('/assets/plugin/') || r.name.endsWith('/dslens.browser.min.js')), 'plugin antecipado');
   const opened = new Promise(done => frame.addEventListener('load', done, { once: true }));
   find('a[href="./demos/json.html"]').click();
   await opened;
@@ -124,6 +121,7 @@ async function exercise() {
     const before = page();
     frame.src = '/DSLens/' + path;
     const destination = path === 'index.html#offline-users-json' ? 'demos/json.html#ativos'
+      : path === 'index.html#offline-xml-dom' ? 'demos/xml.html#titulo'
       : path === 'index.html#github-license-live' ? 'demos/github.html' : path;
     await wait(() => page() !== before && page()?.readyState === 'complete' &&
       page().location.pathname + page().location.hash === '/DSLens/' + destination, path);
@@ -138,6 +136,36 @@ async function exercise() {
     check(output() === '["Ana","Carla"]' && find('#source').pathname === '/DSLens/fixtures/users.json', 'ativos locais');
     check(find('#selector').value === 'all(.users[?(@.active = true)].name)', 'seletor de ativos');
   };
+  const title = async () => {
+    await wait(() => find('#status') && done(), 'título XML');
+    const source = find('#source');
+    const host = find('#output [data-dslens-plugin]');
+    check(output() === 'Ana' && source.pathname === '/DSLens/fixtures/catalog.xml' &&
+      find('#selector').value === '.book.title.text()', 'fonte XML');
+    check(host?.dataset.dslensState === 'resolved' &&
+      host.dataset.dslensExpression === '$' + '{' + JSON.stringify(source.href) + '}.book.title.text()' &&
+      find('#markup').textContent.includes(source.href), 'plugin e HTML do XML');
+  };
+  await navigate('index.html');
+  await follow('#offline-xml-dom');
+  await title();
+  find('#selector').value = '.book.@id';
+  submit();
+  await wait(() => done() && output() === 'b1', 'atributo XML');
+  find('#selector').value = '.book.title.text()';
+  submit();
+  await wait(() => done() && output() === '<b>Lua</b>', 'XML variável');
+  check(!find('#output b'), 'XML sem marcação');
+  submit();
+  await wait(() => state('Confira o seletor e a fonte.'), 'recusa de DTD');
+  check(output() === 'DSLENS_PLUGIN_RESOLVE_RESOLUTION_FAILED', 'diagnóstico XML');
+  submit();
+  await title();
+  await navigate('index.html#offline-xml-dom');
+  await title();
+  await navigate('index.html');
+  await navigate('demos/xml.html#ativos');
+  check(state('Aguardando consulta.') && !output(), 'fragmento JSON não autoriza XML');
   await navigate('index.html');
   await follow('#offline-users-json');
   await active();
@@ -216,7 +244,12 @@ async function exercise() {
   check(!find('#panel [data-dslens-plugin]') && find('#panel a').pathname.endsWith('/users.yaml') &&
     page().activeElement === find('#panel'), 'foco e limite documental');
   find('#offline-xml-dom').click();
-  await wait(() => find('#panel pre:last-of-type')?.textContent === 'Ana', 'XML local');
+  await wait(() => find('#panel [data-dslens-result]')?.textContent === 'Ana', 'XML local');
+  check(find('#panel a').pathname === '/DSLens/demo/offline/fixtures/catalog.xml' &&
+    find('#panel pre strong') && find('#panel [data-dslens-state="resolved"]'), 'plugin XML local');
+  find('#offline-xml-dom').click();
+  await wait(() => find('#panel [data-dslens-result]')?.textContent === '<b>Lua</b>', 'XML local variável');
+  check(!find('#panel b'), 'XML local como texto');
   find('#offline-users-json').click();
   await wait(() => find('#panel [data-dslens-result]')?.textContent === '["Ana","Carla"]', 'retomada local');
   find('#offline-users-json').click();
@@ -230,6 +263,8 @@ let pending;
 let requests = 0;
 let reads = 0;
 let localReads = 0;
+let xmlReads = 0;
+let offlineXmlReads = 0;
 let localDelayed;
 let localArrived;
 const localWaiting = new Promise(done => { localArrived = done; });
@@ -276,6 +311,14 @@ const server = createServer(async (req, res) => {
         : files.get(req.url);
       res.writeHead(200, { 'content-type': 'application/json', 'cache-control': 'no-store' }).end(body);
     }
+  } else if (req.method === 'GET' && ['/DSLens/fixtures/catalog.xml',
+    '/DSLens/demo/offline/fixtures/catalog.xml'].includes(req.url)) {
+    const online = req.url === '/DSLens/fixtures/catalog.xml';
+    const count = online ? ++xmlReads : ++offlineXmlReads;
+    const variable = '<catalog><book><title><![CDATA[<b>Lua</b>]]></title></book></catalog>';
+    const data = count === (online ? 3 : 2) ? variable
+      : online && count === 4 ? '<!DOCTYPE catalog><catalog/>' : files.get(req.url);
+    res.writeHead(200, { 'content-type': 'application/xml; charset=utf-8', 'cache-control': 'no-store' }).end(data);
   } else if (files.has(req.url)) res.writeHead(200, {
     'content-type': types[extname(req.url)], 'cache-control': 'no-store',
   }).end(files.get(req.url));
@@ -297,6 +340,8 @@ try {
   assert.equal(requests, 2);
   assert.equal(reads, 8);
   assert.equal(localReads, 4);
+  assert.equal(xmlReads, 6);
+  assert.equal(offlineXmlReads, 2);
   console.log(report);
 } finally {
   server.closeAllConnections();

@@ -397,7 +397,7 @@ Para usar la [demo local](../../../demo/offline/index.html), ejecuta `npm run bu
 Al abrir la demo, el plugin ESM consulta el JSON local para obtener los usuarios activos. El catálogo [demo/shared/demo-core.js](../../../demo/shared/demo-core.js) también alimenta el sitio generado por `npm run site:build`. En ese sitio, usa `demos/json.html` para editar un selector o `demos/github.html` para consultar la licencia.
 
 - `live` consulta `https://api.github.com/repos/Lexenora/DSLens` solo tras una acción del visitante. Abrir el enlace antiguo de la licencia no inicia la solicitud.
-- `offline` usa datos versionados en [demo/offline/fixtures](../../../demo/offline/fixtures). El plugin lee `users.json` por HTTP local. El ejemplo XML todavía ejecuta el selector directamente sobre el DOM.
+- `offline` usa datos versionados en [demo/offline/fixtures](../../../demo/offline/fixtures). El plugin lee `users.json` y `catalog.xml` por HTTP local. Use `.book.title.text()` para leer el título y `.book.@id` para consultar el atributo.
 - `documental` explica la limitación de YAML en el navegador sin simular una respuesta.
 
 Las consultas del plugin muestran la fuente, el HTML ejecutado y el resultado o diagnóstico. Selecciona otro ejemplo en la demo local para cancelar una consulta en curso.

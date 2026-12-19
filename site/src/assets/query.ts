@@ -91,8 +91,13 @@ if (api) {
   run.disabled = false;
   statusLine.textContent = 'Aguardando consulta.';
   // Somente o cenário local conhecido pode executar na abertura, sem ler seletores da URL.
-  if (!transform && source.origin === location.origin && location.hash === '#ativos') {
-    selector.value = 'all(.users[?(@.active = true)].name)';
-    void execute(api);
+  if (!transform && source.origin === location.origin) {
+    if (location.hash === '#ativos' && source.pathname.endsWith('/users.json')) {
+      selector.value = 'all(.users[?(@.active = true)].name)';
+      void execute(api);
+    } else if (location.hash === '#titulo' && source.pathname.endsWith('/catalog.xml')) {
+      selector.value = '.book.title.text()';
+      void execute(api);
+    }
   }
 }

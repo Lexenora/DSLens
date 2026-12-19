@@ -1,6 +1,5 @@
 /* Origem: https://github.com/jcempro/DSLens | Autor: JeanCarloEM | MPL-2.0 https://mozilla.org/MPL/2.0/ */
 import { DSLENS_DEMO_EXAMPLES as examples, runDslensDemoExample } from '../shared/demo-core.js';
-import { resolveDslData } from '../../package/dslens/dist/javascript/browser.js';
 import { process as processHost, dispose } from '../../package/dslens/dist/javascript/plugin.js';
 
 const list = document.querySelector('#examples');
@@ -62,14 +61,11 @@ async function render(example, selected) {
       }
     } else {
       code.textContent = example.command;
-      const report = await runDslensDemoExample(example, { resolveDslData });
+      const report = await runDslensDemoExample(example);
       if (revision !== token) return;
-      if (report.status !== 'completed') {
-        status.textContent = report.note ?? report.status;
-        output.remove();
-        return;
-      }
-      output.textContent = report.result;
+      status.textContent = report.note;
+      output.remove();
+      return;
     }
     status.textContent = 'Consulta concluída em ' + Math.round(performance.now() - started) + ' ms.';
   } catch {

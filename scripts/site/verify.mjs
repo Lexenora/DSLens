@@ -7,7 +7,7 @@ import { sourceBytes } from './home-assets.mjs';
 
 export { sourceBytes };
 
-// O núcleo global tem nome parecido com o módulo ESM da Home, mas bytes e contrato distintos.
+// O núcleo global tem nome parecido com o módulo ESM distribuído, mas bytes e contrato distintos.
 const plugin = [
   ['plugin-global-core-min', 'javascript/dslens.browser.min.js'],
   ['plugin-global-plugin-min', 'javascript/dslens-plugin.browser.min.js'],
@@ -20,6 +20,7 @@ const plugin = [
 export const sources = [
   ['site/src/demos/github.html', 'demos/github.html'],
   ['site/src/demos/pipeline.html', 'demos/pipeline.html'],
+  ['site/src/demos/xml.html', 'demos/xml.html'],
   ['site/src/demos/json.html', 'demos/json.html'],
   ['site/src/assets/query.ts', 'assets/query.js'],
   ['site/src/assets/query.scss', 'assets/query.css'],

@@ -17,7 +17,7 @@ async function openExample(link: HTMLAnchorElement, selected: boolean) {
     // Iniciar as dependências no mesmo ciclo da seleção, sem fetch antecipado na Home.
     const [{ render }] = await Promise.all([
       import('./site.js'),
-      ...['./demo-core.js', './dslens.browser.min.js'].map(path => import(path)),
+      import('./demo-core.js'),
     ]);
     if (token !== current) return;
     const content = await render(link.hash.slice(1));

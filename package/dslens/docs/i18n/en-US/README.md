@@ -397,7 +397,7 @@ To use the [local demo](../../../demo/offline/index.html), run `npm run build:ds
 On startup, the ESM plugin queries the local JSON file for active users. The [demo/shared/demo-core.js](../../../demo/shared/demo-core.js) catalog also supplies the site built by `npm run site:build`. On that site, use `demos/json.html` to edit a selector or `demos/github.html` to look up the license.
 
 - `live` queries `https://api.github.com/repos/Lexenora/DSLens` only after a visitor takes action. Opening the old license link does not start a request.
-- `offline` uses versioned data in [demo/offline/fixtures](../../../demo/offline/fixtures). The plugin reads `users.json` over local HTTP. The XML example still runs the selector directly on the DOM.
+- `offline` uses versioned data in [demo/offline/fixtures](../../../demo/offline/fixtures). The plugin reads `users.json` and `catalog.xml` over local HTTP. Use `.book.title.text()` to read the title and `.book.@id` to look up the attribute.
 - `documental` explains the browser's YAML limitation without simulating a response.
 
 Plugin queries display the source, the actual HTML and the result or diagnostic. Select another example in the local demo to cancel a pending query.

@@ -11,7 +11,6 @@ const paths = [
   ['site/src/assets/signal.svg', 'assets/signal.svg'],
   ['site/src/assets/site.tsx', 'assets/site.js'],
   ['demo/shared/demo-core.js', 'assets/demo-core.js'],
-  ['package/dslens/dist/javascript/browser.min.js', 'assets/dslens.browser.min.js'],
 ];
 
 export async function measureHome(site) {
@@ -22,7 +21,6 @@ export async function measureHome(site) {
     assert.ok(data.length, file);
     if (site) assert.deepEqual(await readFile(site + file), data);
     else assert.deepEqual(await sourceBytes(source), data);
-    if (file === 'assets/dslens.browser.min.js') assert.deepEqual(data, await readFile(source));
     // Neste perfil o Chrome contabiliza 300 bytes adicionais por resposta sem cache.
     total += data.length + 300;
     if (file === 'assets/signal.svg') cold = total;
@@ -40,7 +38,7 @@ export async function measureQueries(site) {
   const size = async path => (await readFile(site + path)).length + 300;
   const shared = (await Promise.all(assets.map(size))).reduce((sum, bytes) => sum + bytes, 0);
   const costs = {};
-  for (const page of ['json', 'github', 'pipeline']) {
+  for (const page of ['json', 'github', 'pipeline', 'xml']) {
     const path = 'demos/' + page + '.html';
     const html = await readFile(site + path, 'utf8');
     const source = (await readFile('site/src/' + path, 'utf8')).replaceAll('\r\n', '\n');
@@ -54,7 +52,7 @@ export async function measureQueries(site) {
     assert.ok(urls.at(-1).index < html.indexOf('</head>'));
     const cold = shared + await size(path);
     // O corpo variável da API pública não faz parte dos ativos do site.
-    const total = cold + (page !== 'github' ? await size('fixtures/users.json') : 0);
+    const total = cold + (page !== 'github' ? await size(page === 'xml' ? 'fixtures/catalog.xml' : 'fixtures/users.json') : 0);
     const [opening, limit] = page === 'pipeline' ? [41100, 41600] : [40600, 41000];
     assert.ok(cold <= opening && total <= limit, path + ' acima do orçamento ' + cold + '/' + total);
     costs[page] = { cold, total };

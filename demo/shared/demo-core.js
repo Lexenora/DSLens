@@ -29,9 +29,7 @@ export const DSLENS_DEMO_EXAMPLES = [
     sourceUrl: './fixtures/catalog.xml',
     sourceLabel: 'Fixture XML local versionada',
     command: '.book.title.text()',
-    mode: 'xml',
-    data:
-      '<catalog><book id="b1"><title>Ana</title></book></catalog>',
+    mode: 'source',
   },
   {
     id: 'yaml-documental',
@@ -47,55 +45,17 @@ export const DSLENS_DEMO_EXAMPLES = [
   },
 ];
 
-export async function runDslensDemoExample(example, api) {
-  const started = performance.now();
-  const metadata = {
+/** Apenas o cenário documental descreve uma limitação sem executar o plugin. */
+export async function runDslensDemoExample(example) {
+  if (example.mode !== 'documental') throw Error('DEMO_PLUGIN_REQUIRED');
+  return {
     id: example.id,
     classification: example.classification,
     format: example.format,
     sourceUrl: example.sourceUrl,
     command: example.command,
-    status: 'loading',
-  };
-  try {
-    if (example.mode === 'documental')
-      return finish(metadata, started, {
-        status: 'source-incompatible',
-        result: null,
-        note: example.note,
-      });
-    if (example.mode === 'xml') {
-      const document = new DOMParser().parseFromString(
-        example.data,
-        'application/xml',
-      );
-      const result = api.resolveDslData(
-        document.documentElement,
-        example.command,
-      );
-      return finish(metadata, started, {
-        status: result === null ? 'empty' : 'completed',
-        result,
-      });
-    }
-    throw Error('DEMO_PLUGIN_REQUIRED');
-  } catch (error) {
-    return finish(metadata, started, {
-      status:
-        error instanceof DOMException && error.name === 'AbortError' ?
-          'timeout'
-        : 'failed',
-      result: null,
-      error: error instanceof Error ? error.message : String(error),
-    });
-  }
-}
-
-function finish(metadata, started, result) {
-  return {
-    ...metadata,
-    ...result,
-    durationMs: Math.round(performance.now() - started),
+    status: 'source-incompatible',
+    result: null,
+    note: example.note,
   };
 }
-
