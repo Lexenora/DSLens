@@ -1,51 +1,100 @@
 /* Origem: https://github.com/jcempro/DSLens | Autor: JeanCarloEM | MPL-2.0 https://mozilla.org/MPL/2.0/ */
-import {
-  DSLENS_DEMO_EXAMPLES,
-  runDslensDemoExample,
-} from '../shared/demo-core.js';
-import {
-  resolveDslData,
-  resolveParserExpression,
-} from '../../package/dslens/dist/javascript/browser.js';
+import { DSLENS_DEMO_EXAMPLES as examples, runDslensDemoExample } from '../shared/demo-core.js';
+import { resolveDslData } from '../../package/dslens/dist/javascript/browser.js';
+import { process as processHost, dispose } from '../../package/dslens/dist/javascript/plugin.js';
 
-const api = { resolveDslData, resolveParserExpression };
 const list = document.querySelector('#examples');
 const panel = document.querySelector('#panel');
+let current;
+let revision = 0;
 
-for (const example of DSLENS_DEMO_EXAMPLES) {
-  const button = document.createElement('button');
+function element(tag, text) {
+  const node = document.createElement(tag);
+  node.textContent = text;
+  return node;
+}
+
+function reset() {
+  revision++;
+  if (current) dispose(current);
+  current = undefined;
+  panel.replaceChildren();
+  panel.removeAttribute('aria-busy');
+}
+
+async function render(example, selected) {
+  reset();
+  const token = revision;
+  for (const button of list.children) button.setAttribute('aria-pressed', String(button.id === example.id));
+  const source = element('a', example.sourceLabel);
+  source.href = example.sourceUrl;
+  const details = element('p', example.classification + ' · ' + example.format + ' · ');
+  details.append(source);
+  const status = element('p', 'Carregando…');
+  const code = document.createElement('pre');
+  const output = document.createElement('pre');
+  panel.append(element('h2', example.title), details, code, status, output);
+  if (selected) panel.focus();
+  panel.setAttribute('aria-busy', 'true');
+  const started = performance.now();
+  try {
+    if (example.mode === 'source') {
+      const host = document.createElement('span');
+      const slot = document.createElement('span');
+      host.dataset.dslensPlugin = '';
+      host.dataset.dslensExpression = example.classification === 'live' ? example.command
+        : '$' + '{' + JSON.stringify(source.href) + '}' + example.command;
+      slot.dataset.dslensResult = '';
+      host.append(slot);
+      // Exibir o HTML do próprio host como texto, sem interpretar a resposta da fonte.
+      for (const part of host.outerHTML.split(/("[^"]*")/gu))
+        code.append(part.startsWith('"') ? element('strong', part) : part);
+      current = host;
+      output.append(host);
+      const rendered = await processHost(host);
+      if (revision !== token) return;
+      if (rendered.state !== 'resolved') {
+        dispose(host);
+        current = undefined;
+        output.textContent = rendered.code;
+        status.textContent = 'Consulta indisponível.';
+        return;
+      }
+    } else {
+      code.textContent = example.command;
+      const report = await runDslensDemoExample(example, { resolveDslData });
+      if (revision !== token) return;
+      if (report.status !== 'completed') {
+        status.textContent = report.note ?? report.status;
+        output.remove();
+        return;
+      }
+      output.textContent = report.result;
+    }
+    status.textContent = 'Consulta concluída em ' + Math.round(performance.now() - started) + ' ms.';
+  } catch {
+    if (revision !== token) return;
+    if (current) dispose(current);
+    current = undefined;
+    output.remove();
+    status.textContent = 'Falha ao executar o exemplo.';
+  } finally {
+    if (revision === token) panel.removeAttribute('aria-busy');
+  }
+}
+
+for (const example of examples) {
+  const button = element('button', example.title);
   button.type = 'button';
-  button.textContent = example.title;
-  button.addEventListener('click', () => render(example.id));
+  button.id = example.id;
+  button.addEventListener('click', () => void render(example, true));
   list.append(button);
 }
 
-async function render(id) {
-  const example = DSLENS_DEMO_EXAMPLES.find((item) => item.id === id);
-  if (!example) return;
-  panel.textContent = 'carregando';
-  const result = await runDslensDemoExample(example, api);
-  panel.innerHTML = `
-    <h2>${escapeHtml(example.title)}</h2>
-    <p><a href="${escapeAttribute(example.sourceUrl)}">${escapeHtml(example.sourceLabel)}</a> · ${escapeHtml(example.classification)} · ${escapeHtml(example.format)}</p>
-    <pre><code>${escapeHtml(example.command)}</code></pre>
-    <pre><code>${escapeHtml(JSON.stringify(result, null, 2))}</code></pre>
-  `;
+// Um fragmento vindo de terceiros nunca autoriza a consulta externa.
+const initial = examples.find(item => item.id === location.hash.slice(1));
+if (initial?.classification === 'live') {
+  panel.textContent = 'Selecione o botão da licença para consultar o GitHub.';
+} else {
+  await render(initial ?? examples.find(item => item.id === 'offline-users-json'), false);
 }
-
-function escapeHtml(value) {
-  return String(value).replace(/[&<>"']/g, (char) => ({
-    '&': '&amp;',
-    '<': '&lt;',
-    '>': '&gt;',
-    '"': '&quot;',
-    "'": '&#39;',
-  })[char]);
-}
-
-function escapeAttribute(value) {
-  return escapeHtml(value).replace(/`/g, '&#96;');
-}
-
-await render(location.hash.slice(1) || DSLENS_DEMO_EXAMPLES[0].id);
-

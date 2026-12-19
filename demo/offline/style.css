@@ -36,7 +36,15 @@ pre {
   background: #101623;
   border-radius: 6px;
   color: #e9eef8;
-  overflow: auto;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
   padding: 12px;
 }
 
+
+main { overflow-wrap: anywhere; }
+nav { display: flex; flex-wrap: wrap; }
+button { min-height: 2.8rem; font: inherit; }
+button[aria-pressed="true"] { background: #184d52; color: white; }
+:focus-visible { outline: 3px solid #953903; outline-offset: 3px; }
+pre strong { color: #7fe5cd; }

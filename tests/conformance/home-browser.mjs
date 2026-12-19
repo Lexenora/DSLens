@@ -16,6 +16,11 @@ for (const file of ['index.html', 'assets/home.js', 'assets/site.js', 'assets/de
   'assets/plugin/dslens-plugin.css', 'assets/dslens.browser.min.js', 'assets/site.css', 'assets/signal.svg', 'fixtures/users.json'])
   files.set('/DSLens/' + file, await readFile('site/dist/' + file));
 
+for (const file of ['demo/offline/index.html', 'demo/offline/main.js', 'demo/offline/style.css',
+  'demo/offline/fixtures/users.json', 'demo/shared/demo-core.js', 'package/dslens/dist/css/dslens-plugin.css',
+  'package/dslens/dist/javascript/plugin.js', 'package/dslens/dist/javascript/browser.js'])
+  files.set('/DSLens/' + file, await readFile(file));
+
 // O iframe usa a página real e sua CSP. O teste só interage com os controles publicados.
 async function exercise() {
   const pause = () => new Promise(done => setTimeout(done, 20));
@@ -155,6 +160,33 @@ async function exercise() {
   await navigate('demos/github.html#ativos');
   await wait(() => find('#selector')?.value === '.license.spdx_id', 'fragmento ignorado');
   check(!external().length && !output() && state('Aguardando consulta.'), 'fragmento sem acesso externo');
+  await navigate('demo/offline/index.html');
+  await wait(() => find('#panel [data-dslens-result]')?.textContent === '["Ana","Carla"]', 'demo local');
+  check(!external().length && find('#panel a').pathname === '/DSLens/demo/offline/fixtures/users.json' &&
+    find('#panel pre strong') && find('#panel [data-dslens-state="resolved"]'), 'plugin local');
+  await navigate('index.html');
+  await navigate('demo/offline/index.html#github-license-live');
+  check(!external().length && !find('#panel [data-dslens-plugin]'), 'fragmento local sem rede');
+  find('#github-license-live').click();
+  await wait(() => find('#panel pre:last-of-type')?.textContent === 'DSLENS_PLUGIN_RESOLVE_RESOLUTION_FAILED',
+    'diagnóstico local');
+  check(external().length === 1 && external()[0].name === find('#panel a').href, 'fonte externa local');
+  find('#offline-users-json').click();
+  await fetch('/local-waiting', { signal: AbortSignal.timeout(5000) });
+  check(find('#panel').getAttribute('aria-busy') === 'true', 'carregamento local');
+  find('#yaml-documental').click();
+  await fetch('/local-release');
+  await pause();
+  await wait(() => !find('#panel').hasAttribute('aria-busy'), 'troca local');
+  check(!find('#panel [data-dslens-plugin]') && find('#panel a').pathname.endsWith('/users.yaml') &&
+    page().activeElement === find('#panel'), 'foco e limite documental');
+  find('#offline-xml-dom').click();
+  await wait(() => find('#panel pre:last-of-type')?.textContent === 'Ana', 'XML local');
+  find('#offline-users-json').click();
+  await wait(() => find('#panel [data-dslens-result]')?.textContent === '["Ana","Carla"]', 'retomada local');
+  find('#offline-users-json').click();
+  await wait(() => find('#panel [data-dslens-result]')?.textContent === '["<b>teste</b>"]', 'resposta variável');
+  check(!find('#panel b') && page().documentElement.scrollWidth === page().documentElement.clientWidth, 'texto e largura local');
   return 'HOME_BROWSER_OK';
 }
 
@@ -162,6 +194,10 @@ let report;
 let pending;
 let requests = 0;
 let reads = 0;
+let localReads = 0;
+let localDelayed;
+let localArrived;
+const localWaiting = new Promise(done => { localArrived = done; });
 let delayed;
 let arrived;
 const waiting = new Promise(done => { arrived = done; });
@@ -188,6 +224,23 @@ const server = createServer(async (req, res) => {
   } else if (req.url === '/DSLens/fixtures/users.json' && req.method === 'GET' && ++reads === 2) {
     delayed = res;
     arrived();
+  } else if (req.url === '/local-waiting') {
+    await localWaiting;
+    res.end();
+  } else if (req.url === '/local-release') {
+    localDelayed?.end(files.get('/DSLens/demo/offline/fixtures/users.json'));
+    res.end();
+  } else if (req.url === '/DSLens/demo/offline/fixtures/users.json' && req.method === 'GET') {
+    localReads++;
+    if (localReads === 2) {
+      localDelayed = res;
+      localArrived();
+    } else {
+      // Só o simulador de teste varia a última resposta, sem editar a fixture.
+      const body = localReads === 4 ? JSON.stringify({ users: [{ name: '<b>teste</b>', active: true }] })
+        : files.get(req.url);
+      res.writeHead(200, { 'content-type': 'application/json', 'cache-control': 'no-store' }).end(body);
+    }
   } else if (files.has(req.url)) res.writeHead(200, {
     'content-type': types[extname(req.url)], 'cache-control': 'no-store',
   }).end(files.get(req.url));
@@ -208,6 +261,7 @@ try {
   assert.equal(report, 'HOME_BROWSER_OK');
   assert.equal(requests, 2);
   assert.equal(reads, 5);
+  assert.equal(localReads, 4);
   console.log(report);
 } finally {
   server.closeAllConnections();

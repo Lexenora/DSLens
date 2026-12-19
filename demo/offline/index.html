@@ -1,17 +1,25 @@
 <!-- Origem: https://github.com/jcempro/DSLens | Autor: JeanCarloEM | MPL-2.0 https://mozilla.org/MPL/2.0/ -->
 <!doctype html>
 <html lang="pt-BR">
-  <meta charset="utf-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <title>DSLens demo offline</title>
-  <link rel="stylesheet" href="./style.css" />
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta http-equiv="Content-Security-Policy"
+      content="default-src 'none'; script-src 'self'; style-src 'self'; connect-src 'self' https://api.github.com; base-uri 'none'; form-action 'none'" />
+    <meta name="referrer" content="no-referrer" />
+    <title>Exemplos locais · DSLens</title>
+    <link rel="stylesheet" href="../../package/dslens/dist/css/dslens-plugin.css" />
+    <link rel="stylesheet" href="./style.css" />
+  </head>
   <body>
     <main>
-      <h1>DSLens demo offline</h1>
-      <nav id="examples"></nav>
-      <section id="panel" aria-live="polite"></section>
+      <h1>Exemplos locais do DSLens</h1>
+      <p>Somente a consulta de licença acessa a API pública do GitHub. Selecione o botão da licença para iniciar essa consulta.</p>
+      <nav id="examples" aria-label="Exemplos"></nav>
+      <section id="panel" aria-live="polite" tabindex="-1">
+        <p>Sirva a raiz do projeto por HTTP local com JavaScript ativado e a biblioteca compilada.</p>
+      </section>
     </main>
     <script type="module" src="./main.js"></script>
   </body>
 </html>
-

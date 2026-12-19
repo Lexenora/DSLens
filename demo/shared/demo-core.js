@@ -1,36 +1,29 @@
-/* Origem: https://github.com/jcempro/DSLens | Autor: JeanCarloEM | MPL-2.0 https://mozilla.org/MPL/2.0/ */
+/* Origem: https://github.com/Lexenora/DSLens | Autor: JeanCarloEM | MPL-2.0 https://mozilla.org/MPL/2.0/ */
 export const DSLENS_DEMO_EXAMPLES = [
   {
     id: 'github-license-live',
-    title: 'Licenca do repositorio',
+    title: 'Licença do repositório',
     classification: 'live',
     format: 'json',
-    sourceUrl: 'https://api.github.com/repos/jcempro/DSLens',
+    sourceUrl: 'https://api.github.com/repos/Lexenora/DSLens',
     sourceLabel: 'GitHub REST API',
     command:
-      '${"https://api.github.com/repos/jcempro/DSLens"}.license.spdx_id',
+      '${"https://api.github.com/repos/Lexenora/DSLens"}.license.spdx_id',
     mode: 'source',
   },
   {
     id: 'offline-users-json',
-    title: 'Usuarios ativos em fixture JSON',
+    title: 'Usuários ativos em JSON',
     classification: 'offline',
     format: 'json',
     sourceUrl: './fixtures/users.json',
     sourceLabel: 'Fixture local versionada',
     command: 'all(.users[?(@.active = true)].name)',
-    mode: 'data',
-    data: {
-      users: [
-        { name: 'Ana', active: true },
-        { name: 'Bruno', active: false },
-        { name: 'Carla', active: true },
-      ],
-    },
+    mode: 'source',
   },
   {
     id: 'offline-xml-dom',
-    title: 'Titulo em XML local via DOMParser',
+    title: 'Título em XML local',
     classification: 'offline',
     format: 'xml',
     sourceUrl: './fixtures/catalog.xml',
@@ -42,7 +35,7 @@ export const DSLENS_DEMO_EXAMPLES = [
   },
   {
     id: 'yaml-documental',
-    title: 'YAML sem parser browser obrigatorio',
+    title: 'Limites do YAML',
     classification: 'documental',
     format: 'yaml',
     sourceUrl: './fixtures/users.yaml',
@@ -50,7 +43,7 @@ export const DSLENS_DEMO_EXAMPLES = [
     command: '.users[0].name',
     mode: 'documental',
     note:
-      'O browser nao incorpora parser YAML obrigatorio; use objeto ja carregado ou runtime com parser seguro.',
+      'Este navegador não inclui um parser YAML. Use um objeto já carregado ou um ambiente com parser seguro.',
   },
 ];
 
@@ -71,15 +64,6 @@ export async function runDslensDemoExample(example, api) {
         result: null,
         note: example.note,
       });
-    if (example.mode === 'source') {
-      const result = await api.resolveParserExpression(example.command, {
-        timeoutMs: 10000,
-      });
-      return finish(metadata, started, {
-        status: result === null ? 'empty' : 'completed',
-        result,
-      });
-    }
     if (example.mode === 'xml') {
       const document = new DOMParser().parseFromString(
         example.data,
@@ -94,11 +78,7 @@ export async function runDslensDemoExample(example, api) {
         result,
       });
     }
-    const result = api.resolveDslData(example.data, example.command);
-    return finish(metadata, started, {
-      status: result === null ? 'empty' : 'completed',
-      result,
-    });
+    throw Error('DEMO_PLUGIN_REQUIRED');
   } catch (error) {
     return finish(metadata, started, {
       status:

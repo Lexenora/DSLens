@@ -60,7 +60,9 @@ for (const example of examples) {
       '../assets/plugin/dslens.browser.min.js', '../assets/plugin/dslens-plugin.browser.min.js', '../assets/query.js',
     ]);
     if (live) {
-      assert.ok(page.includes('id="source" href="https://api.github.com/repos/Lexenora/DSLens"'));
+      assert.equal(example.sourceUrl, 'https://api.github.com/repos/Lexenora/DSLens');
+      assert.ok(page.includes('id="source" href="' + example.sourceUrl + '"'));
+      assert.equal(example.command, '$' + '{' + JSON.stringify(example.sourceUrl) + '}.license.spdx_id');
       assert.ok(page.includes('connect-src https://api.github.com;') && page.includes('content="no-referrer"'));
       assert.ok(!html.includes('api.github.com'));
       continue;
@@ -70,12 +72,20 @@ for (const example of examples) {
   assert.match(example.sourceUrl, /^\.\/fixtures\/[\w-]+\.(?:xml|json|yaml)$/u);
   const bytes = await read(example.sourceUrl);
   assert.ok(bytes.trim());
-  if (example.format === 'json') assert.deepEqual(JSON.parse(bytes), example.data);
+  if (example.format === 'json') {
+    assert.equal(example.mode, 'source');
+    assert.ok(!('data' in example));
+    assert.deepEqual(await readFile(site + example.sourceUrl), await readFile('demo/offline/' + example.sourceUrl));
+    assert.equal(JSON.parse(bytes).users.length, 3);
+  }
   if (example.format === 'xml') assert.equal(bytes.trim(), example.data);
 }
 const { cold, total } = await measureHome(site);
 const literals = text => text.match(/<pre>[\s\S]*?<\/pre>/gu);
 assert.deepEqual(literals(html), literals((await readFile('site/src/index.html', 'utf8')).replaceAll('\r\n', '\n')));
+const local = await readFile('demo/offline/main.js', 'utf8');
+assert.doesNotMatch(local, /innerHTML|insertAdjacentHTML|resolveParserExpression/u);
+assert.match(local, /await processHost\(host\)/u);
 const original = await readFile('demo/shared/demo-core.js');
 const catalog = await import('data:text/javascript;base64,' + original.toString('base64'));
 assert.deepEqual(examples, catalog.DSLENS_DEMO_EXAMPLES);
