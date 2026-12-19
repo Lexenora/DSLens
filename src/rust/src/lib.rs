@@ -1,5 +1,10 @@
 // Origem: https://github.com/jcempro/DSLens | Autor: JeanCarloEM | MPL-2.0 https://mozilla.org/MPL/2.0/
-//! Primeiro perfil local. A fachada de fonte não executa transporte.
+//! Resolução local por padrão. Com a feature http, o consumidor autoriza a origem
+//! exata em allowedOrigin e autoriza POST por allowPost. Sem redirects e sem repetição.
+#[cfg(feature = "http")]
+mod transport;
+#[cfg(feature = "http")]
+pub use transport::{Cancellation, resolve_cancellable};
 pub mod abi;
 mod expression;
 mod path;
@@ -22,6 +27,12 @@ enum Failure {
     Chain,
     Unsupported,
     Internal,
+    #[cfg(feature = "http")]
+    Fetch,
+    #[cfg(feature = "http")]
+    Timeout,
+    #[cfg(feature = "http")]
+    Cancelled,
     PathAt(usize),
     RegexLimit(usize),
     RegexSyntax(usize),
@@ -51,6 +62,12 @@ impl Failure {
             ),
             Self::RegexLimit(_) => ("REGEX_LIMIT", "regex", "Limite de trabalho excedido."),
             Self::RegexSyntax(_) => ("INVALID_PATH", "regex", "Padrão ou flags inválidos."),
+            #[cfg(feature = "http")]
+            Self::Fetch => ("FETCH_FAILED", "fetch", "Falha ao obter a fonte."),
+            #[cfg(feature = "http")]
+            Self::Timeout => ("TIMEOUT", "fetch", "Prazo excedido."),
+            #[cfg(feature = "http")]
+            Self::Cancelled => ("CANCELLED", "fetch", "Pedido cancelado."),
             Self::Internal => ("INTERNAL_FAILURE", "runtime", "Falha interna."),
         }
     }
@@ -76,12 +93,47 @@ fn report(result: Resolution, callback: Callback<'_>) -> Option<String> {
         }
     }
 }
-fn source(text: &str) -> Resolution {
+#[derive(Default)]
+struct Trace {
+    network: bool,
+    warning: Option<&'static str>,
+    duration: Option<u64>,
+}
+
+/// A análise e a compilação sempre precedem a leitura de opções e efeitos de rede.
+fn source(
+    text: &str,
+    options: Option<&Map<String, Value>>,
+    trace: &mut Trace,
+    #[cfg(feature = "http")] cancel: Option<&Cancellation>,
+) -> Resolution {
     if !text.contains(expression::OPEN) {
         return Ok(Some(text.into()));
     }
-    expression::parse(text)?;
-    Err(Failure::Unsupported)
+    let parsed = expression::parse(text)?;
+    #[cfg(feature = "http")]
+    {
+        let (url, request, _, selector) = parsed;
+        transport::resolve(
+            url,
+            request.unwrap_or_else(|| json!({})),
+            selector,
+            options.ok_or(Failure::Unsupported)?,
+            trace,
+            cancel,
+        )
+    }
+    #[cfg(not(feature = "http"))]
+    {
+        let _ = (parsed, options, trace);
+        Err(Failure::Unsupported)
+    }
+}
+
+fn notify(trace: &Trace, callback: Callback<'_>) {
+    if let (Some(cb), Some(msg)) = (callback, trace.warning) {
+        let _ = catch_unwind(AssertUnwindSafe(|| cb(msg, "warning")));
+    }
 }
 
 /// Detecta a expressão inteira sem consultar a rede ou o ambiente.
@@ -118,10 +170,19 @@ pub fn resolve_dsl_data<'a>(
 /// Preserva texto simples e informa capacidade ausente quando a fonte exige rede.
 pub fn resolve_parser_expression(
     text: &str,
-    _options: Option<&Map<String, Value>>,
+    options: Option<&Map<String, Value>>,
     callback: Callback<'_>,
 ) -> Option<String> {
-    report(source(text), callback)
+    let mut trace = Trace::default();
+    let result = source(
+        text,
+        options,
+        &mut trace,
+        #[cfg(feature = "http")]
+        None,
+    );
+    notify(&trace, callback);
+    report(result, callback)
 }
 pub use has_parser_expression as hasParserExpression;
 pub use resolve_dsl_data as resolveDslData;
@@ -144,7 +205,7 @@ struct Request {
     format: Format,
 }
 
-fn process(input: &[u8]) -> Resolution {
+fn process(input: &[u8], trace: &mut Trace) -> Resolution {
     if input.len() > MAX_INPUT || !input.trim_ascii_start().starts_with(b"{") {
         return Err(Failure::Usage);
     }
@@ -165,12 +226,18 @@ fn process(input: &[u8]) -> Resolution {
         (
             "resolveParserExpression",
             [Value::String(text)] | [Value::String(text), Value::Object(_)],
-        ) => source(text),
+        ) => source(
+            text,
+            req.args.get(1).and_then(Value::as_object),
+            trace,
+            #[cfg(feature = "http")]
+            None,
+        ),
         _ => Err(Failure::Usage),
     }
 }
 
-fn envelope(result: Resolution) -> (u8, Vec<u8>) {
+fn envelope(result: Resolution, trace: Trace) -> (u8, Vec<u8>) {
     let (status, value, error) = match result {
         Ok(value) => (0, value, Value::Null),
         Err(failure) => {
@@ -189,12 +256,21 @@ fn envelope(result: Resolution) -> (u8, Vec<u8>) {
             (status, None, error)
         }
     };
-    let response = json!({"ok":status==0,"value":value,"error":error,
-        "metadata":{"implementation":"rust","version":env!("CARGO_PKG_VERSION"),"network":false}});
+    let mut response = json!({"ok":status==0,"value":value,"error":error,
+        "metadata":{"implementation":"rust","version":env!("CARGO_PKG_VERSION"),"network":trace.network}});
+    if let Some(msg) = trace.warning {
+        response["metadata"]["warning"] = json!(msg)
+    }
+    if let Some(ms) = trace.duration {
+        response["metadata"]["durationMs"] = json!(ms)
+    }
     (status, response.to_string().into_bytes())
 }
 
 /// Retorna o código do processo e um único envelope JSON UTF-8.
 pub fn execute(input: &[u8]) -> (u8, Vec<u8>) {
-    envelope(catch_unwind(|| process(input)).unwrap_or(Err(Failure::Internal)))
+    let mut trace = Trace::default();
+    let result = catch_unwind(AssertUnwindSafe(|| process(input, &mut trace)))
+        .unwrap_or(Err(Failure::Internal));
+    envelope(result, trace)
 }

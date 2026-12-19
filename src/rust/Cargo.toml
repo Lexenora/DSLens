@@ -19,3 +19,9 @@ serde_json = { version = "1", features = ["preserve_order"] }
 url = "2"
 regex = "1"
 roxmltree = "0.21"
+reqwest = { version = "0.12", optional = true, default-features = false, features = ["rustls-tls"] }
+
+tokio = { version = "1", optional = true, features = ["rt", "time", "sync", "macros"] }
+
+[features]
+http = ["dep:reqwest", "dep:tokio"]

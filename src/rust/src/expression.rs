@@ -64,7 +64,7 @@ fn valid_request(value: &Value) -> bool {
 }
 
 /// Consome exatamente um objeto JSON. Chaves entre aspas fazem parte do conteúdo.
-pub(crate) fn parse(text: &str) -> Result<(Option<Value>, &str), Failure> {
+pub(crate) fn parse(text: &str) -> Result<(url::Url, Option<Value>, &str, Selector), Failure> {
     if text.len() > crate::MAX_INPUT {
         return Err(Expression);
     }
@@ -79,12 +79,13 @@ pub(crate) fn parse(text: &str) -> Result<(Option<Value>, &str), Failure> {
         .strip_prefix("https://")
         .or_else(|| raw.strip_prefix("http://"))
         .ok_or(Source)?;
+    let url = url::Url::parse(raw).map_err(|_| Source)?;
     if host.starts_with('/')
         || raw.contains('\\')
         || raw.chars().any(|c| c.is_control() || c.is_whitespace())
-        || !url::Url::parse(raw).is_ok_and(|url| {
-            url.has_host() && url.username().is_empty() && url.password().is_none()
-        })
+        || !url.has_host()
+        || !url.username().is_empty()
+        || url.password().is_some()
     {
         return Err(Source);
     }
@@ -107,8 +108,8 @@ pub(crate) fn parse(text: &str) -> Result<(Option<Value>, &str), Failure> {
         None
     };
     let path = rest.strip_prefix('}').ok_or(Expression)?;
-    Selector::parse(path)?;
-    Ok((request, path))
+    let selector = Selector::parse(path)?;
+    Ok((url, request, path, selector))
 }
 
 pub(crate) const OPEN: &str = "${";
@@ -121,7 +122,7 @@ mod tests {
             serde_json::from_str(include_str!("../../../tests/conformance/request-v2.json"))
                 .unwrap();
         for case in vectors["cases"].as_array().unwrap() {
-            let (req, path) = super::parse(case["input"].as_str().unwrap()).unwrap();
+            let (_, req, path, _) = super::parse(case["input"].as_str().unwrap()).unwrap();
             let expected = &case["expected"];
             assert_eq!(req.is_some(), !expected["request"].is_null());
             assert_eq!(path, expected["path"]);
