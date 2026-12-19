@@ -270,3 +270,8 @@ __pycache__/
 !/.ia.rules/hooks/
 !/.ia.rules/hooks/publish.ts
 !/.ia.rules/hooks/publish.js
+
+!/.ia.rules/state/requests/FT-20261219001/
+!/.ia.rules/state/requests/FT-20261219001/request.md
+!/.ia.rules/state/contexts/FT-20261219001/
+!/.ia.rules/state/contexts/FT-20261219001/*.md
