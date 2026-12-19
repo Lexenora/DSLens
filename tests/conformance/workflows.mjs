@@ -39,3 +39,22 @@ assert.deepEqual(Object.keys(pages.on), ['workflow_dispatch'],
   'publicação Pages deve ser exclusivamente manual');
 assert.equal(pages.permissions?.pages, 'write');
 assert.equal(pages.permissions?.contents, 'read');
+
+// A prova nativa deve consumir os dois binários do mesmo build em cada sistema.
+const rust = tests.jobs.rust;
+assert.deepEqual(rust.strategy.matrix.os, ['ubuntu-latest', 'windows-latest', 'macos-latest']);
+assert.equal(rust['runs-on'], '${{ matrix.os }}');
+assert.equal(rust.env.CARGO_TARGET_DIR, '${{ github.workspace }}/.runtime/rust-ci');
+assert.match(rust.env.RUSTUP_TOOLCHAIN, /^\d+\.\d+\.\d+$/u);
+assert.equal(tests.permissions.contents, 'read');
+for (const scope of [rust, ...rust.steps]) {
+  assert.ok(!scope.if && !scope['continue-on-error'], 'verificação nativa opcional');
+}
+assert.deepEqual(rust.steps.map(s => s.run).filter(Boolean), [
+  `rustup toolchain install ${rust.env.RUSTUP_TOOLCHAIN} --profile minimal`,
+  'rustc -vV',
+  'cargo test --locked --manifest-path src/rust/Cargo.toml',
+  'cargo test --locked --features http --manifest-path src/rust/Cargo.toml',
+  'cargo build --locked --features http --manifest-path src/rust/Cargo.toml',
+  'python -I -B tests/conformance/rust_native.py',
+]);

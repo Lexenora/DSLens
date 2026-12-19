@@ -46,3 +46,35 @@ jobs:
         run: npm test
       - name: Verify installed npm package
         run: npm run npm:verify
+
+  rust:
+    name: Rust / ${{ matrix.os }}
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 25
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest, macos-latest]
+    env:
+      RUSTUP_TOOLCHAIN: '1.100.1'
+      CARGO_TARGET_DIR: ${{ github.workspace }}/.runtime/rust-ci
+      CARGO_TERM_COLOR: never
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.14'
+      - name: Install pinned Rust
+        run: rustup toolchain install 1.100.1 --profile minimal
+      - name: Identify host
+        run: rustc -vV
+      - name: Test local profile
+        run: cargo test --locked --manifest-path src/rust/Cargo.toml
+      - name: Test HTTP on loopback
+        run: cargo test --locked --features http --manifest-path src/rust/Cargo.toml
+      - name: Build native CLI and library
+        run: cargo build --locked --features http --manifest-path src/rust/Cargo.toml
+      - name: Verify native artifacts
+        run: python -I -B tests/conformance/rust_native.py
