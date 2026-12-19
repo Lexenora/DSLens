@@ -2,6 +2,7 @@
 import { createHash } from 'node:crypto';
 import { lstat, readFile, readdir, realpath } from 'node:fs/promises';
 import { join, resolve } from 'node:path';
+import { verifyBrowserMap } from './browser-map.mjs';
 import { portalFiles } from './portal.mjs';
 import { sourceBytes } from './home-assets.mjs';
 
@@ -30,6 +31,7 @@ export const sources = [
   ['site/src/assets/query.ts', 'assets/query.js'],
   ['site/src/assets/query.scss', 'assets/query.css'],
   ...plugin.map(({ source, name }) => [source, name]),
+  ...plugin.filter(item => item.name.endsWith('.js')).map(({ source, name }) => [source + '.map', name + '.map']),
   ['site/src/index.html', 'index.html'],
   ['site/src/assets/home.ts', 'assets/home.js'],
   ...['users.json', 'catalog.xml', 'users.yaml'].map(name => ['demo/offline/fixtures/' + name, 'fixtures/' + name]),
@@ -38,6 +40,8 @@ export const sources = [
   ...['portal.css', 'signal.svg'].map(name => ['site/src/assets/' + name, 'assets/' + name]),
   ['demo/shared/demo-core.js', 'assets/demo-core.js'],
   ['package/dslens/dist/javascript/browser.min.js', 'assets/dslens.browser.min.js'],
+  // O ESM é renomeado no site, mas seu comentário aponta para o nome original do mapa.
+  ['package/dslens/dist/javascript/browser.min.js.map', 'assets/browser.min.js.map'],
   ...['dslens.json', 'plugin.json', 'components/index.json', 'components/detect.json',
     'components/resolve-data.json', 'components/resolve-source.json']
     .map(name => ['manifests/' + name, 'manifests/' + name]),
@@ -65,6 +69,12 @@ export async function verifyPlugin(root, manifest) {
     if (entries.length !== 1 || entries[0].entryPoint !== source || entries[0].bytes !== bytes.length ||
         entries[0].sha256 !== createHash('sha256').update(bytes).digest('hex'))
       throw Error('SITE_PLUGIN');
+    if (name.endsWith('.js')) {
+      const map = await readFile(join(root, name + '.map'));
+      if (entries[0].sourceMap !== true ||
+          entries[0].mapSha256 !== createHash('sha256').update(map).digest('hex'))
+        throw Error('SITE_PLUGIN');
+    }
   }
 }
 
@@ -79,7 +89,11 @@ export async function verifySite(output, data) {
     const bytes = await readFile(join(root, name));
     if (!bytes.length || !bytes.equals(Buffer.from(expected))) throw Error('SITE_DIVERGENTE');
   };
-  for (const [source, name] of sources) await check(name, await sourceBytes(source));
+  for (const [source, name] of sources) {
+    const expected = await sourceBytes(source);
+    await check(name, expected);
+    if (name.endsWith('.js.map')) await verifyBrowserMap(source, expected);
+  }
   const manifest = JSON.parse(await readFile(join(root, 'manifests/plugin.json'), 'utf8'));
   await verifyPlugin(root, manifest);
   for (const [name, bytes] of portalFiles(data)) await check('docs/' + name, bytes);

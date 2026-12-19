@@ -140,6 +140,34 @@ for (const offline of [false, true]) {
     const start = await request('/');
     assert.equal(start.status, offline ? 307 : 200);
     if (offline) assert.equal(start.headers.get('location'), '/demo/offline/index.html');
+    // Resolver a referência real, inclusive quando o site renomeia o módulo ESM.
+    const maps = offline ? [
+      ['package/dslens/dist/javascript/browser.js', 'browser.js.map'],
+      ['package/dslens/dist/javascript/plugin.js', 'plugin.js.map'],
+    ] : [
+      ['assets/dslens.browser.min.js', 'browser.min.js.map'],
+      ['assets/plugin/dslens.browser.min.js', 'dslens.browser.min.js.map'],
+      ['assets/plugin/dslens-plugin.browser.min.js', 'dslens-plugin.browser.min.js.map'],
+    ];
+    for (const [script, name] of maps) {
+      const js = await request('/' + script);
+      assert.equal(js.status, 200);
+      const markers = [...(await js.text()).matchAll(/^\/\/# sourceMappingURL=(\S+)$/gmu)];
+      assert.deepEqual(markers.map(match => match[1]), [name]);
+      const url = new URL(markers[0][1], js.url);
+      const response = await request(url.pathname);
+      assert.equal(response.status, 200, url.pathname);
+      assert.match(response.headers.get('content-type'), /^application\/json;/u);
+      const bytes = await readFile('package/dslens/dist/javascript/' + name);
+      assert.deepEqual(Buffer.from(await response.arrayBuffer()), bytes);
+      const head = await request(url.pathname, 'HEAD');
+      assert.equal(head.status, 200);
+      assert.equal(head.headers.get('content-length'), String(bytes.length));
+      assert.equal(await head.text(), '');
+    }
+    for (const path of ['/assets/dslens.browser.min.js.map', '/package/dslens/dist/javascript/all-in-one.js.map',
+      '/src/ts/core.ts', '/package/dslens/src/core.ts'])
+      assert.equal((await request(path)).status, 404);
     const paths = offline ? [
       'demo/offline/index.html', 'demo/offline/main.js', 'demo/offline/style.css', 'demo/shared/demo-core.js',
       'demo/offline/fixtures/users.json', 'demo/offline/fixtures/users.yaml', 'demo/offline/fixtures/catalog.xml',

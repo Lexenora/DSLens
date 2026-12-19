@@ -2,6 +2,7 @@
 import { createServer } from 'node:http';
 import { extname, resolve, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { verifyBrowserMap } from './browser-map.mjs';
 import { readAsset, siteTarget } from './asset-file.mjs';
 
 const entry = '/demo/offline/index.html';
@@ -9,6 +10,7 @@ const offlineFiles = [
   entry, '/demo/offline/main.js', '/demo/offline/style.css', '/demo/shared/demo-core.js',
   '/demo/offline/fixtures/users.json', '/demo/offline/fixtures/catalog.xml', '/demo/offline/fixtures/users.yaml',
   '/package/dslens/dist/javascript/browser.js', '/package/dslens/dist/javascript/plugin.js',
+  '/package/dslens/dist/javascript/browser.js.map', '/package/dslens/dist/javascript/plugin.js.map',
   '/package/dslens/dist/css/dslens-plugin.css',
 ];
 const types = new Map([
@@ -16,6 +18,7 @@ const types = new Map([
   ['.js', 'text/javascript; charset=utf-8'],
   ['.css', 'text/css; charset=utf-8'],
   ['.json', 'application/json; charset=utf-8'],
+  ['.map', 'application/json; charset=utf-8'],
   ['.svg', 'image/svg+xml'],
   ['.xml', 'application/xml; charset=utf-8'],
   ['.yaml', 'application/yaml; charset=utf-8'],
@@ -25,7 +28,11 @@ const types = new Map([
 export async function createPreview(offline) {
   const assets = new Map();
   if (offline) {
-    for (const path of offlineFiles) assets.set(path, await readAsset(path.slice(1)));
+    for (const path of offlineFiles) {
+      const bytes = await readAsset(path.slice(1));
+      if (path.endsWith('.js.map')) await verifyBrowserMap(path.slice(1), bytes);
+      assets.set(path, bytes);
+    }
   }
   const site = siteTarget('site/dist');
   return createServer(async (request, response) => {
