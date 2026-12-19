@@ -163,6 +163,7 @@ QUERY_MAX_VISITED_NODES = 10000
 QUERY_MAX_RESULTS = 1024
 QUERY_MAX_FILTERS = 32
 QUERY_MAX_LITERAL_LENGTH = 512
+QUERY_REGEX_WORK = 8_000_000
 
 ERROR_HTTP = 'HTTP_ERROR'
 ERROR_TIMEOUT = 'TIMEOUT_EXCEEDED'
@@ -573,11 +574,55 @@ def _is_selector_start(path):
     return bool(re.match(r'^(?:[.\[]|(?:first|all|count|exists)\()', path or ''))
 
 
+class _RegexError(ValueError):
+    """Diagnóstico sem padrão, assunto ou mensagem interna do motor."""
+
+
+def _compile_query_regex(pattern, flags, cache):
+    """Compila com re somente o subconjunto cujo percurso admite limite prévio."""
+    if flags not in ('', 'i', 'm', 'im', 'mi'):
+        raise ValueError('invalid flags')
+    options = (re.I if 'i' in flags else 0) | (re.M if 'm' in flags else 0)
+    key = (pattern, options)
+    if key in cache:
+        return cache[key]
+
+    # Excluir referências, modos locais e repetições contadas. Contar até
+    # operadores escapados e em classes é conservador, sem reescrever o padrão.
+    branches = pattern.count('?') + pattern.count('|')
+    repeats = pattern.count('*') + pattern.count('+')
+    if ('(?' in pattern or '{' in pattern or '}' in pattern or branches > 6
+            or repeats > 1 or (repeats and ('(' in pattern or '?' in pattern))
+            or re.search(r'\\[^nrtf.\\^$|?*+(){}\[\]-]', pattern)):
+        raise ValueError('unsupported pattern')
+
+    # Cada alternância ou opcional no máximo duplica caminhos. Uma única
+    # repetição simples acrescenta no máximo n+1 comprimentos por posição.
+    weight = (1 + len(pattern)) * (1 << branches)
+    cache[key] = re.compile(pattern, options), weight, bool(repeats)
+    return cache[key]
+
+
+def _regex_matches(value, predicate, state):
+    """Debita posições e caminhos da consulta antes de entrar no motor síncrono."""
+    if type(value) is not str:
+        return False
+    engine, weight, repeated = predicate['term']
+    positions = len(value) + 1
+    state['work'] -= weight * positions * (positions if repeated else 1)
+    if state['work'] < 0 or time.monotonic() >= state['deadline']:
+        raise _RegexError(f"REGEX_LIMIT regex {predicate['position']}")
+    return engine.search(value) is not None
+
+
 class _SelectorParser:
     def __init__(self, source):
         if len(source) > QUERY_MAX_LENGTH:
             raise ValueError('query limit')
         self.source = source.strip()
+        self.offset = len(source) - len(source.lstrip())
+        self.patterns = {}
+        self.deadline = time.monotonic() + MAX_DSL_RESOLUTION_TIMEOUT
         self.cursor = 0
         self.filters = 0
 
@@ -589,12 +634,13 @@ class _SelectorParser:
             close = self._find_close(match.end() - 1)
             if close != len(self.source) - 1:
                 raise ValueError('invalid function')
+            self.offset += match.end()
             self.source = self.source[match.end():close]
             self.cursor = 0
         steps = self._parse_path()
         if len(steps) > QUERY_MAX_STEPS:
             raise ValueError('step limit')
-        return {'mode': mode, 'steps': steps}
+        return {'mode': mode, 'steps': steps, 'deadline': self.deadline if self.patterns else None}
 
     def _parse_path(self):
         steps = []
@@ -669,6 +715,14 @@ class _SelectorParser:
             self._expect(')')
             return inner
 
+        if self._consume('regex('):
+            position = self.offset + self.cursor - len('regex(')
+            try:
+                predicate = self._parse_text_predicate('regex')
+            except (ValueError, re.error, RecursionError, OverflowError):
+                raise _RegexError(f'INVALID_PATH regex {position}') from None
+            predicate['position'] = position
+            return predicate
         if self._consume('literal('):
             return self._parse_text_predicate('literal')
         if self._consume('token('):
@@ -703,6 +757,15 @@ class _SelectorParser:
         if kind == 'token' and (not term or re.search(r'[ \t\f\r\n]', term)):
             raise ValueError('invalid token term')
         self._skip_spaces()
+        if kind == 'regex':
+            self._expect(',')
+            self._skip_spaces()
+            quote = self._peek()
+            if quote not in ('"', "'"):
+                raise ValueError('expected quoted flags')
+            flags = self._parse_string(quote)
+            self._skip_spaces()
+            term = _compile_query_regex(term, flags, self.patterns)
         self._expect(')')
         if direction == 'name':
             self._require_member_path(path)
@@ -887,16 +950,19 @@ def _own_items(node, state, name=None):
                 return
 
 
-def _evaluate_selector(data, path):
-    """Compila antes de tocar nos dados e conserva as ocorrências projetadas."""
-    compiled = _SelectorParser(path).parse()
-    state = {'visited': 0, 'tokens_by_text': {}}
+def _evaluate_selector(data, compiled):
+    """Usa o seletor pré-validado sem recompilar após o transporte."""
+    state = {'visited': 0, 'tokens_by_text': {}, 'work': QUERY_REGEX_WORK,
+             'deadline': compiled['deadline']}
     current = [data] if _is_data(data) else []
     for step in compiled['steps']:
         current = _apply_step(current, step, state)
     if not any(step['kind'] == 'project' for step in compiled['steps']):
         current = _dedupe(current)
-    return _materialize(current, compiled['mode'])
+    result = _materialize(current, compiled['mode'])
+    if state['deadline'] is not None and time.monotonic() >= state['deadline']:
+        raise _RegexError('TIMEOUT_EXCEEDED select')
+    return result
 
 
 def _apply_step(nodes, step, state):
@@ -960,6 +1026,8 @@ def _matches_member_value(value, predicate, state):
     """Compara nome ou dado sem converter objetos."""
     if type(value) is ET.Element:
         value = _xml_text(value, state)
+    if predicate['kind'] == 'regex':
+        return _regex_matches(value, predicate, state)
     if predicate['kind'] == 'literal':
         return type(value) is str and predicate['term'] in value
     if predicate['kind'] == 'token':
@@ -1156,6 +1224,8 @@ def _select_recursive(node, target, state, depth):
 
 def _visit(state):
     """Interrompe a operação quando esgota o limite de visitas."""
+    if state.get('deadline') is not None and time.monotonic() >= state['deadline']:
+        raise _RegexError('TIMEOUT_EXCEEDED select')
     state['visited'] += 1
     if state['visited'] > QUERY_MAX_VISITED_NODES:
         raise ValueError('visited limit')
@@ -1209,7 +1279,23 @@ def _json_value(value, state, depth):
 def resolve_dsl_data(data, path, callback=None):
     """Resolve um path canônico sobre dado carregado e retorna texto ou None."""
     try:
-        return _evaluate_selector(data, path)
+        compiled = _SelectorParser(path).parse()
+    except _RegexError as error:
+        _emit(str(error), 'e', callback)
+        return None
+    except Exception:
+        _emit('invalid path', 'e', callback)
+        return None
+    return _resolve_compiled(data, compiled, callback)
+
+
+def _resolve_compiled(data, compiled, callback):
+    """Preserva o retorno nulo e limita o diagnóstico aos códigos do seletor."""
+    try:
+        return _evaluate_selector(data, compiled)
+    except _RegexError as error:
+        _emit(str(error), 'e', callback)
+        return None
     except Exception:
         # PROTECAO: a fachada fail-safe não propaga exceção de navegação.
         _emit('invalid path', 'e', callback)
@@ -1260,17 +1346,21 @@ def resolve_parser_expression(
         _emit('global timeout reached', 'e', callback)
         return None
 
+    try:
+        compiled = _SelectorParser(dsl['path']).parse()
+    except _RegexError as error:
+        _emit(str(error), 'e', callback)
+        return None
+    except (ValueError, RecursionError):
+        _emit('invalid selector', 'e', callback)
+        return None
+
     options = dsl.get('request')
     if options and options['method'] == 'HEAD':
-        try:
-            _SelectorParser(dsl['path']).parse()
-        except ValueError:
-            _emit('invalid selector', 'e', callback)
-            return None
         metadata = _fetch_metadata(dsl['url'], options, env, callback)
         if metadata is None:
             return None
-        value = resolve_dsl_data(metadata, dsl['path'], callback)
+        value = _resolve_compiled(metadata, compiled, callback)
         if value and has_parser_expression(value):
             _emit('nested DSL not allowed', 'e', callback)
             return None
@@ -1294,7 +1384,7 @@ def resolve_parser_expression(
         _cache_set(key, None)
         return None
 
-    value = resolve_dsl_data(parsed, dsl['path'], callback)
+    value = _resolve_compiled(parsed, compiled, callback)
     if value is None:
         _cache_set(key, None)
         return None
