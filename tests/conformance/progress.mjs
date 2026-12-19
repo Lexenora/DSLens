@@ -5,7 +5,7 @@ import { spawnSync, execFileSync } from 'node:child_process';
 import { readFile } from 'node:fs/promises';
 import { createRequire } from 'node:module';
 import ts from 'typescript';
-import { progress } from '../../scripts/test/progress.mjs';
+import { describeRun, progress } from '../../scripts/test/progress.mjs';
 
 // O módulo do executor deve permanecer compilável e igual à fonte versionada.
 const source = 'scripts/test/progress.ts';
@@ -31,6 +31,30 @@ execFileSync(process.execPath, [
   'es2020',
   source,
 ]);
+
+// A identidade pertence ao início da execução. Nem branch nem arquivos devem aparecer no registro.
+const id = '019a3d2a-1a04-4f1e-8b88-123456789abc';
+const startedAt = new Date('2026-12-19T12:30:45.123Z');
+const revision = 'a'.repeat(40);
+const git = '# branch.oid ' + revision + '\n# branch.head private\n';
+const context = { id, startedAt, git, browser: true, frameworks: true, real: false, rust: false };
+const prefix = 'RUN schema=1 id=' + id + ' startedAt=' + startedAt.toISOString();
+assert.equal(describeRun(context), prefix + ' revision=' + revision + ' tree=clean browser=frameworks api=offline');
+for (const change of ['1 .M private', '1 M. private', '? private', 'u UU private', '2 R. private']) {
+  const row = describeRun({ ...context, git: (git + change + '\n').replaceAll('\n', '\r\n') });
+  assert.equal(row, prefix + ' revision=' + revision + ' tree=dirty browser=frameworks api=offline');
+}
+for (const unknown of [null, '', 'private', git + git, '# branch.oid ' + revision, git.replace(revision, 'private'),
+  git.replace(revision, revision + '1'), git.replace(revision, '(initial)')]) {
+  assert.equal(describeRun({ ...context, git: unknown, browser: false, rust: true }),
+    prefix + ' revision=unknown tree=unknown browser=off api=offline');
+}
+assert.equal(describeRun({ ...context, git: git.replace('private', '(detached)'),
+  frameworks: false, real: true }), prefix + ' revision=' + revision + ' tree=clean browser=chromium api=public');
+const long = 'b'.repeat(64);
+assert.equal(describeRun({ ...context, git: git.replace(revision, long), real: true, rust: true }),
+  prefix + ' revision=' + long + ' tree=clean browser=frameworks api=public-rust');
+assert.throws(() => describeRun({ ...context, id: id + '\nPASS forged' }), /Invalid run/u);
 
 /** Captura a sequência, inclusive o canal, sem chamar serviços externos. */
 function observe(

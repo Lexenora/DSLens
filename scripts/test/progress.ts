@@ -13,6 +13,39 @@ type Options = {
   execute: (command: string, args: string[]) => Child;
 };
 
+type Run = {
+  id: string;
+  startedAt: Date;
+  git: string | null;
+  browser: boolean;
+  frameworks: boolean;
+  real: boolean;
+  rust: boolean;
+};
+
+/** Correlacionar a execução sem registrar branch, nomes de arquivos, ambiente ou saídas brutas. */
+export function describeRun(run: Run) {
+  if (!/^[\da-f]{8}-(?:[\da-f]{4}-){3}[\da-f]{12}$/u.test(run.id))
+    throw Error('Invalid run');
+  const rows = (run.git ?? '').split(/\r?\n/u);
+  const head = /^# branch\.oid ([\da-f]{40}(?:[\da-f]{24})?)$/u.exec(rows[0]);
+  const valid = head && /^# branch\.head .+/u.test(rows[1] ?? '') &&
+    !rows.slice(2).some(line => /^# branch\.(?:oid|head) /u.test(line));
+  const changes = rows.some(line => line && !line.startsWith('# '));
+  const tree = valid ? (changes ? 'dirty' : 'clean') : 'unknown';
+  const browser = !run.browser ? 'off' : run.frameworks ? 'frameworks' : 'chromium';
+  const api = !run.real ? 'offline' : run.rust ? 'public-rust' : 'public';
+  return [
+    'RUN schema=1',
+    'id=' + run.id,
+    'startedAt=' + run.startedAt.toISOString(),
+    'revision=' + (valid ? head[1] : 'unknown'),
+    'tree=' + tree,
+    'browser=' + browser,
+    'api=' + api,
+  ].join(' ');
+}
+
 /** Identifica o ambiente exercitado, inclusive nos testes dirigidos por Node. */
 function profile(name: string) {
   if (name.startsWith('powershell-')) return 'powershell';

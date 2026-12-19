@@ -18,7 +18,34 @@ import {
   resolveEcmascriptPolicy,
 } from '../build/ecmascript-target.mjs';
 
-import { progress } from './progress.mjs';
+import { randomUUID } from 'node:crypto';
+import { fileURLToPath } from 'node:url';
+import boundary from '../../.ia.rules/core/runtime/scripts/repository-boundary.js';
+import { describeRun, progress } from './progress.mjs';
+
+/** Leitura única antes do build. Falha de leitura não pode produzir prova de árvore limpa. */
+function gitSnapshot() {
+  try {
+    if (Object.keys(process.env).some(key => /^GIT_(?:DIR|COMMON_DIR|WORK_TREE|INDEX_FILE|OBJECT_DIRECTORY)$/i.test(key)))
+      return null;
+    const root = fileURLToPath(new URL('../../', import.meta.url));
+    const args = ['--no-optional-locks', 'status', '--porcelain=v2', '--branch',
+      '--untracked-files=normal', '--no-renames', '--ignore-submodules=none'];
+    const cwd = boundary.assertRepositoryGit(root, args);
+    if (cwd !== process.cwd()) return null;
+    const status = spawnSync('git', args, {
+      cwd, encoding: 'utf8', windowsHide: true, timeout: 10000,
+      stdio: ['ignore', 'pipe', 'ignore'],
+    });
+    return status.status === 0 && !status.error && !status.signal ? status.stdout : null;
+  } catch {
+    return null;
+  }
+}
+
+const real = process.argv.includes('--real') || process.env.DSLENS_TEST_REAL === '1';
+const rust = process.argv.includes('--rust');
+const browser = Boolean(process.env.DSLENS_BROWSER_EXECUTABLE);
 
 const require = createRequire(import.meta.url);
 const { run, stage, finish } = progress({
@@ -32,6 +59,10 @@ const { run, stage, finish } = progress({
 });
 
 try {
+  console.log(describeRun({
+    id: randomUUID(), startedAt: new Date(), git: gitSnapshot(),
+    browser, frameworks: process.env.DSLENS_FRAMEWORKS === '1', real, rust,
+  }));
   run('runner-progress', process.execPath, ['tests/conformance/progress.mjs']);
   run('workflow-syntax', process.execPath, ['tests/conformance/workflows.mjs']);
   run('typecheck', process.execPath, ['scripts/build/typecheck.mjs']);
@@ -67,7 +98,7 @@ try {
     'tests/conformance/test-powershell.ps1',
   ]);
   run('powershell-http-head', process.execPath, ['tests/conformance/head-http-powershell.mjs']);
-  if (process.env.DSLENS_BROWSER_EXECUTABLE) {
+  if (browser) {
     run('browser-http-head-cors', process.execPath, ['tests/conformance/head-http-browser.mjs']);
   }
   run(
@@ -417,7 +448,7 @@ nullish: null
     run('site-integrity', process.execPath, ['tests/conformance/site-integrity.mjs']);
     run('pages-dispatch', process.execPath, ['tests/conformance/pages-dispatch.mjs']);
     run('site-home', process.execPath, ['tests/conformance/home.mjs']);
-    if (process.env.DSLENS_BROWSER_EXECUTABLE)
+    if (browser)
       run('browser-http-home', process.execPath, ['tests/conformance/home-browser.mjs']);
     const site = await readFile('site/dist/index.html', 'utf8');
     const demo = await readFile('site/dist/assets/demo-core.js', 'utf8');
@@ -433,16 +464,13 @@ nullish: null
       throw new Error('site ou demo gerados incompletos');
   });
 
-  if (
-    process.argv.includes('--real') ||
-    process.env.DSLENS_TEST_REAL === '1'
-  ) {
+  if (real) {
     await stage('e2e-real-api-opt-in', async () => {
       const { resolveParserExpression } = await import(
         '../../package/dslens/dist/javascript/server.js'
       );
       const { verifyPublicApi } = await import('../../tests/conformance/real-api.mjs');
-      await verifyPublicApi(resolveParserExpression, process.argv.includes('--rust'));
+      await verifyPublicApi(resolveParserExpression, rust);
     });
   }
 
