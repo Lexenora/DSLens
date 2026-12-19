@@ -9,6 +9,12 @@ import { measureHome, measureQueries } from './home-assets.mjs';
 import { readFile } from 'node:fs/promises';
 import { resolveEcmascriptPolicy } from '../../scripts/build/ecmascript-target.mjs';
 
+const benchmark = 'tests/conformance/query-performance.mjs';
+execFileSync(process.execPath, ['--check', benchmark], { windowsHide: true });
+assert.throws(() => execFileSync(process.execPath, [benchmark], {
+  env: { ...process.env, DSLENS_BROWSER_EXECUTABLE: '' }, stdio: 'pipe', windowsHide: true, timeout: 15000,
+}), error => error.status === 1 && error.stderr.toString().includes('Error: DSLENS_BROWSER_EXECUTABLE'));
+
 const { target, module } = resolveEcmascriptPolicy(new Date().getUTCFullYear());
 execFileSync(process.execPath, ['node_modules/typescript/bin/tsc', '--target', target, '--module', module,
   '--lib', target + ',DOM', '--moduleResolution', 'Bundler', '--allowJs', '--noEmit', '--strict',
