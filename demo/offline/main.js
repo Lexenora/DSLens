@@ -30,6 +30,8 @@ async function render(example, selected) {
   const details = element('p', example.classification + ' · ' + example.format + ' · ');
   details.append(source);
   const status = element('p', 'Carregando…');
+  const cancel = element('button', 'Cancelar consulta');
+  cancel.type = 'button';
   const code = document.createElement('pre');
   const output = document.createElement('pre');
   panel.append(element('h2', example.title), details, code, status, output);
@@ -49,6 +51,18 @@ async function render(example, selected) {
       for (const part of host.outerHTML.split(/("[^"]*")/gu))
         code.append(part.startsWith('"') ? element('strong', part) : part);
       current = host;
+      status.after(cancel);
+      cancel.addEventListener('click', () => {
+        if (token !== revision || current !== host || !panel.contains(cancel)) return;
+        revision++;
+        dispose(host);
+        current = undefined;
+        output.remove();
+        cancel.remove();
+        status.textContent = 'Consulta cancelada.';
+        panel.removeAttribute('aria-busy');
+        document.getElementById(example.id).focus();
+      }, { once: true });
       output.append(host);
       const rendered = await processHost(host);
       if (revision !== token) return;
@@ -75,7 +89,11 @@ async function render(example, selected) {
     output.remove();
     status.textContent = 'Falha ao executar o exemplo.';
   } finally {
-    if (revision === token) panel.removeAttribute('aria-busy');
+    if (revision === token) {
+      if (document.activeElement === cancel) panel.focus();
+      cancel.remove();
+      panel.removeAttribute('aria-busy');
+    }
   }
 }
 

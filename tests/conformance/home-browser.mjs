@@ -425,9 +425,25 @@ async function exercise() {
   await wait(() => !find('#panel').hasAttribute('aria-busy'), 'troca local');
   check(!find('#panel [data-dslens-plugin]') && find('#panel a').pathname.endsWith('/users.yaml') &&
     page().activeElement === find('#panel'), 'foco e limite documental');
+  check(!find('#panel button'), 'sem cancelamento documental');
+  find('#offline-users-json').click();
+  await fetch('/cancel-waiting', { signal: AbortSignal.timeout(5000) });
+  const stop = find('#panel button');
+  check(stop?.textContent === 'Cancelar consulta' && stop.type === 'button', 'controle local');
+  stop.focus();
+  check(page().activeElement === stop, 'foco de cancelamento');
+  stop.click();
+  check(page().activeElement === find('#offline-users-json') && !find('#panel button') &&
+    !find('#panel [data-dslens-plugin]') && !find('#panel').hasAttribute('aria-busy'), 'cancelamento local');
+  const closed = await fetch('/cancel-closed', { signal: AbortSignal.timeout(5000) });
+  check((await closed.text()) === 'closed', 'transporte local interrompido');
+  await fetch('/cancel-release');
+  await pause();
+  check(find('#panel').textContent.includes('Consulta cancelada.') && !find('#panel [data-dslens-result]') &&
+    find('#panel a').pathname.endsWith('/users.json') && find('#panel pre strong'), 'resposta tardia local');
   find('#offline-xml-dom').click();
   await wait(() => find('#panel [data-dslens-result]')?.textContent === 'Ana', 'XML local');
-  check(find('#panel a').pathname === '/DSLens/demo/offline/fixtures/catalog.xml' &&
+  check(!find('#panel button') && find('#panel a').pathname === '/DSLens/demo/offline/fixtures/catalog.xml' &&
     find('#panel pre strong') && find('#panel [data-dslens-state="resolved"]'), 'plugin XML local');
   find('#offline-xml-dom').click();
   await wait(() => find('#panel [data-dslens-result]')?.textContent === '<b>Lua</b>', 'XML local variável');
@@ -447,6 +463,11 @@ let reads = 0;
 let localReads = 0;
 let xmlReads = 0;
 let offlineXmlReads = 0;
+let cancelDelayed;
+let cancelClosed;
+const cancelled = new Promise(done => { cancelClosed = done; });
+let cancelArrived;
+const cancelWaiting = new Promise(done => { cancelArrived = done; });
 let localDelayed;
 let localArrived;
 const localWaiting = new Promise(done => { localArrived = done; });
@@ -476,6 +497,15 @@ const server = createServer(async (req, res) => {
   } else if (req.url === '/DSLens/fixtures/users.json' && req.method === 'GET' && ++reads === 2) {
     delayed = res;
     arrived();
+  } else if (req.url === '/cancel-waiting') {
+    await cancelWaiting;
+    res.end();
+  } else if (req.url === '/cancel-closed') {
+    await cancelled;
+    res.end('closed');
+  } else if (req.url === '/cancel-release') {
+    cancelDelayed?.end(files.get('/DSLens/demo/offline/fixtures/users.json'));
+    res.end();
   } else if (req.url === '/local-waiting') {
     await localWaiting;
     res.end();
@@ -487,9 +517,13 @@ const server = createServer(async (req, res) => {
     if (localReads === 2) {
       localDelayed = res;
       localArrived();
+    } else if (localReads === 3) {
+      cancelDelayed = res;
+      res.once('close', () => { if (!res.writableEnded) cancelClosed(); });
+      cancelArrived();
     } else {
       // Só o simulador de teste varia a última resposta, sem editar a fixture.
-      const body = localReads === 4 ? JSON.stringify({ users: [{ name: '<b>teste</b>', active: true }] })
+      const body = localReads === 5 ? JSON.stringify({ users: [{ name: '<b>teste</b>', active: true }] })
         : files.get(req.url);
       res.writeHead(200, { 'content-type': 'application/json', 'cache-control': 'no-store' }).end(body);
     }
@@ -523,7 +557,7 @@ try {
   assert.equal(report, 'HOME_BROWSER_OK');
   assert.equal(requests, 2);
   assert.equal(reads, 8);
-  assert.equal(localReads, 4);
+  assert.equal(localReads, 5);
   assert.equal(xmlReads, 6);
   assert.equal(offlineXmlReads, 2);
   console.log(report);
