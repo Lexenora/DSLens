@@ -396,6 +396,8 @@ To use the [local demo](../../../demo/offline/index.html), run `npm run build:ds
 
 On startup, the ESM plugin queries the local JSON file for active users. The [demo/shared/demo-core.js](../../../demo/shared/demo-core.js) catalog also supplies the site built by `npm run site:build`. On that site, use `demos/json.html` to edit a selector or `demos/github.html` to look up the license.
 
+In `demos/head.html`, press Enter with `.status` to check the HTTP status of `users.json`. Use `.headers.["content-type"]` to read the content type. The plugin sends HEAD. If the server returns 405, the plugin displays that status without retrying with GET. In the local demo, select **Status HTTP com HEAD**.
+
 - `live` queries `https://api.github.com/repos/Lexenora/DSLens` only after a visitor takes action. Opening the old license link does not start a request.
 - `offline` uses versioned data in [demo/offline/fixtures](../../../demo/offline/fixtures). The plugin reads `users.json` and `catalog.xml` over local HTTP. Use `.book.title.text()` to read the title and `.book.@id` to look up the attribute.
 - `documental` explains the browser's YAML limitation without simulating a response.
@@ -477,7 +479,7 @@ To check the minimal browser example, run `npm run build:dslens` and `node scrip
 
 To run the React and Preact examples in Chrome, run `npm ci --ignore-scripts --no-audit --no-fund` in `tests/conformance/frameworks`. In the root directory, set `DSLENS_BROWSER_EXECUTABLE` to the Chrome path and set `DSLENS_FRAMEWORKS=1` before running `npm test`. Example dependencies stay outside the DSLens package.
 
-To measure JSON and XML queries, run `npm run site:build`, set `DSLENS_BROWSER_EXECUTABLE` to the Chrome path and run `node tests/conformance/query-performance.mjs` from the root directory. The test uses local data without caching. At 320 and 390 pixels, it simulates 2G with 800 ms latency, 150 kbit/s down, 50 kbit/s up and a 4× CPU slowdown. At 1280 pixels, it applies no throttling. Each measurement reports bytes transferred, time to first result and query duration in milliseconds, JavaScript heap usage in bytes and estimated CPU time for Chrome processes still running. Compare samples with the same data, hardware and profile. The test also checks focus, keyboard navigation, page width and recovery after a network failure.
+To measure JSON, XML and HEAD queries, run `npm run site:build`, set `DSLENS_BROWSER_EXECUTABLE` to the Chrome path and run `node tests/conformance/query-performance.mjs` from the root directory. The test uses local data without caching. At 320 and 390 pixels, it simulates 2G with 800 ms latency, 150 kbit/s down, 50 kbit/s up and a 4× CPU slowdown. At 1280 pixels, it applies no throttling. Each measurement reports bytes transferred, time to first result and query duration in milliseconds, JavaScript heap usage in bytes and estimated CPU time for Chrome processes still running. Compare samples with the same data, hardware and profile. The test also checks focus, keyboard navigation, page width and recovery after a network failure.
 
 Before the first stage, the `RUN` line records the ID, UTC time, Git revision, initial working tree state and requested browser and API profiles. `tree=dirty` indicates local changes and `tree=unknown` means the revision or state could not be confirmed. To associate a run with a commit, check `tree=clean`, the revision and the `RESULT` from that run. The header does not establish success or include the Rust CI matrix.
 
@@ -492,6 +494,8 @@ To follow a specific run, enter the number after `/runs/` in the GitHub URL and 
 **Local Tests operator.** From the repository root, with dependencies installed and GitHub CLI authenticated with write access, run `npm run test:operator`. Open the private address from the terminal within five minutes. Keep the link private. Check the remote SHA of `dev` and select **Executar suíte no GitHub**. Each session allows one dispatch. If the queue is busy, the revision changes or confirmation is missing, check the run history on GitHub before starting another session.
 
 Select **Atualizar progresso** to check the first attempt. Once all four Node profiles finish, select **Consultar etapas** to see durations, exit codes and failure causes for `npm test`. You can make up to three requests through GitHub CLI. For completed Rust profiles, check the Cargo test cases and the status of each integration step. An interrupted run may show partial results. SKIP means the step did not run. Open the profile on GitHub for the full log. The local server stops listening after 35 minutes. Stopping it with Ctrl+C leaves the tests running.
+
+The panel shows package installation separately. Check the Node, browser and worker results and the package identifier. When refreshing, check whether the panel still shows logs from the previous request.
 
 The **Tests on dev** badge tracks the development branch workflow. The runner shows `START` at the start of each stage and `PASS` or `FAIL` at the end. The `profile` field identifies the test environment and `durationMs` measures elapsed milliseconds. On failure, `cause` identifies the cause without reproducing raw subprocess output. `RESULT` reports the number of stages passed and the exit code. The first failure takes precedence in nested stages.
 

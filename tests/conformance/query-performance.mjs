@@ -16,7 +16,11 @@ const executable = process.env.DSLENS_BROWSER_EXECUTABLE;
 if (!executable || process.argv.length !== 2) throw Error('DSLENS_BROWSER_EXECUTABLE');
 const root = siteTarget('.runtime');
 const site = 'site/dist/';
-const cases = { json: 'users.json', xml: 'catalog.xml' };
+const cases = {
+  json: { file: 'users.json', method: 'GET', value: 'Ana' },
+  xml: { file: 'catalog.xml', method: 'GET', value: 'Ana' },
+  head: { file: 'users.json', method: 'HEAD', value: '200' },
+};
 const mime = { '.js': 'text/javascript', '.css': 'text/css', '.html': 'text/html; charset=utf-8',
   '.json': 'application/json', '.xml': 'application/xml' };
 const prefix = '/DSLens/';
@@ -27,7 +31,7 @@ const { artifacts } = JSON.parse(await readAsset('manifests/plugin.json'));
 for (const name of [
   'assets/query.js', 'assets/query.css', 'assets/plugin/dslens.browser.min.js',
   'assets/plugin/dslens-plugin.browser.min.js', 'assets/plugin/dslens-plugin.css',
-  'demos/json.html', 'demos/xml.html', 'fixtures/users.json', 'fixtures/catalog.xml',
+  'demos/json.html', 'demos/xml.html', 'demos/head.html', 'fixtures/users.json', 'fixtures/catalog.xml',
 ]) {
   const bytes = await readAsset(site + name);
   assets.set(prefix + name, bytes);
@@ -47,10 +51,16 @@ const limits = await measureQueries(site);
 const git = (...args) => execFileSync('git', args, { encoding: 'utf8', windowsHide: true }).trim();
 const revision = git('rev-parse', 'HEAD');
 const dirty = Boolean(git('status', '--porcelain'));
+// Só uma página por vez. Registrar o método recebido, inclusive na recuperação.
+const fixtureRequests = [];
 const server = createServer((req, res) => {
   const bytes = assets.get(req.url);
-  if (!bytes || req.method !== 'GET') return res.writeHead(404).end();
-  res.writeHead(200, { 'content-type': mime[extname(req.url)], 'cache-control': 'no-store' }).end(bytes);
+  const fixture = req.url.startsWith(prefix + 'fixtures/');
+  if (!bytes || (req.method !== 'GET' && !(fixture && req.method === 'HEAD')))
+    return res.writeHead(404).end();
+  if (fixture) fixtureRequests.push([req.method, req.url]);
+  res.writeHead(200, { 'content-type': mime[extname(req.url)], 'content-length': bytes.length,
+    'cache-control': 'no-store' }).end(req.method === 'HEAD' ? undefined : bytes);
 });
 
 // O protocolo via pipe não escuta em porta de depuração. Somente chamadas fixas deste teste.
@@ -99,7 +109,10 @@ async function sample(send, origin, route, width) {
   const downloadThroughput = slow ? 18750 : -1;
   const uploadThroughput = slow ? 6250 : -1;
   const url = origin + prefix + 'demos/' + route + '.html';
-  const source = origin + prefix + 'fixtures/' + cases[route];
+  const { file, method, value } = cases[route];
+  const path = prefix + 'fixtures/' + file;
+  const source = origin + path;
+  fixtureRequests.length = 0;
   const { targetId } = await send('Target.createTarget', { url: 'about:blank' });
   const { sessionId } = await send('Target.attachToTarget', { targetId, flatten: true });
   const call = (method, params) => send(method, params, sessionId);
@@ -123,7 +136,7 @@ async function sample(send, origin, route, width) {
     await call('Input.dispatchKeyEvent', { ...event, type: 'keyUp' });
   };
   const result = 'document.querySelector("#output").textContent';
-  const success = result + ' === "Ana" && document.querySelector("#output [data-dslens-state=resolved]") !== null';
+  const success = result + ' === ' + JSON.stringify(value) + ' && document.querySelector("#output [data-dslens-state=resolved]") !== null';
   const bytes = () => inspect('performance.getEntriesByType("resource").concat(performance.getEntriesByType("navigation")).reduce((n,e)=>n+e.transferSize,0)');
   const focus = 'document.activeElement.id === "selector" && document.activeElement.matches(":focus-visible")';
   const layout = 'document.documentElement.scrollWidth === document.documentElement.clientWidth';
@@ -157,6 +170,11 @@ async function sample(send, origin, route, width) {
   const metric = Object.fromEntries((await call('Performance.getMetrics')).metrics.map(m => [m.name, m.value]));
   assert.ok(await inspect(focus + ' && ' + layout));
   assert.equal(await inspect('performance.getEntriesByName(document.querySelector("#source").href).length'), 1);
+  assert.deepEqual(fixtureRequests, [[method, path]]);
+  if (method === 'HEAD') {
+    const size = await inspect('performance.getEntriesByName(document.querySelector("#source").href)[0].encodedBodySize');
+    assert.equal(size, 0);
+  }
   assert.deepEqual({ cold, total }, limits[route], route + ' transferência');
   await until('performance.getEntriesByName("first-contentful-paint").length > 0', 'pintura');
   const paintMs = await inspect('performance.getEntriesByName("first-contentful-paint")[0]?.startTime');
@@ -169,6 +187,7 @@ async function sample(send, origin, route, width) {
   await call('Network.setBlockedURLs', { urls: ['https://*'] });
   await key('Enter', 13);
   await until(success, 'recuperação');
+  assert.deepEqual(fixtureRequests, [[method, path], [method, path]]);
   assert.ok(await inspect(focus + ' && ' + layout));
   const summary = 'document.activeElement.matches("summary:focus-visible")';
   for (let i = 0; i < 4 && !await inspect(summary); i++) await key('Tab', 9);
@@ -182,7 +201,7 @@ async function sample(send, origin, route, width) {
   await until('!' + open, 'resultado');
   assert.ok(await inspect(summary + ' && ' + success));
   await send('Target.closeTarget', { targetId });
-  console.log(JSON.stringify({ route, width, cpuRate, latency, downloadThroughput, uploadThroughput,
+  console.log(JSON.stringify({ route, method, width, cpuRate, latency, downloadThroughput, uploadThroughput,
     cold, total, readyMs, paintMs, queryMs: Math.round(end - start), firstMs: Math.round(end),
     cpuMs, heapBytes: metric.JSHeapUsedSize, taskMs: Math.round(metric.TaskDuration * 1000), recovery: true }));
 }
