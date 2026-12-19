@@ -15,15 +15,26 @@ sys.path.insert(0, str(ROOT / "tests/conformance"))
 from rust_native import inspect_artifact
 
 
+def compiler_probe(command, *, capture=False):
+    """Repetir uma vez só a consulta de metadados se o processo expirar."""
+    output = subprocess.PIPE if capture else None
+    try:
+        return subprocess.run(command, stdout=output, check=True, timeout=15).stdout
+    except subprocess.TimeoutExpired:
+        print("Compiler metadata probe timed out after 15s, retrying once for up to 45s.",
+              file=sys.stderr, flush=True)
+        return subprocess.run(command, stdout=output, check=True, timeout=45).stdout
+
+
 def msvc():
     """Localiza o SDK nativo instalado sem persistir alterações de ambiente."""
     arch = {"win-amd64": "x64", "win-arm64": "arm64"}[sysconfig.get_platform()]
     arm = arch == "arm64"
     component = "ARM64" if arm else "x86.x64"
     finder = Path(os.environ["ProgramFiles(x86)"]) / "Microsoft Visual Studio/Installer/vswhere.exe"
-    location = subprocess.check_output([finder, "-latest", "-products", "*", "-requires",
-                                        "Microsoft.VisualStudio.Component.VC.Tools." + component,
-                                        "-property", "installationPath", "-utf8"], timeout=15)
+    location = compiler_probe([finder, "-latest", "-products", "*", "-requires",
+                               "Microsoft.VisualStudio.Component.VC.Tools." + component,
+                               "-property", "installationPath", "-utf8"], capture=True)
     base = Path(location.decode("utf8").strip())
     setup = base / ("Common7/Tools/VsDevCmd.bat" if arm else "VC/Auxiliary/Build/vcvars64.bat")
     init = ("call VsDevCmd.bat -no_logo -arch=arm64 -host_arch=arm64" if arm
@@ -65,7 +76,7 @@ def main():
                 command.insert(1, "/EHsc")
         else:
             cc = "cc" if ext == "c" else "c++"
-            subprocess.run([cc, "--version"], check=True, timeout=15)
+            compiler_probe([cc, "--version"])
             command = [cc, "-std=" + standard, "-Wall", "-Wextra", "-Werror", "-pthread",
                        "-I", INCLUDE, source, library, "-Wl,-rpath," + str(folder), "-o", exe]
         subprocess.run(command, cwd=folder, env=env, timeout=90, check=True)

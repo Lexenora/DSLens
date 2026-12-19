@@ -108,6 +108,9 @@ try {
     ['tests/conformance/test-python.py'],
   );
 
+  run('python-rust-probes', process.platform === 'win32' ? 'python' : 'python3',
+    ['-I', '-B', 'tests/conformance/rust_probes.py']);
+
   await stage('manifest-schema', async () => {
     const manifest = JSON.parse(
       await readFile('manifests/dslens.json', 'utf8'),
