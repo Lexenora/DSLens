@@ -4,6 +4,8 @@
 import json
 import os
 import platform
+import posixpath
+import re
 import shutil
 import subprocess
 import sys
@@ -67,10 +69,25 @@ def rejection(task):
     raise AssertionError("Era esperada uma recusa")
 
 
+def check_languages(bundle):
+    """Cada edição instalada do contrato Rust deve apontar para as duas outras no ZIP."""
+    pages = {"docs/rcf/rust.md", "docs/i18n/en-US/rcf/rust.md", "docs/i18n/es/rcf/rust.md"}
+    if not pages.issubset(bundle.namelist()):
+        raise ValueError("Contrato Rust incompleto")
+    for name in sorted(pages):
+        text = bundle.read(name).decode("utf8")
+        menu = text.split("\n\n", 2)[1:2]
+        links = re.findall(r"\[[^]]+\]\(([^)]+)\)", menu[0] if menu else "")
+        targets = {posixpath.normpath(posixpath.join(posixpath.dirname(name), link)) for link in links}
+        if len(links) != 2 or targets != pages - {name}:
+            raise ValueError("Seletor de idioma inválido em " + name)
+
+
 def install(folder, files, host):
     """Reconstitui nomes de carregamento e extrai só as entradas previstas."""
     expected = set(SOURCES) | {"src/rust/include/" + h for h in HEADERS}
     with zipfile.ZipFile(files["bindings"]) as bundle:
+        check_languages(bundle)
         assert sorted(bundle.namelist()) == sorted(expected)
         for name in sorted(expected):
             body = bundle.read(name)

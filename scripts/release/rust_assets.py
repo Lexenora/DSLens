@@ -14,6 +14,7 @@ from pathlib import Path
 HEADERS = ("dslens.h", "dslens_client.h", "dslens_client.hpp", "dslens_process.h",
            "dslens_process.hpp")
 SOURCES = ("LICENSE", "docs/rcf/rust.md", "docs/rust.md",
+           "docs/i18n/en-US/rcf/rust.md", "docs/i18n/es/rcf/rust.md",
            "src/rust/bindings/python/dslens_rust.py",
            "src/rust/bindings/node/index.mjs", "src/rust/bindings/node/ffi.mjs",
            "src/rust/bindings/node/protocol.mjs", "src/rust/bindings/node/package.json",
