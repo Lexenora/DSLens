@@ -67,6 +67,7 @@ try {
   run('workflow-syntax', process.execPath, ['tests/conformance/workflows.mjs']);
   run('typecheck', process.execPath, ['scripts/build/typecheck.mjs']);
   run('build', process.execPath, ['scripts/build/build.mjs']);
+  run('browser-validation-server', process.execPath, ['tests/conformance/browser-validation.mjs']);
   run('provenance-discovery', process.execPath, ['tests/conformance/provenance.mjs']);
   run('plugin-pipeline', process.execPath, ['tests/conformance/pipeline.mjs']);
   run('plugin-host', process.execPath, ['tests/conformance/plugin-host.mjs']);

@@ -473,6 +473,8 @@ Ao incluir, alterar ou remover conteúdo do README ou do RCF, atualize PT-BR, EN
 
 `npm test` é o ponto único para typecheck, build, unidades, conformidade multilinguagem, schema, orçamento e E2E. O perfil determinístico usa mocks e fixtures locais geradas; `npm run test:real` acrescenta API pública real sem torná-la requisito do CI.
 
+Para conferir o exemplo mínimo no navegador, rode `npm run build:dslens` e `node scripts/test/serve-browser.mjs` na raiz. Abra `http://127.0.0.1:4173/` e confira `PASS`. O servidor lê a página e seus dois módulos ao iniciar. Encerre com Ctrl+C e reinicie depois de recompilar. Esse exemplo verifica uma consulta local. Use `npm test` para a suíte.
+
 Para repetir os exemplos de React e Preact no Chrome, execute `npm ci --ignore-scripts --no-audit --no-fund` em `tests/conformance/frameworks`. Na raiz, defina `DSLENS_BROWSER_EXECUTABLE` com o caminho do Chrome e `DSLENS_FRAMEWORKS=1` antes de executar `npm test`. As dependências dos exemplos ficam fora do pacote do DSLens.
 
 Para medir as consultas JSON e XML, execute `npm run site:build`, aponte `DSLENS_BROWSER_EXECUTABLE` para o Chrome e rode `node tests/conformance/query-performance.mjs` na raiz. O teste usa dados locais sem cache. Em 320 e 390 pixels, simula 2G com 800 ms de latência, 150 kbit/s de download, 50 kbit/s de upload e CPU 4× mais lenta. Em 1280 pixels, não aplica limites. Cada linha de medição informa bytes transferidos, tempos em milissegundos até o primeiro resultado e durante a consulta, memória do JavaScript em bytes e uma estimativa do tempo de CPU dos processos do Chrome ainda ativos. Compare amostras com os mesmos dados, equipamento e perfil. O teste também confere foco, teclado, largura e recuperação após falha de rede.
