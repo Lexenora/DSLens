@@ -54,6 +54,16 @@ assert.deepEqual(Object.keys(pages.on), ['workflow_dispatch'],
   'publicação Pages deve ser exclusivamente manual');
 assert.equal(pages.permissions?.pages, 'write');
 assert.equal(pages.permissions?.contents, 'read');
+const steps = pages.jobs.build.steps;
+const checkout = steps.find(s => s.uses?.startsWith('actions/checkout@'));
+assert.equal(checkout.with['fetch-depth'], 0);
+assert.equal(checkout.with['persist-credentials'], false);
+const docs = steps.findIndex(s => s.run === 'npm run site:build -- --published');
+const verify = steps.findIndex(s => s.run === 'npm run release:verify');
+assert.ok(verify >= 0 && docs > verify);
+assert.ok(docs < steps.findIndex(s => s.uses?.startsWith('actions/upload-pages-artifact@')));
+assert.equal(steps[docs].env.GH_TOKEN, '${{ github.token }}');
+assert.ok(!steps[docs].if && !steps[docs]['continue-on-error']);
 
 // A prova nativa deve consumir os dois binários do mesmo build em cada sistema.
 const rust = tests.jobs.rust;

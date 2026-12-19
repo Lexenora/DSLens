@@ -1,4 +1,6 @@
 {
+  "repositoryUrl": "https://github.com/Lexenora/DSLens",
+  "native": ["src/ts/browser.ts"],
   "rcf": {
     "entry": "RCF.md",
     "directory": "docs/rcf",

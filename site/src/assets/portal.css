@@ -1,0 +1,52 @@
+/* Origem: https://github.com/Lexenora/DSLens | Autor: JeanCarloEM | MPL-2.0 https://mozilla.org/MPL/2.0/ */
+:root {
+  color-scheme: dark;
+  --bg: #101820;
+  --surface: #172532;
+  --text: #e6eef4;
+  --muted: #afc2ce;
+  --line: #344754;
+  --accent: #7fe5cd;
+  --focus: #ffd589;
+  font: 100%/1.65 system-ui, sans-serif;
+  background: var(--bg);
+  color: var(--text);
+}
+* { box-sizing: border-box; }
+body { margin: 0 auto; max-width: 84rem; padding: 0 clamp(1rem, 4vw, 4rem); }
+a { color: var(--accent); text-underline-offset: .2em; }
+a:hover { color: var(--focus); }
+:focus-visible { outline: 3px solid var(--focus); outline-offset: 3px; }
+.skip { position: absolute; inset: -8rem auto auto 1rem; }
+.skip:focus { top: .5rem; background: var(--surface); padding: .5rem; z-index: 2; }
+header { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem 1.25rem; padding: 1rem 0; border-bottom: 1px solid var(--line); }
+.toc { display: none; }
+.brand { font-size: 1.45rem; font-weight: 750; letter-spacing: -.04em; color: var(--text); }
+header a, nav a { text-decoration: none; }
+details { position: relative; margin-inline-start: auto; max-width: 100%; overflow-wrap: anywhere; }
+summary { cursor: pointer; padding: .5rem .9rem; background: var(--surface); border-radius: .45rem; }
+details nav { position: absolute; right: 0; width: min(20rem, 88vw); border: 1px solid var(--line); background: var(--surface); max-height: 60vh; overflow: auto; z-index: 1; padding: .6rem; }
+.layout { display: grid; grid-template-columns: 14rem minmax(0, 1fr); gap: clamp(1.5rem, 5vw, 5rem); }
+.layout > nav { padding-top: 1rem; }
+nav h2, .source { color: var(--muted); letter-spacing: .07em; text-transform: uppercase; font-size: .78rem; font-weight: 650; margin: 1.5rem 0 .4rem; }
+nav a { display: block; padding: .5rem .7rem; color: var(--text); overflow-wrap: anywhere; border-left: .18rem solid transparent; }
+nav a[aria-current] { border-color: var(--accent); background: var(--surface); color: var(--accent); font-weight: 700; }
+main { max-width: 78ch; min-width: 0; padding: 1rem 0 5rem; overflow-wrap: anywhere; }
+h1, h2, h3 { line-height: 1.25; }
+h1 { font-size: clamp(1.8rem, 4vw, 2.8rem); letter-spacing: -.035em; }
+main h2 { margin-top: 2rem; padding-top: 1.25rem; border-top: 1px solid var(--line); }
+pre, code { background: var(--surface); border-radius: .3rem; font: .93em/1.55 ui-monospace, monospace; }
+pre, table { display: block; max-width: 100%; overflow: auto; }
+pre { padding: 1rem; }
+table { border-collapse: collapse; }
+th, td { padding: .5rem .8rem; border: 1px solid var(--line); text-align: left; }
+th { background: var(--surface); }
+img { max-width: 100%; }
+@media (max-width: 48rem) {
+  .toc { display: inline; }
+  .layout { display: flex; flex-direction: column; gap: 0; }
+  .layout > nav { order: 2; border-top: 1px solid var(--line); padding-bottom: 2rem; }
+  details { margin-left: 0; }
+  details nav { position: static; }
+  main { padding-bottom: 2rem; }
+}
