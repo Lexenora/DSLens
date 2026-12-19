@@ -98,6 +98,20 @@ foreach ($i in 1..40) { $deep = [pscustomobject]@{ child = $deep } }
 $deepData = [pscustomobject]@{ root = $deep }
 if ($null -ne (resolveDslData $deepData 'all(.root)')) { $failures.Add('materialização truncou objeto profundo') }
 if ((resolveDslData $deepData 'count(.root)') -cne '1') { $failures.Add('count percorreu o conteúdo do resultado') }
+$largeInteger = ConvertFrom-Json '{"n":9223372036854775808}'
+if ((resolveDslData $largeInteger 'first(.n)') -cne '9223372036854775808' -or
+    (resolveDslData $largeInteger 'all(.n)') -cne '[9223372036854775808]') { $failures.Add('inteiro JSON perdeu precisão ou desapareceu') }
+$arrays = [pscustomobject]@{ seq = @(1, 2, 1); empty = @() }
+if ((resolveDslData $arrays 'count(.seq)') -cne '1' -or (resolveDslData $arrays 'all(.seq)') -cne '[[1,2,1]]') { $failures.Add('sequência perdeu identidade') }
+if ((resolveDslData $arrays 'all(.empty)') -cne '[[]]') { $failures.Add('sequência vazia ausente') }
+if ((resolveDslData $arrays 'all([*])') -cne '[[1,2,1],[]]') { $failures.Add('wildcard achatou sequências do mapa') }
+if ((resolveDslData $arrays.seq '[1]') -cne '2') { $failures.Add('sequência na raiz') }
+$mixed = [ordered]@{ a = @(1, 2); b = $null; c = 33; d = @() }
+if ((resolveDslData $mixed 'all([*])') -cne '[[1,2],null,33,[]]') { $failures.Add('wildcard alterou tipos em dicionário') }
+if ((resolveDslData @($null, 1, 2) 'all([*])') -cne '[null,1,2]') { $failures.Add('nulo em sequência na raiz') }
+if ((resolveDslData @(@{ a = @(1) }, @{ a = @(2) }) 'all(..a)') -cne '[[1],[2]]') { $failures.Add('sequências na busca recursiva') }
+$wide = [pscustomobject]@{ seq = @(1..10000) }
+if ((resolveDslData $wide 'count(.seq)') -cne '1' -or $null -ne (resolveDslData $wide 'all(.seq)')) { $failures.Add('sequência extensa truncada') }
 $map = [ordered]@{ tag = @('azul', 'sol'); nulo = $null }
 $owners = [pscustomobject]@{ items = @($map) }
 if ((resolveDslData $owners 'all(.items[?(@.["tag"])]->value)') -cne '[["azul","sol"]]') { $failures.Add('projeção de sequência em mapa') }
