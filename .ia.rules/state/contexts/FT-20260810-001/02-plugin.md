@@ -74,3 +74,11 @@ Passaram 14 cenários globais em Chrome, incluindo recuperação pelo evento dsl
 A CI 50491521827 de f185e17 passou nos dez perfis, incluindo os seis destinos Rust. O job e4330adf-2d75-4f6c-8660-1193e442213e integrou o subcaminho `./manifests/plugin`, os exports da raiz e a conferência de 12 assinaturas e nove artefatos contra o pacote gerado. Os limites em bytes foram fixados a partir de f185e17. A conferência exata dos tamanhos comprimidos depende da mesma versão de cada compressor. A procedência FormulaKit permanece indisponível.
 
 O Git determinístico coincidiu nos 13 arquivos. Conferidos 58 hashes, patch reverso, três derivados reproduzíveis e 25 divergências rejeitadas. Passaram 26 etapas locais em modo CI e instalação do tarball de 181 arquivos em três perfis com TypeScript. Q8S 10/10. Seguir com Modo de uso, exemplos de ciclo de vida em React e Preact, procedência e distribuição.
+
+## Modo de uso e clientes de teste em 19 de dezembro de 2026
+
+A CI 50492622139 de 2cb4998 passou nos dez perfis. O job 43571f58-062e-486b-b7da-6f5896a5f689 integrou a documentação e a prova dos blocos do README em Chrome. A revisão reproduziu ReferenceError ao trocar os imports pela alternativa combinada sem declarar plugin. Q8S 8/10. A correção af4fc6ce-023d-4a78-8796-60063c9c761d preservou os nove arquivos e estendeu o teste à entrada combinada. Q8S 10/10.
+
+Os dois registros Git coincidiram com a árvore de dev. Na revisão da correção, conferidos 64 hashes, patch reverso, 33 links relativos na raiz e reprodução do README do pacote. A importação alternativa expôs registerLoader e process. React 19.2.4 e Preact 10.28.3 passaram com CSS separado e com all-in-one. A prova cobre texto seguro, restauração, montagem, alteração da expressão, desmontagem e uma única folha incorporada. As quatro dependências MIT de teste tiveram instalação offline por lock sem scripts, isoladas do produto. Passaram 26 etapas locais em modo CI e instalação do tarball de 181 arquivos nos três perfis com TypeScript.
+
+Permanecem pendentes a qualificação global, a confiança no provedor, o aceite das Demos, a rastreabilidade e a publicação. Prosseguir com o executor de validação da FT-20261214009 no escopo independente.

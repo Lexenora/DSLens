@@ -40,8 +40,12 @@ jobs:
           python-version: ${{ matrix.python }}
       - name: Install
         run: npm ci --ignore-scripts
+      - name: Install browser test clients
+        working-directory: tests/conformance/frameworks
+        run: npm ci --ignore-scripts --no-audit --no-fund
       - name: Test
         env:
+          DSLENS_FRAMEWORKS: '1'
           CI: 'true'
           DSLENS_BROWSER_EXECUTABLE: google-chrome
         run: npm test

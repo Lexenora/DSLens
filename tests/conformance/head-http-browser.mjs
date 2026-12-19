@@ -34,6 +34,14 @@ for (const name of ['dslens', 'dslens-plugin', 'dslens-all']) {
     hostModules.set('/' + name + variant, await readFile('package/dslens/dist/javascript/' + name + variant));
   }
 }
+const frameworks = process.env.DSLENS_FRAMEWORKS === '1';
+if (frameworks) {
+  const { buildExamples } = await import('./frameworks/readme.mjs');
+  for (const client of ['react', 'preact']) {
+    hostModules.set('/' + client + '-example.js', await buildExamples(client));
+    hostModules.set('/' + client + '-all-example.js', await buildExamples(client, true));
+  }
+}
 const observations = [];
 let pageOrigin;
 let report;
@@ -54,7 +62,7 @@ async function readBody(request) {
 }
 
 // Esta função é enviada como módulo à página e executada pelo navegador.
-async function browserCases(origin) {
+async function browserCases(origin, frameworks) {
   const { resolveParserExpression, resolveDslData } = await import('/browser.js');
   const run = (request, path, options) =>
     resolveParserExpression('${"' + origin + '/data";request=' + JSON.stringify(request) + '}' + path, options);
@@ -149,6 +157,12 @@ async function browserCases(origin) {
     values.push(await verifyLayout());
     const { verifyGlobals } = await import('/plugin-global-check.mjs');
     values.push(await verifyGlobals());
+    if (frameworks) {
+      for (const client of ['react', 'preact', 'react-all', 'preact-all']) {
+        const example = await import('/' + client + '-example.js');
+        values.push(await example.verify());
+      }
+    }
     let calls = 0;
     const fake = {
       nodeType: 1, tagName: 'campo',
@@ -213,6 +227,10 @@ const site = createServer(async (request, response) => {
     case '/discovery.js':
       response.writeHead(200, { 'content-type': 'text/javascript' }).end(discovery);
       break;
+    case '/dados.json':
+      response.writeHead(200, { 'content-type': 'application/json' })
+        .end('{"cidade":"Recife","outra":"<b>Natal</b>"}');
+      break;
     case '/controller.json':
       response.writeHead(200, { 'content-type': 'application/json' }).end('{"item":"<b>texto</b>"}');
       break;
@@ -242,7 +260,7 @@ const site = createServer(async (request, response) => {
     case '/':
       response.writeHead(200, { 'content-type': 'text/html' }).end(
         '<img src="/pending"><script type="module">const result=await (' + browserCases.toString() +
-        ')(' + JSON.stringify(api) + ').catch(e=>[e.name]);await fetch("/report",{method:"POST",body:JSON.stringify(result)});</script>',
+        ')(' + JSON.stringify(api) + ',' + frameworks + ').catch(e=>[e.name,e.message]);await fetch("/report",{method:"POST",body:JSON.stringify(result)});</script>',
       );
       break;
     default:
@@ -265,7 +283,8 @@ try {
     { state: 'discovered-unvalidated', code: 'TRUST_ANCHOR_REQUIRED' },
     { state: 'unavailable', code: 'CANCELLED' },
     [['https://example.invalid/history', 'omit', 'error', 'no-store']],
-    'HOSTS_OK', 'RENDERING_OK', 'CONTROLLER_OK', 'LIFECYCLE_OK', 'ESM_OK', 'LAYOUT_OK', 'GLOBALS_OK', 'campo', null, 0,
+    'HOSTS_OK', 'RENDERING_OK', 'CONTROLLER_OK', 'LIFECYCLE_OK', 'ESM_OK', 'LAYOUT_OK', 'GLOBALS_OK',
+    ...(frameworks ? ['react_OK', 'preact_OK', 'react-all_OK', 'preact-all_OK'] : []), 'campo', null, 0,
   ]);
   assert.deepEqual(observations.map(([method]) => method), ['HEAD', 'HEAD', 'HEAD', 'HEAD', 'HEAD', 'OPTIONS', 'POST']);
   assert.deepEqual(observations.at(-1), ['POST', '/data', 'fixture', '{"id":7}']);
@@ -279,6 +298,7 @@ try {
   console.log('BROWSER_PLUGIN_ESM_OK');
   console.log('BROWSER_PLUGIN_LAYOUT_OK');
   console.log('BROWSER_PLUGIN_GLOBALS_OK');
+  if (frameworks) console.log('BROWSER_PLUGIN_REACT_PREACT_SEPARATE_AND_COMBINED_OK');
   const captures = [];
   for (const state of ['before', 'after']) {
     const png = join(profile, state + '.png');

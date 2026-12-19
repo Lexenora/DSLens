@@ -1,0 +1,11 @@
+{
+  "name": "dslens-framework-tests",
+  "private": true,
+  "version": "0.0.0",
+  "license": "MPL-2.0",
+  "devDependencies": {
+    "preact": "10.28.3",
+    "react": "19.2.4",
+    "react-dom": "19.2.4"
+  }
+}

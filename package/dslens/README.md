@@ -56,7 +56,91 @@ Browser por componente:
 </script>
 ```
 
-O pacote publica JavaScript compilado ESM e CommonJS, declarações `.d.ts`, source maps aprovados, `browser.min.js`, manifests públicos e a fonte TypeScript apenas pelo subpath explícito `./typescript`. `sideEffects` é `false`; imports por componente reduzem o bundle quando o consumidor usa bundler com tree-shaking.
+O pacote publica JavaScript compilado ESM e CommonJS, declarações `.d.ts`, source maps aprovados, `browser.min.js`, manifests públicos e a fonte TypeScript apenas pelo subpath explícito `./typescript`. O build local declara efeitos de carregamento para o plugin, a folha de estilos e a entrada combinada. Imports por componente permitem eliminar código sem uso.
+
+<!-- Início da seção redigida com assistência de IA -->
+## Modo de uso
+
+### Consultar dados sem carregar o plugin
+
+Com o núcleo instalado, o mesmo módulo funciona em JavaScript e TypeScript. A consulta abaixo devolve o texto `Recife` sem acessar a rede.
+
+```js
+import { resolveDslData } from '@jeancarloem/dslens/browser';
+
+const cidade = resolveDslData({ local: { cidade: 'Recife' } }, '.local.cidade');
+console.log(cidade);
+```
+
+### Exibir o resultado em HTML ou Markdown
+
+O plugin é experimental no build de `dev`. A versão publicada no npm ainda não traz estas entradas. Para testar o pacote local, execute `npm ci --ignore-scripts` e `npm run build:dslens` na raiz do DSLens. Na aplicação de teste, execute `npm install /caminho/para/DSLens/package/dslens`.
+
+O exemplo espera um servidor que devolva `{"cidade":"Recife"}` em `/dados.json`. Substitua a URL pelo endereço real, com CORS habilitado se a origem for diferente. O mesmo trecho funciona em Markdown que preserve HTML e atributos `data-*`.
+
+```html
+<span id="cidade" data-dslens-plugin
+  data-dslens-expression='${"https://example.org/dados.json"}.cidade'
+  data-dslens-options='{"placeholder":true,"loading":true,"loadingPosition":"after"}'><span data-dslens-result>Local indisponível</span></span>
+```
+
+Sem JavaScript, o texto original permanece visível. Durante a consulta, `placeholder` mantém esse texto e `loading` mostra um indicador depois dele. O resultado substitui somente o conteúdo de `data-dslens-result`, como texto. A falha preserva o original por padrão.
+
+Num projeto com bundler que aceite CSS, as duas importações abaixo ativam a varredura inicial e o acompanhamento dos elementos inseridos depois dela. O exemplo também registra um indicador e solicita uma atualização manual.
+
+```js
+import '@jeancarloem/dslens/plugin.css';
+import * as plugin from '@jeancarloem/dslens/plugin';
+
+plugin.registerLoader('pontos', doc => doc.createTextNode('…'));
+const host = document.getElementById('cidade');
+if (host) await plugin.process(host, { loader: 'pontos', force: true });
+```
+
+Para controlar uma região, use `await plugin.scan(raiz)` ou `plugin.observe(raiz)` e, ao final, `plugin.disconnect(raiz)`. A opção `"observe":false` no elemento reserva o processamento para chamadas explícitas. Em uma raiz de sombra aberta, passe `elemento.shadowRoot`.
+
+O campo `pipeline` aceita composições como `$.externa($.interna(@))`. Esses nomes ilustram a sintaxe. O DSLens não fornece funções `$` locais. Sem procedência validada do FormulaKit, o exemplo preserva o texto original mesmo com `formulaKitPolicy` igual a `ignore`. Sem texto, usa `formulaKitFallback` (por padrão `[error]`).
+
+### Escolher a forma de carregamento
+
+- Para incluir o estilo no mesmo módulo, substitua as duas importações do exemplo por `import * as plugin from '@jeancarloem/dslens/all-in-one';`. O nome `plugin` mantém as chamadas a `registerLoader` e `process` válidas. A política de estilos da página precisa permitir a inserção.
+- Sem bundler, sirva os arquivos de `dist/javascript` e `dist/css` do pacote. Carregue `dslens-plugin.css` e, em ordem, `dslens.browser.min.js` e `dslens-plugin.browser.min.js` com `defer`. A API fica em `globalThis.DSLens.browserPlugin`.
+- Para um único script com CSS, use `dslens-all.browser.min.js`. O script aceita `nonce`. Quando a política proíbe estilos incorporados, prefira a folha separada.
+
+O manifesto `@jeancarloem/dslens/manifests/plugin` registra as assinaturas, as opções padrão, os limites e os hashes do build.
+
+### React e Preact
+
+O componente recebe a expressão completa em `expressao`. A referência aponta para o elemento já montado. O efeito inicia a consulta e a limpeza cancela o trabalho ao trocar a expressão ou desmontar o componente. Carregue a folha do plugin uma vez na aplicação.
+
+```js
+import { createElement as h, useEffect, useRef } from 'react';
+import { process as resolver, dispose } from '@jeancarloem/dslens/plugin';
+
+export function Cidade({ expressao }) {
+  const ref = useRef(null);
+  useEffect(() => {
+    const host = ref.current;
+    if (!host) return;
+    void resolver(host);
+    return () => dispose(host);
+  }, [expressao]);
+  return h('span', {
+    ref,
+    'data-dslens-plugin': '',
+    'data-dslens-expression': expressao,
+    'data-dslens-options': '{"observe":false}'
+  }, h('span', { 'data-dslens-result': '' }, 'Local indisponível'));
+}
+```
+
+Em Preact, substitua a primeira importação pelas duas seguintes. Os frameworks ficam na aplicação consumidora.
+
+```js
+import { h } from 'preact';
+import { useEffect, useRef } from 'preact/hooks';
+```
+<!-- Fim da seção redigida com assistência de IA -->
 
 ## Manifests por componente
 
@@ -302,7 +386,7 @@ Nenhuma linguagem é principal: a sintaxe e a semântica são canônicas. TypeSc
 
 Os canais implementados são Git, submódulo Git, pacote npm montável, importação ESM, TypeScript explícito e arquivo JavaScript para cliente/CDN. O checkout como submódulo pode ocupar path arbitrário; nenhuma implementação depende do nome da pasta ou do diretório corrente.
 
-Os artefatos incluem ESM e CommonJS para core, browser, worker e servidor, declarações, source maps e JavaScript client-side otimizado. IIFE e UMD permanecem condicionados a consumidor e implementação comprovados.
+Os artefatos incluem ESM e CommonJS para core, browser, worker e servidor, declarações, source maps e JavaScript client-side otimizado. O build de desenvolvimento também gera scripts IIFE para o navegador. UMD continua fora da distribuição.
 
 ## Demo, site e exemplos
 
@@ -358,6 +442,7 @@ npm run npm:verify
 - [PowerShell](docs/rcf/powershell.md): binding histórico e divergências conhecidas.
 - [Python](docs/rcf/python.md): runtime, distribuição e convergência ao contrato comum.
 - [TypeScript/JavaScript](docs/rcf/typescript-javascript.md): browser, workers, Node.js e npm.
+- [Plugin para navegador](docs/rcf/browser-plugin.md) e [manifesto do plugin](manifests/plugin.json) para conferir o contrato experimental.
 - [Distribuição](docs/rcf/distribution.md): artefatos, paths e publicação.
 - [Schema do manifesto](schemas/dslens-manifest.schema.json): formato público voltado a máquinas.
 - [Implementações em andamento](handoff.md): projeção gerada da memória operacional canônica.
@@ -379,6 +464,8 @@ As FTs de convergência e implementação são mantidas na memória operacional 
 ## Testes e integração contínua
 
 `npm test` é o ponto único para typecheck, build, unidades, conformidade multilinguagem, schema, orçamento e E2E. O perfil determinístico usa mocks e fixtures locais geradas; `npm run test:real` acrescenta API pública real sem torná-la requisito do CI.
+
+Para repetir os exemplos de React e Preact no Chrome, execute `npm ci --ignore-scripts --no-audit --no-fund` em `tests/conformance/frameworks`. Na raiz, defina `DSLENS_BROWSER_EXECUTABLE` com o caminho do Chrome e `DSLENS_FRAMEWORKS=1` antes de executar `npm test`. As dependências dos exemplos ficam fora do pacote do DSLens.
 
 Em terminal local, a saída é compacta, colorida quando suportada e legível por pessoas. Em CI, cores são desativadas e o mesmo resultado mantém estrutura estável para parsing por automações e agentes. O workflow executa em mudanças de runtime ou configuração, aceita acionamento manual e ignora commits exclusivamente documentais.
 
