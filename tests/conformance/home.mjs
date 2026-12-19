@@ -1,6 +1,7 @@
 /* Origem: https://github.com/Lexenora/DSLens | Autor: JeanCarloEM | MPL-2.0 https://mozilla.org/MPL/2.0/ */
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
+import { compactHtml } from '../../scripts/site/home-assets.mjs';
 import { measureHome } from './home-assets.mjs';
 import { readFile } from 'node:fs/promises';
 import { resolveEcmascriptPolicy } from '../../scripts/build/ecmascript-target.mjs';
@@ -9,7 +10,19 @@ const { target, module } = resolveEcmascriptPolicy(new Date().getUTCFullYear());
 execFileSync(process.execPath, ['node_modules/typescript/bin/tsc', '--target', target, '--module', module,
   '--lib', target + ',DOM', '--moduleResolution', 'Bundler', '--allowJs', '--noEmit', '--strict',
   '--isolatedModules', '--noImplicitOverride', '--noUncheckedIndexedAccess', '--exactOptionalPropertyTypes',
-  '--skipLibCheck', 'site/src/assets/home.ts'], { stdio: 'inherit', windowsHide: true });
+  '--jsx', 'react', 'site/src/assets/home.ts'], { stdio: 'inherit', windowsHide: true });
+for (const tag of ['pre', 'textarea', 'script', 'style', 'template']) {
+  const literal = '<' + tag + ' class="sample">\n  x = 1;\n</' + tag + '>';
+  assert.equal(compactHtml('  ' + literal), literal);
+  const markup = literal.replace('x = 1;', '<b>DSLens</b>');
+  assert.equal(compactHtml('  ' + markup), markup);
+  assert.throws(() => compactHtml(markup.split('</' + tag)[0]), /SITE_LITERAL/u);
+}
+const nested = '<template><TEMPLATE>abc</TEMPLATE>\n    <p>ok</p>\n  </template>';
+assert.equal(compactHtml(nested + '\n  <p>fora</p>'), nested + '\n<p>fora</p>');
+const raw = '<script>const example = "<template>";\n  </script>';
+assert.equal(compactHtml(raw), raw);
+assert.throws(() => compactHtml('<template><pre></template></pre>'), /SITE_LITERAL/u);
 const site = 'site/dist/';
 const read = path => readFile(site + path, 'utf8');
 const html = await read('index.html');
@@ -19,6 +32,10 @@ assert.match(main, /import\("\.\/site\.js"\)/u);
 assert.ok(!main.includes('resolveDslData') && !main.includes('resolveParserExpression'));
 assert.ok(html.includes('href="#demo"') && html.includes('href="./docs/index.html"'));
 assert.ok(html.includes('href="https://jeancarloem.com"') && html.includes('href="https://github.com/Lexenora/DSLens"'));
+const panel = await read('assets/site.js');
+assert.deepEqual([...panel.matchAll(/from\s*"([^"]+)"/gu)].map(match => match[1]).sort(),
+  ['./demo-core.js', './dslens.browser.min.js']);
+assert.doesNotMatch(panel, /innerHTML|outerHTML|insertAdjacentHTML|dangerouslySetInnerHTML/u);
 const moduleBytes = await readFile(site + 'assets/demo-core.js');
 const { DSLENS_DEMO_EXAMPLES: examples } = await import('data:text/javascript;base64,' + moduleBytes.toString('base64'));
 for (const example of examples) {

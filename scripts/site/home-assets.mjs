@@ -6,10 +6,29 @@ import { resolveEcmascriptPolicy } from '../build/ecmascript-target.mjs';
 // Só os arquivos textuais da Home passam pela transformação. Preservar o produto e as fixtures.
 const client = new Map([
   ['site/src/assets/home.ts', 'ts'],
-  ['site/src/assets/site.js', 'js'],
+  ['site/src/assets/site.tsx', 'tsx'],
   ['demo/shared/demo-core.js', 'js'],
   ['site/src/assets/site.css', 'css'],
 ]);
+
+/** A remoção de recuos não pode alterar trechos literais. */
+export function compactHtml(html) {
+  const blocks = [];
+  // Em texto bruto, somente o fechamento do próprio elemento encerra a proteção.
+  const tokens = /^ +(?=<)|<(\/?)(pre|textarea|script|style|template)(?=[\s/>])/gimu;
+  const compact = html.replace(tokens, (token, closing, name) => {
+    if (!name) return blocks.length ? token : '';
+    const tag = name.toLowerCase();
+    const current = blocks.at(-1);
+    if (current && current !== 'template' && current !== 'pre' && (!closing || tag !== current))
+      return token;
+    if (!closing) blocks.push(tag);
+    else if (blocks.pop() !== tag) throw Error('SITE_LITERAL');
+    return token;
+  });
+  if (blocks.length) throw Error('SITE_LITERAL');
+  return compact;
+}
 
 /** Mantém os módulos separados e o código de exemplo dentro dos blocos pre. */
 export async function sourceBytes(source) {
@@ -18,10 +37,7 @@ export async function sourceBytes(source) {
     return Buffer.from(data.toString('utf8').replaceAll('\r\n', '\n'));
   if (source === 'site/src/index.html') {
     const html = data.toString('utf8').replaceAll('\r\n', '\n');
-    const compact = html.replace(/^ +(?=<)/gmu, '');
-    const literal = text => text.match(/<(?:pre|textarea|script|style)\b[^>]*>[\s\S]*?<\/(?:pre|textarea|script|style)>/giu);
-    if (JSON.stringify(literal(html)) !== JSON.stringify(literal(compact))) throw Error('SITE_LITERAL');
-    return Buffer.from(compact);
+    return Buffer.from(compactHtml(html));
   }
   const loader = client.get(source);
   if (!loader) return data;

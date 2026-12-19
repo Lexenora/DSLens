@@ -59,9 +59,15 @@ async function exercise() {
   check(result().result === '["Ana","Carla"]', 'dados');
   check(find('#panel a').pathname === '/DSLens/fixtures/users.json', 'fonte');
   find('[href="#yaml-documental"]').click();
+  await wait(() => find('#panel pre:last-of-type code') && result().id === 'yaml-documental', 'YAML');
+  check(result().status === 'source-incompatible' && result().result === null, 'limite YAML');
+  check(find('#panel a').pathname === '/DSLens/fixtures/users.yaml', 'fonte YAML');
+  find('[href="#offline-users-json"]').click();
   find('[href="#offline-xml-dom"]').click();
   await wait(() => !!find('#panel pre:last-of-type code'), 'troca');
   check(result().id === 'offline-xml-dom' && result().result === 'Ana', 'última seleção');
+  check(find('#panel pre:first-of-type code').textContent === result().command, 'expressão XML');
+  check(find('#panel a').pathname === '/DSLens/fixtures/catalog.xml', 'fonte XML');
   check(page().querySelectorAll('[aria-current]').length === 1, 'seleção');
   return 'HOME_BROWSER_OK';
 }
