@@ -160,3 +160,114 @@ fn abi_arguments() {
         dslens_free_v1(ptr::null_mut());
     }
 }
+
+#[test]
+fn json_profiles() {
+    for source in [
+        include_str!("../../../tests/conformance/selectors-v3.json"),
+        include_str!("../../../tests/conformance/selectors-v4.json"),
+    ] {
+        let v: Value = serde_json::from_str(source).unwrap();
+        let data = &v["data"];
+        for c in v["cases"].as_array().unwrap() {
+            let path = c["path"].as_str().unwrap();
+            assert_eq!(
+                json!(resolveDslData(data, path, None)),
+                c["expected"],
+                "{path}"
+            );
+            assert_eq!(
+                send("resolveDslData", json!([data, path]), 0)["value"],
+                c["expected"],
+                "{path}"
+            );
+        }
+        for path in v["invalid"].as_array().unwrap() {
+            assert_eq!(
+                send("resolveDslData", json!([data, path]), 1)["error"]["code"],
+                "INVALID_PATH"
+            );
+        }
+    }
+}
+
+#[test]
+fn order_identity_and_limits() {
+    let data = json!({"z":1,"a":2,"b":{"z":1,"a":0},"constructor":"blocked"});
+    for (path, expected) in [
+        ("all(..z)", "[1,1]"),
+        ("all(.[\"b\"][*])", "[1,0]"),
+        ("all(.[\"b\"])", "[{\"a\":0,\"z\":1}]"),
+        ("all(.[\"constructor\"])", "[]"),
+        ("exists(.absent)", "false"),
+        ("count([*])", "3"),
+        ("first([*])", "1"),
+    ] {
+        assert_eq!(
+            resolveDslData(&data, path, None).as_deref(),
+            Some(expected),
+            "{path}"
+        );
+    }
+    let tree = json!({"x":{"x":{"v":1}}});
+    assert_eq!(
+        resolveDslData(&tree, "count(..x..v)", None).as_deref(),
+        Some("1")
+    );
+    let numeric = json!([1, 2, 3, 4, "5", null]);
+    for (op, expected) in [
+        ("<", "[1]"),
+        ("<=", "[1,2]"),
+        (">", "[3,4]"),
+        (">=", "[2,3,4]"),
+        ("=", "[2]"),
+        ("!=", "[1,3,4,\"5\",null]"),
+    ] {
+        assert_eq!(
+            resolveDslData(&numeric, &format!("all([?(@{op}2)])"), None).as_deref(),
+            Some(expected)
+        );
+    }
+    for path in [
+        "all(.absent[-1])",
+        "all(.absent[?(@=1e3)])",
+        "[?(@=01)]",
+        "[?(@=1.)]",
+        "all(.x)tail",
+        "count(all(.x))",
+        "[?(@=[])]",
+    ] {
+        assert_eq!(
+            send("resolveDslData", json!([{}, path]), 1)["error"]["code"],
+            "INVALID_PATH"
+        );
+    }
+    let seq = vec![0; 1024];
+    assert_eq!(
+        resolveDslData(&json!(seq), "count([*])", None).as_deref(),
+        Some("1024")
+    );
+    for (node, path) in [
+        (json!(vec![0; 1025]), "count([*])"),
+        (json!(vec![0; 10001]), "count(..absent)"),
+        ((0..33).fold(Value::Null, |v, _| json!([v])), "all(..x)"),
+    ] {
+        assert_eq!(
+            send("resolveDslData", json!([node, path]), 1)["error"]["code"],
+            "INVALID_PATH"
+        );
+    }
+}
+
+#[test]
+fn nested_filters() {
+    let data = json!([{"rows":[{"x":1},{"x":0}],"id":3},{"id":4}]);
+    assert_eq!(
+        resolveDslData(&data, "[?(@.rows[?(@.x=1)])].id", None).as_deref(),
+        Some("3")
+    );
+    for (n, status) in [(32, 0), (33, 1)] {
+        let query = format!("{}{}", "[?(@".repeat(n), ")]".repeat(n));
+        send("resolveDslData", json!([[1], query]), status);
+    }
+}
