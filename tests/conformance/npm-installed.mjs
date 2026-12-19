@@ -20,7 +20,7 @@ const entries = ['.', './browser', './worker', './server',
   ...components.flatMap(id => ['./components/' + id, './browser/components/' + id])];
 const json = ['./manifest', './manifests/components', './build-target',
   ...components.map(id => './manifests/components/' + id)];
-assert.deepEqual(Object.keys(manifest.exports).sort(), [...entries, ...json, './plugin', './plugin.css', './typescript'].sort());
+assert.deepEqual(Object.keys(manifest.exports).sort(), [...entries, ...json, './all-in-one', './plugin', './plugin.css', './typescript'].sort());
 const specifier = key => name + key.slice(1);
 const target = path => resolve(root, path);
 const types = [];
@@ -28,7 +28,7 @@ const pluginSpec = name + '/plugin';
 const pluginPath = target('./dist/javascript/plugin.js');
 assert.equal(fileURLToPath(import.meta.resolve(pluginSpec)), pluginPath);
 const css = './dist/css/dslens-plugin.css';
-assert.deepEqual(manifest.sideEffects, ['./dist/javascript/plugin.js', css]);
+assert.deepEqual(manifest.sideEffects, ['./dist/javascript/plugin.js', css, './dist/javascript/all-in-one.js']);
 assert.equal(fileURLToPath(import.meta.resolve(name + '/plugin.css')), target(css));
 const sheet = await readFile(target(css), 'utf8');
 assert.equal(sheet, await readFile(target('./src/plugin/dslens-plugin.css'), 'utf8'));
@@ -48,6 +48,13 @@ assert.equal((await plugin.process(null)).code, 'DSLENS_PLUGIN_MARKUP_INVALID_HO
 assert.equal(plugin.getFormulaKitProvenance().state, 'unavailable');
 assert.ok(Object.isFrozen(plugin.getFormulaKitProvenance()));
 plugin.disconnect();
+const all = await import(name + '/all-in-one');
+assert.equal(all.process, plugin.process);
+assert.equal(all.resolveParserExpression, (await import(name + '/browser')).resolveParserExpression);
+assert.equal(all.installPluginStyles(), false);
+assert.deepEqual(Object.getOwnPropertyDescriptor(globalThis, 'DSLens'), saved);
+types.push("import { installPluginStyles, getState } from '@jeancarloem/dslens/all-in-one';",
+  'const inject: boolean = installPluginStyles("fixture");');
 types.push("import { process, scan, type RenderResult, type ScanReport } from '@jeancarloem/dslens/plugin';",
   'declare const host: Element;',
   'const rendering: Promise<RenderResult> = process({ element: host }, { force: true });',

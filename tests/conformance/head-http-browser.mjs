@@ -14,6 +14,8 @@ const xmlVectors = await readFile('tests/conformance/selectors-v4-xml.json');
 const discovery = await readFile('package/dslens/dist/typescript/provenance/discovery.js');
 const css = await readFile('package/dslens/dist/css/dslens-plugin.css');
 const hostModules = new Map([
+  ['/plugin-global-check.mjs', await readFile('tests/conformance/plugin-global-browser.mjs')],
+  ['/all-in-one.js', await readFile('package/dslens/dist/javascript/all-in-one.js')],
   ['/plugin-layout-check.mjs', await readFile('tests/conformance/plugin-layout-browser.mjs')],
   ['/plugin.js', await readFile('package/dslens/dist/javascript/plugin.js')],
   ['/plugin-esm-check.mjs', await readFile('tests/conformance/plugin-esm-browser.mjs')],
@@ -27,6 +29,11 @@ const hostModules = new Map([
   ['/plugin/pipeline.js', await readFile('package/dslens/dist/typescript/plugin/pipeline.js')],
   ['/plugin/check.mjs', await readFile('tests/conformance/plugin-host-browser.mjs')],
 ]);
+for (const name of ['dslens', 'dslens-plugin', 'dslens-all']) {
+  for (const variant of ['.browser.js', '.browser.min.js']) {
+    hostModules.set('/' + name + variant, await readFile('package/dslens/dist/javascript/' + name + variant));
+  }
+}
 const observations = [];
 let pageOrigin;
 let report;
@@ -140,6 +147,8 @@ async function browserCases(origin) {
     values.push(await verifyPlugin(frame.contentWindow));
     const { verifyLayout } = await import('/plugin-layout-check.mjs');
     values.push(await verifyLayout());
+    const { verifyGlobals } = await import('/plugin-global-check.mjs');
+    values.push(await verifyGlobals());
     let calls = 0;
     const fake = {
       nodeType: 1, tagName: 'campo',
@@ -256,7 +265,7 @@ try {
     { state: 'discovered-unvalidated', code: 'TRUST_ANCHOR_REQUIRED' },
     { state: 'unavailable', code: 'CANCELLED' },
     [['https://example.invalid/history', 'omit', 'error', 'no-store']],
-    'HOSTS_OK', 'RENDERING_OK', 'CONTROLLER_OK', 'LIFECYCLE_OK', 'ESM_OK', 'LAYOUT_OK', 'campo', null, 0,
+    'HOSTS_OK', 'RENDERING_OK', 'CONTROLLER_OK', 'LIFECYCLE_OK', 'ESM_OK', 'LAYOUT_OK', 'GLOBALS_OK', 'campo', null, 0,
   ]);
   assert.deepEqual(observations.map(([method]) => method), ['HEAD', 'HEAD', 'HEAD', 'HEAD', 'HEAD', 'OPTIONS', 'POST']);
   assert.deepEqual(observations.at(-1), ['POST', '/data', 'fixture', '{"id":7}']);
@@ -269,6 +278,7 @@ try {
   console.log('BROWSER_PLUGIN_LIFECYCLE_OK');
   console.log('BROWSER_PLUGIN_ESM_OK');
   console.log('BROWSER_PLUGIN_LAYOUT_OK');
+  console.log('BROWSER_PLUGIN_GLOBALS_OK');
   const captures = [];
   for (const state of ['before', 'after']) {
     const png = join(profile, state + '.png');

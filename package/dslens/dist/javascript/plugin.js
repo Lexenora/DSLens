@@ -862,10 +862,59 @@ function createLifecycle(controller) {
   });
 }
 
+// src/ts/plugin/public.ts
+function createPlugin(resolveParserExpression2) {
+  const runtime = createLifecycle(
+    createController(resolveParserExpression2)
+  );
+  const {
+    configure: configure2,
+    scan: scan2,
+    observe: observe2,
+    disconnect: disconnect2,
+    dispose: dispose2,
+    registerLoader: registerLoader2,
+    getConfig: getConfig2,
+    getLoaders: getLoaders2,
+    getState: getState2
+  } = runtime;
+  const unavailable = Object.freeze({
+    state: "unavailable",
+    code: "DSLENS_PLUGIN_DEPENDENCY_TRUST_ANCHOR_REQUIRED"
+  });
+  function getFormulaKitProvenance2() {
+    return unavailable;
+  }
+  const results = /* @__PURE__ */ new WeakMap();
+  function process2(target, options) {
+    const task = runtime.process(target, options);
+    const cached = results.get(task);
+    if (cached) return cached;
+    const published = task.then(
+      (result2) => result2.state === "resolved" ? result2 : Object.freeze({
+        state: result2.state,
+        code: diagnostic(result2.code)
+      })
+    );
+    results.set(task, published);
+    return published;
+  }
+  return Object.freeze({
+    configure: configure2,
+    scan: scan2,
+    observe: observe2,
+    disconnect: disconnect2,
+    dispose: dispose2,
+    registerLoader: registerLoader2,
+    getConfig: getConfig2,
+    getLoaders: getLoaders2,
+    getState: getState2,
+    process: process2,
+    getFormulaKitProvenance: getFormulaKitProvenance2
+  });
+}
+
 // src/ts/plugin.ts
-var runtime = createLifecycle(
-  createController(resolveParserExpression)
-);
 var {
   configure,
   scan,
@@ -875,29 +924,10 @@ var {
   registerLoader,
   getConfig,
   getLoaders,
-  getState
-} = runtime;
-var unavailable = Object.freeze({
-  state: "unavailable",
-  code: "DSLENS_PLUGIN_DEPENDENCY_TRUST_ANCHOR_REQUIRED"
-});
-function getFormulaKitProvenance() {
-  return unavailable;
-}
-var results = /* @__PURE__ */ new WeakMap();
-function process(target, options) {
-  const task = runtime.process(target, options);
-  const cached = results.get(task);
-  if (cached) return cached;
-  const published = task.then(
-    (result2) => result2.state === "resolved" ? result2 : Object.freeze({
-      state: result2.state,
-      code: diagnostic(result2.code)
-    })
-  );
-  results.set(task, published);
-  return published;
-}
+  getState,
+  process,
+  getFormulaKitProvenance
+} = createPlugin(resolveParserExpression);
 if (typeof Window === "function" && globalThis instanceof Window)
   observe();
 export {

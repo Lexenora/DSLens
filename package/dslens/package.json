@@ -15,7 +15,8 @@
   "types": "./dist/typescript/index.d.ts",
   "sideEffects": [
     "./dist/javascript/plugin.js",
-    "./dist/css/dslens-plugin.css"
+    "./dist/css/dslens-plugin.css",
+    "./dist/javascript/all-in-one.js"
   ],
   "engines": {
     "node": ">=20.19.0"
@@ -59,6 +60,11 @@
       "default": "./dist/javascript/browser.js"
     },
     "./plugin.css": "./dist/css/dslens-plugin.css",
+    "./all-in-one": {
+      "types": "./dist/typescript/all-in-one.d.ts",
+      "import": "./dist/javascript/all-in-one.js",
+      "default": "./dist/javascript/all-in-one.js"
+    },
     "./plugin": {
       "types": "./dist/typescript/plugin.d.ts",
       "import": "./dist/javascript/plugin.js",

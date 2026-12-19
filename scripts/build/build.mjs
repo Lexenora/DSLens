@@ -9,6 +9,7 @@ import {
 } from 'node:fs/promises';
 import { execFileSync } from 'node:child_process';
 import { build } from 'esbuild';
+import { buildBrowserGlobals } from './browser-globals.mjs';
 import {
   GENERATED_TSCONFIG,
   prepareEcmascriptBuild,
@@ -130,6 +131,11 @@ await cp('LICENSE', 'package/dslens/LICENSE');
 const rootPackage = JSON.parse(
   await readFile('package.json', 'utf8'),
 );
+await buildBrowserGlobals({
+  version: rootPackage.version,
+  target: ecmascript.target.toLowerCase(),
+  banner,
+});
 const runtimeExport = (name) => ({
   types: `./dist/typescript/${name}.d.ts`,
   import: `./dist/javascript/${name}.js`,
@@ -151,7 +157,7 @@ const publicPackage = {
   main: 'README.md',
   type: 'module',
   types: './dist/typescript/index.d.ts',
-  sideEffects: ['./dist/javascript/plugin.js', './dist/css/dslens-plugin.css'],
+  sideEffects: ['./dist/javascript/plugin.js', './dist/css/dslens-plugin.css', './dist/javascript/all-in-one.js'],
   engines: rootPackage.engines,
   keywords: rootPackage.keywords,
   files: ['dist', 'src', 'README.md', 'LICENSE'],
@@ -176,6 +182,11 @@ const publicPackage = {
     },
     './browser': runtimeExport('browser'),
     './plugin.css': './dist/css/dslens-plugin.css',
+    './all-in-one': {
+      types: './dist/typescript/all-in-one.d.ts',
+      import: './dist/javascript/all-in-one.js',
+      default: './dist/javascript/all-in-one.js',
+    },
     './plugin': {
       types: './dist/typescript/plugin.d.ts',
       import: './dist/javascript/plugin.js',
