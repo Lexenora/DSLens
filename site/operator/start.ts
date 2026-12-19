@@ -19,15 +19,79 @@ const explanations = new Map([
   ['TESTS_CHANGED', 'A revisão de dev mudou. Confira a nova revisão em outra sessão.'],
 ]);
 
+type Report = {
+  id: number; name: string; execution?: string; exit?: number;
+  stages?: { name: string; profile: string; result: string; exit: number; duration: number; cause: string }[];
+};
+const cases = document.querySelector<HTMLButtonElement>('#cases')!;
+const results = document.querySelector('#results')!;
+const report = document.querySelector('#report')!;
+const panel = document.querySelector<HTMLElement>('section section')!;
+let remaining = 3;
+const expected = new Map<string, number>();
+
+function post(route: '/cases' | '/start') {
+  return fetch(route, {
+    method: 'POST', headers: { 'X-DSLens-Session': key }, credentials: 'omit',
+    mode: 'same-origin', cache: 'no-store', redirect: 'error', signal: AbortSignal.timeout(75000),
+  });
+}
+
+cases.addEventListener('click', async () => {
+  if (!remaining || refresh.disabled || cases.disabled || expected.size !== 4) return;
+  remaining--;
+  refresh.disabled = cases.disabled = true;
+  report.textContent = 'Conferindo os registros da primeira tentativa…';
+  try {
+    const reply = await post('/cases');
+    if (!reply.ok) throw Error('CASES');
+    const records: Report[] = await reply.json();
+    if (!Array.isArray(records) || records.length !== 4) throw Error('CASES');
+    const fragment = document.createDocumentFragment();
+    const pending = new Map(expected);
+    let available = 0;
+    for (const item of records) {
+      if (!pending.has(item.name) || pending.get(item.name) !== item.id) throw Error('CASES');
+      pending.delete(item.name);
+      const details = document.createElement('details');
+      const title = document.createElement('summary');
+      title.textContent = item.name + ' · ' + (item.stages ? 'saída ' + item.exit : 'registro indisponível');
+      details.append(title);
+      if (item.stages) {
+        available++;
+        const body = document.createElement('pre');
+        body.textContent = 'Execução ' + item.execution + '\n' + item.stages.map(stage =>
+          stage.result + ' · ' + stage.name + ' · ' + stage.profile + ' · ' + stage.duration +
+          ' ms · saída ' + stage.exit + (stage.exit ? ' · ' + stage.cause : '')).join('\n');
+        details.append(body);
+      }
+      fragment.append(details);
+    }
+    results.replaceChildren(fragment);
+    report.textContent = 'Registros disponíveis em ' + available + ' de 4 perfis.';
+  } catch {
+    results.replaceChildren();
+    report.textContent = 'Registros indisponíveis ou divergentes. Consulte os perfis no GitHub.';
+  } finally {
+    refresh.disabled = false;
+    cases.disabled = !remaining;
+    report.append(' Consultas restantes · ' + remaining);
+  }
+});
+
 async function progress(id: number) {
   if (refresh.disabled) return;
   refresh.disabled = true;
+  expected.clear();
+  panel.hidden = true;
   status.textContent = 'Consultando a matriz…';
   try {
     const result = await matrix(AbortSignal.timeout(15000), String(id), '1', revision);
     if (result.event !== 'workflow_dispatch') throw Error('EVENT');
     list.replaceChildren();
     for (const { name, job } of result.rows) {
+      if (name.startsWith('Node ') && job && ['success', 'failure', 'cancelled', 'timed_out', 'skipped'].includes(job.status))
+        expected.set(name, job.id);
       const row = document.createElement('li');
       row.textContent = name + ' · ' + (job?.status ?? 'sem dados');
       if (job) {
@@ -46,12 +110,15 @@ async function progress(id: number) {
       }
       list.append(row);
     }
+    panel.hidden = expected.size !== 4;
     const outcome = result.status === 'success' && result.passed !== result.rows.length
       ? 'sucesso global não confirmado' : result.status;
     status.textContent = outcome + ' · ' + result.passed + ' de ' + result.rows.length +
       ' perfis aprovados · ' + new Date().toISOString();
   } catch {
     list.replaceChildren();
+    report.replaceChildren();
+    results.replaceChildren();
     status.textContent = 'Consulta indisponível ou dados divergentes. Confira a tentativa no GitHub.';
   } finally {
     refresh.disabled = false;
@@ -65,10 +132,7 @@ if (/^[a-f0-9]{64}$/u.test(key) && /^[a-f0-9]{40}$/u.test(revision)) {
     start.disabled = true;
     message.textContent = 'Conferindo fila e revisão antes do disparo…';
     try {
-      const response = await fetch('/start', {
-        method: 'POST', headers: { 'X-DSLens-Session': key }, credentials: 'omit',
-        mode: 'same-origin', cache: 'no-store', redirect: 'error', signal: AbortSignal.timeout(75000),
-      });
+      const response = await post('/start');
       if (response.status === 410) {
         message.textContent = 'Sessão usada ou expirada. Confira o histórico no GitHub.';
         return;

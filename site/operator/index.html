@@ -19,7 +19,7 @@
       <p>Confira a revisão remota de Lexenora/DSLens antes de confirmar.</p>
       <pre id="revision">REVISION_SHA</pre>
       <p>Esta ação usa sua sessão do GitHub CLI para iniciar a matriz no GitHub Actions.
-        O link local vale por cinco minutos e permite uma solicitação. Fechar a página não cancela os testes.</p>
+        O link local vale por cinco minutos e permite um disparo. Fechar a página não cancela os testes.</p>
       <button id="start" type="button" disabled>Executar suíte no GitHub</button>
       <noscript>Ative o JavaScript para usar o operador local.</noscript>
       <p id="message" role="status">Abra o endereço privado exibido no terminal.</p>
@@ -30,6 +30,14 @@
         <button id="refresh" type="button">Atualizar progresso</button>
         <p id="status" role="status"></p>
         <ol></ol>
+        <section hidden aria-labelledby="cases-title">
+          <h2 id="cases-title">Resultados de npm test</h2>
+          <p>Após o término dos quatro perfis Node, consulte as etapas da suíte pelo GitHub CLI.
+            A sessão permite até três consultas em 35 minutos. Os testes nativos estão nos registros dos perfis Rust.</p>
+          <button id="cases" type="button">Consultar etapas</button>
+          <p id="report" role="status"></p>
+          <div id="results"></div>
+        </section>
       </section>
     </main>
     <footer>DSLens · JeanCarloEM · MPL-2.0</footer>

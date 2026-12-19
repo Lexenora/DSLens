@@ -18,14 +18,14 @@ function command(program, args, limits) {
 }
 
 /** O processo do operador usa a sessão do GitHub CLI. Nunca devolver saída livre do subprocesso. */
-async function request(invoke, endpoint) {
+async function request(invoke, endpoint, log = false) {
   const write = endpoint === dispatch;
   const args = ['api', '--hostname', 'github.com', '--method', write ? 'POST' : 'GET', endpoint,
     '-H', 'X-GitHub-Api-Version: 2026-03-10'];
   if (write) args.push('--raw-field', 'ref=dev');
   try {
     const { stdout } = await invoke('gh', args, options);
-    return JSON.parse(stdout);
+    return log ? stdout : JSON.parse(stdout);
   } catch {
     return null;
   }
@@ -62,6 +62,9 @@ async function checkQueue(invoke) {
 export async function prepareTests(invoke = command) {
   const revision = await head(invoke);
   let used = false;
+  let verifiedId;
+  let reading = false;
+  let remaining = 3;
   return Object.freeze({
     revision,
     async start(...args) {
@@ -83,7 +86,21 @@ export async function prepareTests(invoke = command) {
         run.repository?.full_name === project && run.name === 'Tests' && run.path === '.github/workflows/tests.yml' &&
         run.head_branch === 'dev' && run.head_sha === revision;
       // O ID recebido continua disponível para conferência se dev avançou durante o disparo.
+      if (verified) verifiedId = id;
       return verified ? { id, attempt: 1, revision, verified } : { id, verified: false };
+    },
+    async cases(...args) {
+      if (args.length || !verifiedId || reading || !remaining) throw Error('TESTS_CASES');
+      reading = true;
+      remaining--;
+      try {
+        const { readCases } = await import('./cases.mjs');
+        const page = await request(invoke, action + 'runs/' + verifiedId + '/attempts/1/jobs?per_page=100');
+        return await readCases(page, verifiedId, revision, id =>
+          request(invoke, action + 'jobs/' + id + '/logs', true));
+      } finally {
+        reading = false;
+      }
     },
   });
 }

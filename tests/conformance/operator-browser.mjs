@@ -26,17 +26,20 @@ async function exercise() {
     created_at: '2026-12-19T00:00:00Z', status: 'in_progress', conclusion: null,
   };
   window.fetch = async (url, options) => {
-    if (url === '/start' || url === '/report') return original(url, options);
+    if (url === '/start' || url === '/report' || url === '/cases') return original(url, options);
     check(options.credentials === 'omit' && !options.headers && options.method === 'GET', 'credenciais');
     count++;
     if (url === base + '?exclude_pull_requests=true')
       return Response.json(count === 1 ? run : { ...run, head_sha: 'b'.repeat(40) });
     check(url === base + '/jobs?per_page=100', 'rota');
-    return Response.json({ total_count: 1, jobs: [{
+    const baseJob = {
       id: 1234, name: 'Rust / ubuntu-latest', run_id: 123, run_attempt: 1, head_sha: revision,
       status: 'completed', conclusion: 'failure',
       steps: [{ name: '<b>Test</b>', number: 1, status: 'completed', conclusion: 'failure' }],
-    }] });
+    };
+    const names = ['20.19.0', '22'].flatMap(version => ['3.11', '3.14'].map(py => 'Node ' + version + ' / Python ' + py));
+    const jobs = names.map((name, i) => ({ ...baseJob, name, id: 1234 + i }));
+    return Response.json({ total_count: jobs.length, jobs });
   };
   await import('./start.js');
   const start = find('#start');
@@ -49,9 +52,13 @@ async function exercise() {
   check(find('li pre').textContent === '<b>Test</b> · failure' && !find('li b'), 'falha em texto');
   check(find('li a').href.endsWith('/runs/123/job/1234'), 'registro');
   check(document.documentElement.scrollWidth <= document.documentElement.clientWidth, 'largura');
+  check(!find('#cases').closest('section').hidden, 'etapas disponíveis');
+  find('#cases').click();
+  await wait(() => find('#results pre'));
+  check(find('#results pre').textContent.includes('CHILD_EXIT') && find('#results details').textContent.includes('1 ms'), 'saída');
   find('#refresh').click();
   await wait(() => find('#status').textContent.includes('divergentes'));
-  check(!find('li') && count === 3, 'revisão');
+  check(!find('li') && !find('#results pre') && count === 3, 'revisão');
   return 'OPERATOR_BROWSER_OK';
 }
 
@@ -59,10 +66,17 @@ const root = resolve('.runtime');
 assert.equal(await realpath(root), root);
 const profile = await mkdtemp(join(root, 'chrome-operator-'));
 let starts = 0;
+let reads = 0;
 const revision = 'a'.repeat(40);
 const { server, url } = await startOperator({ revision, start() {
   starts++;
   return { id: 123, attempt: 1, revision, verified: true };
+}, cases() {
+  reads++;
+  return ['20.19.0', '22'].flatMap(version => ['3.11', '3.14'].map(py => 'Node ' + version + ' / Python ' + py))
+    .map((name, i) => ({ name, id: 1234 + i, execution: 'example', exit: 1, stages: [{
+      name: 'build', result: 'FAIL', exit: 1, duration: 1, cause: 'CHILD_EXIT', profile: 'node',
+    }] }));
 } });
 try {
   // Apenas no teste, carregar o simulador antes do módulo real sob a mesma política do operador.
@@ -99,6 +113,7 @@ try {
   ], { timeout: 30000, windowsHide: true }).catch(() => { throw Error('OPERATOR_CHROME'); });
   assert.equal(report, 'OPERATOR_BROWSER_OK');
   assert.equal(starts, 1);
+  assert.equal(reads, 1);
   console.log(report);
 } finally {
   server.closeAllConnections();

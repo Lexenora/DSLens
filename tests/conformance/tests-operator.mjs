@@ -69,6 +69,10 @@ await exercise(async (...args) => {
     assert.equal((await send('/start', 'POST', headers)).status, 403);
   }
   assert.equal((await send('/start', 'POST', auth, 'ref=main')).status, 400);
+  assert.equal((await send('/cases')).status, 409);
+  assert.equal((await send('/cases', 'POST', {})).status, 403);
+  assert.equal((await send('/cases', 'GET')).status, 405);
+  assert.equal((await send('/cases', 'POST', auth, '123')).status, 400);
   assert.equal(calls, 0);
   const replies = await Promise.all([send(), send()]);
   assert.deepEqual(replies.map(r => r.status).sort(), [200, 410]);
@@ -85,6 +89,7 @@ await exercise(() => calls++, async send => {
 for (const fields of [{ verified: false }, { revision: 'b'.repeat(40) }, { attempt: 2 }])
   await exercise(() => ({ ...receipt, ...fields }), async send => {
     assert.deepEqual(JSON.parse((await send()).text), { id: 123, verified: false });
+    assert.equal((await send('/cases')).status, 409);
   });
 for (const reason of ['TESTS_BUSY', 'TESTS_CHANGED', 'TESTS_QUEUE', 'private']) {
   await exercise(() => { throw Error(reason); }, async send => {

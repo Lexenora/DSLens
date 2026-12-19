@@ -26,6 +26,7 @@ export async function startOperator(session, now = () => performance.now()) {
   const key = randomBytes(32).toString('hex');
   const deadline = now() + 300000;
   let used = false;
+  let confirmed = false;
   const server = createServer({ headersTimeout: 5000, requestTimeout: 10000, keepAliveTimeout: 2000 },
     async (req, res) => {
       const host = '127.0.0.1:' + req.socket.localPort;
@@ -41,7 +42,7 @@ export async function startOperator(session, now = () => performance.now()) {
         "connect-src 'self' https://api.github.com; frame-ancestors 'none'; base-uri 'none'; form-action 'none'");
       if (headers.host !== host || (headers.origin !== undefined && headers.origin !== origin) ||
         (site !== undefined && site !== 'none' && site !== 'same-origin')) return res.writeHead(403).end();
-      if (req.url !== '/start') {
+      if (req.url !== '/start' && req.url !== '/cases') {
         const asset = assets.get(req.url);
         if (!asset) return res.writeHead(404).end();
         if (req.method !== 'GET' && req.method !== 'HEAD') return res.writeHead(405, { Allow: 'GET, HEAD' }).end();
@@ -55,14 +56,24 @@ export async function startOperator(session, now = () => performance.now()) {
         req.headersDistinct.host?.length !== 1) return res.writeHead(403).end();
       if (headers['content-length'] !== '0' || headers['transfer-encoding'] !== undefined)
         return res.writeHead(400).end();
+      res.setHeader('Content-Type', 'application/json; charset=utf-8');
+      if (req.url === '/cases') {
+        if (!confirmed) return res.writeHead(409).end();
+        try {
+          res.end(JSON.stringify(await session.cases()));
+        } catch {
+          res.writeHead(409).end();
+        }
+        return;
+      }
       if (used || now() >= deadline) return res.writeHead(410).end();
       used = true;
-      res.setHeader('Content-Type', 'application/json; charset=utf-8');
       try {
         const result = await session.start();
         const { id } = result;
         if (!Number.isSafeInteger(id) || id < 1) throw Error('TESTS_UNCERTAIN');
         const verified = result.verified === true && result.attempt === 1 && result.revision === revision;
+        confirmed = verified;
         res.end(JSON.stringify({ id, verified }));
       } catch (error) {
         const code = failures.has(error?.message) ? error.message : 'TESTS_UNCERTAIN';
