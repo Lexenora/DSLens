@@ -109,22 +109,28 @@ Libere a saída uma vez pela mesma biblioteca com `dslens_free_v1`. Na seleção
 
 ## Rede, prazo e falhas
 
-Com a feature `http`, forneça `allowedOrigin` com a origem canônica exata sem barra final. POST exige também `allowPost: true`. Defina as permissões no aplicativo e forneça apenas as variáveis necessárias no mapa `env`. O transporte usa `timeoutMs` de 1 a 30000 ms, por padrão 30000. Não segue redirecionamentos. Os ensaios de rede usam loopback. HTTPS externo segue pendente.
+Com a feature `http`, forneça `allowedOrigin` com a origem canônica exata sem barra final. POST exige também `allowPost: true`. Defina as permissões no aplicativo e forneça apenas as variáveis necessárias no mapa `env`. O transporte usa `timeoutMs` de 1 a 30000 ms, por padrão 30000. Não segue redirecionamentos. Os ensaios determinísticos de rede usam loopback.
 
 Em Python e Node, fornecer biblioteca e CLI na mesma configuração permite uma tentativa de CLI se a verificação prévia da biblioteca falhar. Confira `metadata.attempts`. O prazo total do cliente é de até 30000 ms (`timeout_ms` em Python e `timeoutMs` em Node). A chamada FFI ocorre em processo auxiliar. A ligação direta em C/C++ é síncrona no próprio processo. Para exigir isolamento, escolha o adaptador de processo desde o início. Após o envio, uma queda ou um timeout pode deixar o efeito incerto. Nunca repita o POST automaticamente.
 
+## Verificar HTTPS real por opção explícita
+
+A suíte padrão simula a API pública, inclusive limite de requisições, indisponibilidade e timeout. Para testar a rede, execute `npm run test:real`. Para comparar a mesma consulta com a biblioteca e a CLI Rust, use `npm run test:real -- --rust` após compilar localmente com HTTP e instalar o cliente Node com o lockfile. Mantenha `CARGO_TARGET_DIR` apontando para o build confiável em `.runtime`. O teste mede os hashes desse build. Não use binários baixados ou de outra origem nesse diretório.
+
+Cada modo faz um HEAD e um GET em `https://api.github.com`, sem credenciais, redirecionamento ou repetição. O teste confere o status 200 e o campo `current_user_url`. A saída registra modo, método e duração. Uma falha de transporte ou limitação da API pública afeta apenas o perfil real.
+
 ## Matriz experimental em 19 de dezembro de 2026
 
-Base `fe4c635`, versão de trabalho 0.0.1, ABI 1. A [execução 50480929514](https://github.com/Lexenora/DSLens/actions/runs/50480929514) registra compilador, perfil, hashes dos lockfiles, tamanhos e SHA-256 dos ativos nas instalações concluídas. “Verificado” significa que a CLI, a biblioteca e os clientes rodaram naquele ambiente. A homologação por download de uma release de teste continua pendente.
+Base `4866c47`, versão de trabalho 0.0.1, ABI 1. A [execução 50481748564](https://github.com/Lexenora/DSLens/actions/runs/50481748564) registra compilador, perfil, hashes dos lockfiles, tamanhos e SHA-256 dos ativos nas instalações concluídas. “Verificado” significa que a CLI, a biblioteca e os clientes rodaram naquele ambiente. A homologação por download de uma release de teste continua pendente.
 
 | Alvo Rust | CLI e biblioteca instaladas | Evidência e limite |
 |---|---|---|
-| `x86_64-pc-windows-msvc` | `dslens-cli.exe` e `dslens.dll` (PE64) | Verificado localmente com MSVC 14.29.30133 e SDK 10.0.19041.0. Verificado também no [Windows da CI](https://github.com/Lexenora/DSLens/actions/runs/50480929514/job/155762620539) com MSVC 14.52.37025 e SDK 10.0.26100.0 após compartilhar o cache npm entre as instalações |
-| `x86_64-unknown-linux-gnu` | `dslens-cli` e `libdslens.so` (ELF64) | Verificado em [Ubuntu 26.04](https://github.com/Lexenora/DSLens/actions/runs/50480929514/job/155762620274), GCC 15.2.0 e GNU ld 2.46 |
-| `aarch64-apple-darwin` | `dslens-cli` e `libdslens.dylib` (Mach-O 64) | Verificado em [macOS 26 ARM64](https://github.com/Lexenora/DSLens/actions/runs/50480929514/job/155762620731), Apple Clang 21.0.0 e SDK 26.5 |
-| `aarch64-pc-windows-msvc` | `.exe` e `.dll` | Candidato. Validar MSVC, SDK e clientes nativos em `windows-11-arm` |
-| `aarch64-unknown-linux-gnu` | CLI sem extensão e `.so` | Candidato. Validar glibc, linker e clientes nativos em `ubuntu-24.04-arm` |
-| `x86_64-apple-darwin` | CLI sem extensão e `.dylib` | Candidato. Validar SDK Apple e clientes nativos em `macos-26-intel` |
+| `x86_64-pc-windows-msvc` | `dslens-cli.exe` e `dslens.dll` (PE64) | Verificado localmente com MSVC 14.29.30133 e SDK 10.0.19041.0. Verificado também no [Windows da CI](https://github.com/Lexenora/DSLens/actions/runs/50481748564/job/155765130368) com MSVC 14.52.37025 e SDK 10.0.26100.0 após compartilhar o cache npm entre as instalações |
+| `x86_64-unknown-linux-gnu` | `dslens-cli` e `libdslens.so` (ELF64) | Verificado em [Ubuntu 26.04](https://github.com/Lexenora/DSLens/actions/runs/50481748564/job/155765130377), GCC 15.2.0 e GNU ld 2.46 |
+| `aarch64-apple-darwin` | `dslens-cli` e `libdslens.dylib` (Mach-O 64) | Verificado em [macOS 26 ARM64](https://github.com/Lexenora/DSLens/actions/runs/50481748564/job/155765130366), Apple Clang 21.0.0 e SDK 26.5 |
+| `aarch64-pc-windows-msvc` | `dslens-cli.exe` e `dslens.dll` (PE64) | Verificado no [Windows 11 ARM64](https://github.com/Lexenora/DSLens/actions/runs/50481748564/job/155765130462), MSVC 14.52.37025 e SDK 10.0.26100.0 |
+| `aarch64-unknown-linux-gnu` | `dslens-cli` e `libdslens.so` (ELF64) | Verificado em [Ubuntu 24.04 ARM64](https://github.com/Lexenora/DSLens/actions/runs/50481748564/job/155765130479), GCC 13.3.0 e GNU ld 2.42 |
+| `x86_64-apple-darwin` | `dslens-cli` e `libdslens.dylib` (Mach-O 64) | Verificado em [macOS 26 Intel](https://github.com/Lexenora/DSLens/actions/runs/50481748564/job/155765130407), Apple Clang 21.0.0 e SDK 26.5 |
 | `i686-pc-windows-msvc`, `i686-unknown-linux-gnu`, `armv7-unknown-linux-gnueabihf` | Sem ativos | Incompatíveis com as verificações atuais de formato e ponteiros de 64 bits |
 | Android | Sem ativos | Indisponível nesta rodada. Ainda faltam um consumidor concreto, NDK, API mínima, formato de entrega e ensaio em dispositivo ou emulador |
 

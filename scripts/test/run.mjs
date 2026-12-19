@@ -60,6 +60,11 @@ try {
     const { resolveParserExpression } = await import('../../package/dslens/dist/javascript/browser.js');
     await verifyHead(resolveParserExpression);
   });
+  await stage('https-public-fixtures', async () => {
+    const { verifyPublicFixtures } = await import('../../tests/conformance/real-api.mjs');
+    const { resolveParserExpression } = await import('../../package/dslens/dist/javascript/server.js');
+    await verifyPublicFixtures(resolveParserExpression);
+  });
   run('powershell-conformance', 'pwsh', [
     '-NoProfile',
     '-File',
@@ -433,11 +438,8 @@ nullish: null
       const { resolveParserExpression } = await import(
         '../../package/dslens/dist/javascript/server.js'
       );
-      const value = await resolveParserExpression(
-        '${"https://api.github.com"}.current_user_url',
-      );
-      if (!value?.startsWith('https://'))
-        throw new Error('API real não retornou URL esperada');
+      const { verifyPublicApi } = await import('../../tests/conformance/real-api.mjs');
+      await verifyPublicApi(resolveParserExpression, process.argv.includes('--rust'));
     });
   }
 
