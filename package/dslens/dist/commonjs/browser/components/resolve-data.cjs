@@ -46,17 +46,230 @@ var LIMITS = {
   literalLength: 512
 };
 function resolveDslData(data, path, callback) {
-  const parser = new SelectorParser(path);
+  let cursor = 0;
+  let filters = 0;
+  let source = path;
+  let work = 8e6;
+  const deadline = Date.now() + 45e3;
+  const patterns = /* @__PURE__ */ new Map();
+  let diagnostic = "";
   try {
-    const compiled = parser.parsePath();
-    const values = evaluateSelector(data, compiled);
-    return materialize(values, compiled.mode);
+    const compiled = parsePath();
+    return materialize(evaluateSelector(data, compiled), compiled.mode);
   } catch {
     try {
-      callback?.("INVALID_PATH select " + parser.cursor, "error");
+      callback?.(diagnostic || "INVALID_PATH select " + cursor, "error");
     } catch {
     }
     return null;
+  }
+  function parsePath() {
+    if (source.length > LIMITS.queryLength) invalid();
+    source = source.trimEnd();
+    skipSpaces();
+    const wrapper = source.slice(cursor).match(/^(first|all|count|exists)\(/u);
+    if (wrapper) {
+      if (!source.endsWith(")")) invalid();
+      cursor += wrapper[0].length;
+      source = source.slice(0, -1);
+    }
+    const steps = [];
+    while (cursor < source.length) {
+      if (steps.length >= LIMITS.steps) invalid();
+      steps.push(parseStep());
+    }
+    return { mode: wrapper?.[1] ?? "default", steps };
+  }
+  function parseStep() {
+    if (consume(".")) {
+      if (consume(".")) return { kind: 7 /* Recursive */, target: parseRecursiveTarget() };
+      if (consume("text()")) return { kind: 4 /* Text */ };
+      return parseRecursiveTarget();
+    }
+    if (consume("[*]")) return { kind: 6 /* Wildcard */ };
+    const step = consume("[?(") ? parseFilter() : parseIndexOrLegacyFilter();
+    if (step.kind !== 8 /* Filter */ || !consume("->")) return step;
+    if (consume("item")) return step;
+    const direction = consume("name") ? 1 /* Name */ : 0 /* Value */;
+    if (direction === 0 /* Value */) expect("value");
+    const predicate = step.predicate;
+    if (predicate.kind === 10 /* Not */) invalid();
+    namedMember(predicate.path, direction, byName(predicate));
+    return { kind: 9 /* Project */, predicate, direction };
+  }
+  function parseRecursiveTarget() {
+    if (consume("@")) {
+      return { kind: 3 /* Attribute */, name: parseName(true) };
+    }
+    return { kind: 1 /* Property */, name: consume("[") ? parseQuoted("]") : parseName() };
+  }
+  function parseFilter() {
+    if (++filters > LIMITS.filters) invalid();
+    const predicate = parsePredicate(0);
+    skipSpaces();
+    expect(")]");
+    return { kind: 8 /* Filter */, predicate };
+  }
+  function parsePredicate(depth) {
+    if (depth > LIMITS.steps) invalid();
+    skipSpaces();
+    if (consume("!")) return { kind: 10 /* Not */, inner: parsePredicate(depth + 1) };
+    if (consume("(")) {
+      const inner = parsePredicate(depth + 1);
+      skipSpaces();
+      expect(")");
+      return inner;
+    }
+    if (consume("regex(")) return parseTextPredicate(15 /* Regex */);
+    if (consume("literal(")) return parseTextPredicate(12 /* Literal */);
+    if (consume("token(")) return parseTextPredicate(13 /* Token */);
+    expect("@");
+    const path2 = parsePredicatePath();
+    const operator = readToken(/^(?:[<>!]=|[<>=])/u);
+    if (!operator) return { kind: 11 /* Exists */, path: path2 };
+    return { kind: 14 /* Compare */, path: path2, operator, value: parseScalar() };
+  }
+  function parsePredicatePath() {
+    const steps = [];
+    skipSpaces();
+    while (peek() === "." || peek() === "[") {
+      steps.push(parseStep());
+      if (steps.length > LIMITS.steps) invalid();
+      skipSpaces();
+    }
+    return steps;
+  }
+  function parseTextPredicate(kind) {
+    const position = cursor - "regex(".length;
+    if (kind === 15 /* Regex */) diagnostic = "INVALID_PATH regex " + position;
+    const operand = parseTextOperand();
+    expect(",");
+    skipSpaces();
+    const term = parseQuoted();
+    if (kind === 13 /* Token */ && (!term || /[ \t\f\r\n]/u.test(term))) {
+      invalid();
+    }
+    skipSpaces();
+    if (kind === 15 /* Regex */) {
+      expect(",");
+      skipSpaces();
+      const flags = parseQuoted();
+      skipSpaces();
+      expect(")");
+      const test = compileRegex(term, flags, position);
+      diagnostic = "";
+      return { kind, ...operand, term: test };
+    }
+    expect(")");
+    return { kind, ...operand, term };
+  }
+  function compileRegex(pattern, flags, position) {
+    if (flags === "mi") flags = "im";
+    const choices = pattern.split(/[?|]/u).length - 1;
+    const repeats = pattern.split(/[+*]/u).length - 1;
+    if (!/^i?m?$/u.test(flags) || choices > 6 || repeats > 1 || repeats && /[(?]/u.test(pattern) || /\(\?|[{}]|\\[^nrtf.\\^$|?*+(){}\[\]-]/u.test(pattern)) invalid();
+    const key = flags + ":" + pattern;
+    const engine = patterns.get(key) ?? new RegExp(pattern, flags + "u");
+    patterns.set(key, engine);
+    const weight = (pattern.length + 1) * (1 << choices);
+    return (text) => {
+      const n = text.length + 1;
+      work -= weight * n * (repeats ? n : 1);
+      if (work < 0 || Date.now() >= deadline) {
+        diagnostic = "REGEX_LIMIT regex " + position;
+        invalid();
+      }
+      return engine.test(text);
+    };
+  }
+  function parseTextOperand() {
+    skipSpaces();
+    const direction = consume("name(") ? 1 /* Name */ : 0 /* Value */;
+    const wrapped = direction === 1 /* Name */ || consume("value(");
+    if (wrapped) skipSpaces();
+    expect("@");
+    const path2 = parsePredicatePath();
+    if (wrapped) {
+      expect(")");
+      skipSpaces();
+    }
+    if (direction === 1 /* Name */) namedMember(path2);
+    return { path: path2, direction };
+  }
+  function parseIndexOrLegacyFilter() {
+    expect("[");
+    if (consume("@")) {
+      const name = parseName();
+      expect("=");
+      const value = parseScalar();
+      expect("]");
+      return {
+        kind: 8 /* Filter */,
+        predicate: {
+          kind: 14 /* Compare */,
+          path: [{ kind: 2 /* Legacy */, name }],
+          operator: "=",
+          value
+        }
+      };
+    }
+    const digits = readToken(/^\d+/u);
+    if (!digits) invalid();
+    expect("]");
+    return { kind: 5 /* Index */, index: Number(digits) };
+  }
+  function parseScalar() {
+    skipSpaces();
+    const char = peek();
+    if (char === '"' || char === "'") return parseQuoted();
+    const token = readToken(/^[^\]\)\s]+/u);
+    if (token.length > LIMITS.literalLength) invalid();
+    if (!/^(?:true|false|null|-?(?:0|[1-9]\d*)(?:\.\d+)?)$/u.test(token)) invalid();
+    return JSON.parse(token);
+  }
+  function parseName(attribute = false) {
+    const name = readToken(attribute ? /^(?:\{[^{}]+\}[\w-]+|[\w:$-]+)/u : /^[\w:{}$-]+/u);
+    if (!name || name.length > LIMITS.literalLength) invalid();
+    return name;
+  }
+  function parseQuoted(close) {
+    const quote = peek();
+    if (quote !== '"' && quote !== "'") invalid();
+    cursor++;
+    let value = "";
+    while (cursor < source.length) {
+      const char = source[cursor++] ?? "";
+      if (char === quote) {
+        if (value.length > LIMITS.literalLength) invalid();
+        if (close) expect(close);
+        return value;
+      }
+      if (char === "\\") {
+        const next = source[cursor++] ?? "";
+        if (next !== quote && next !== "\\") invalid();
+        value += next;
+      } else value += char;
+    }
+    invalid();
+  }
+  function readToken(pattern) {
+    const token = source.slice(cursor).match(pattern)?.[0] ?? "";
+    cursor += token.length;
+    return token;
+  }
+  function skipSpaces() {
+    readToken(/^\s+/u);
+  }
+  function consume(token) {
+    if (!source.startsWith(token, cursor)) return false;
+    cursor += token.length;
+    return true;
+  }
+  function expect(token) {
+    if (!consume(token)) invalid();
+  }
+  function peek() {
+    return source[cursor] ?? "";
   }
 }
 function toDslResult(value, code = "INVALID_PATH") {
@@ -71,211 +284,6 @@ function toDslResult(value, code = "INVALID_PATH") {
     metadata: {}
   } : { ok: true, value, error: null, metadata: {} };
 }
-var SelectorParser = class {
-  constructor(source) {
-    this.source = source;
-    this.cursor = 0;
-    this.filters = 0;
-  }
-  /** Valida a função de cardinalidade e os passos antes de consultar os dados. */
-  parsePath() {
-    if (this.source.length > LIMITS.queryLength) invalid();
-    this.source = this.source.trimEnd();
-    this.skipSpaces();
-    const wrapper = this.source.slice(this.cursor).match(/^(first|all|count|exists)\(/u);
-    if (wrapper) {
-      if (!this.source.endsWith(")")) invalid();
-      this.cursor += wrapper[0].length;
-      this.source = this.source.slice(0, -1);
-    }
-    const steps = [];
-    while (this.cursor < this.source.length) {
-      if (steps.length >= LIMITS.steps) invalid();
-      steps.push(this.parseStep());
-    }
-    return { mode: wrapper?.[1] ?? "default", steps };
-  }
-  parseStep() {
-    if (this.consume(".")) {
-      if (this.consume(".")) return { kind: 7 /* Recursive */, target: this.parseRecursiveTarget() };
-      if (this.consume("text()")) return { kind: 4 /* Text */ };
-      return this.parseRecursiveTarget();
-    }
-    if (this.consume("[*]")) return { kind: 6 /* Wildcard */ };
-    const step = this.consume("[?(") ? this.parseFilter() : this.parseIndexOrLegacyFilter();
-    if (step.kind !== 8 /* Filter */ || !this.consume("->")) return step;
-    if (this.consume("item")) return step;
-    const direction = this.consume("name") ? 1 /* Name */ : 0 /* Value */;
-    if (direction === 0 /* Value */) this.expect("value");
-    const predicate = step.predicate;
-    if (predicate.kind === 10 /* Not */) invalid();
-    namedMember(predicate.path, direction, byName(predicate));
-    return { kind: 9 /* Project */, predicate, direction };
-  }
-  /** O mesmo alvo pode seguir o ponto simples ou o passo recursivo. */
-  parseRecursiveTarget() {
-    if (this.consume("@")) {
-      const name = this.source.slice(this.cursor).match(/^(?:\{[^{}]+\}[A-Za-z0-9_-]+|[A-Za-z0-9_:$-]+)/u)?.[0];
-      if (!name || name.length > LIMITS.literalLength) invalid();
-      this.cursor += name.length;
-      return { kind: 3 /* Attribute */, name };
-    }
-    return { kind: 1 /* Property */, name: this.consume("[") ? this.parseQuoted("]") : this.parseName() };
-  }
-  /** Compila o filtro inteiro antes de iniciar o percurso dos dados. */
-  parseFilter() {
-    if (++this.filters > LIMITS.filters) invalid();
-    const predicate = this.parsePredicate(0);
-    this.skipSpaces();
-    this.expect(")]");
-    return { kind: 8 /* Filter */, predicate };
-  }
-  /** O prefixo nega a comparação ou existência completa, inclusive sem ocorrências. */
-  parsePredicate(depth) {
-    if (depth > LIMITS.steps) invalid();
-    this.skipSpaces();
-    if (this.consume("!")) return { kind: 10 /* Not */, inner: this.parsePredicate(depth + 1) };
-    if (this.consume("(")) {
-      const inner = this.parsePredicate(depth + 1);
-      this.skipSpaces();
-      this.expect(")");
-      return inner;
-    }
-    if (this.consume("literal(")) return this.parseTextPredicate(12 /* Literal */);
-    if (this.consume("token(")) return this.parseTextPredicate(13 /* Token */);
-    this.expect("@");
-    const path = this.parsePredicatePath();
-    const operator = this.parseOperator();
-    if (!operator) return { kind: 11 /* Exists */, path };
-    return { kind: 14 /* Compare */, path, operator, value: this.parseScalar() };
-  }
-  /** Mantém o cursor e o orçamento de filtros ao ler passos relativos ao candidato. */
-  parsePredicatePath() {
-    const steps = [];
-    this.skipSpaces();
-    while (this.peek() === "." || this.peek() === "[") {
-      steps.push(this.parseStep());
-      if (steps.length > LIMITS.steps) invalid();
-      this.skipSpaces();
-    }
-    return steps;
-  }
-  parseTextPredicate(kind) {
-    const operand = this.parseTextOperand();
-    this.expect(",");
-    this.skipSpaces();
-    const term = this.parseQuoted();
-    if (kind === 13 /* Token */ && (!term || /[ \t\f\r\n]/u.test(term))) {
-      invalid();
-    }
-    this.skipSpaces();
-    this.expect(")");
-    return { kind, ...operand, term };
-  }
-  parseTextOperand() {
-    this.skipSpaces();
-    const direction = this.consume("name(") ? 1 /* Name */ : 0 /* Value */;
-    const wrapped = direction === 1 /* Name */ || this.consume("value(");
-    if (wrapped) this.skipSpaces();
-    this.expect("@");
-    const path = this.parsePredicatePath();
-    if (wrapped) {
-      this.expect(")");
-      this.skipSpaces();
-    }
-    if (direction === 1 /* Name */) namedMember(path);
-    return { path, direction };
-  }
-  parseIndexOrLegacyFilter() {
-    this.expect("[");
-    if (this.consume("@")) {
-      const name = this.parseName();
-      this.expect("=");
-      const value = this.parseScalar();
-      this.expect("]");
-      return {
-        kind: 8 /* Filter */,
-        predicate: {
-          kind: 14 /* Compare */,
-          path: [{ kind: 2 /* Legacy */, name }],
-          operator: "=",
-          value
-        }
-      };
-    }
-    const digits = this.readWhile(/[0-9]/u);
-    if (!digits) invalid();
-    this.expect("]");
-    return { kind: 5 /* Index */, index: Number(digits) };
-  }
-  parseScalar() {
-    this.skipSpaces();
-    const char = this.peek();
-    if (char === '"' || char === "'") return this.parseString(char);
-    const token = this.readWhile(/[^\]\)\s]/u);
-    if (token.length > LIMITS.literalLength) invalid();
-    if (token === "true") return true;
-    if (token === "false") return false;
-    if (token === "null") return null;
-    if (/^-?(?:0|[1-9]\d*)(?:\.\d+)?$/u.test(token)) return Number(token);
-    invalid();
-  }
-  parseOperator() {
-    this.skipSpaces();
-    for (const operator of [">=", "<=", "!=", "=", ">", "<"])
-      if (this.consume(operator)) return operator;
-    return "";
-  }
-  parseName() {
-    const name = this.readWhile(/[A-Za-z0-9_:\-${}]/u);
-    if (!name || name.length > LIMITS.literalLength) invalid();
-    return name;
-  }
-  parseQuoted(close) {
-    const quote = this.peek();
-    if (quote !== '"' && quote !== "'") invalid();
-    const value = this.parseString(quote);
-    if (close) this.expect(close);
-    return value;
-  }
-  parseString(quote) {
-    this.expect(quote);
-    let value = "";
-    while (this.cursor < this.source.length) {
-      const char = this.source[this.cursor++] ?? "";
-      if (char === quote) {
-        if (value.length > LIMITS.literalLength) invalid();
-        return value;
-      }
-      if (char === "\\") {
-        const next = this.source[this.cursor++] ?? "";
-        if (next !== quote && next !== "\\") invalid();
-        value += next;
-      } else value += char;
-    }
-    invalid();
-  }
-  readWhile(pattern) {
-    const start = this.cursor;
-    while (this.cursor < this.source.length && pattern.test(this.source[this.cursor] ?? ""))
-      this.cursor += 1;
-    return this.source.slice(start, this.cursor);
-  }
-  skipSpaces() {
-    this.readWhile(/\s/u);
-  }
-  consume(token) {
-    if (!this.source.startsWith(token, this.cursor)) return false;
-    this.cursor += token.length;
-    return true;
-  }
-  expect(token) {
-    if (!this.consume(token)) invalid();
-  }
-  peek() {
-    return this.source[this.cursor] ?? "";
-  }
-};
 function evaluateSelector(data, selector) {
   const state = { visited: 0 };
   let current = [data];
@@ -310,7 +318,7 @@ function applyStep(nodes, step, state) {
   return result;
 }
 function byName(predicate) {
-  return (predicate.kind === 12 /* Literal */ || predicate.kind === 13 /* Token */) && predicate.direction === 1 /* Name */;
+  return predicate.direction === 1 /* Name */;
 }
 function matchesPredicate(node, predicate, state) {
   if (predicate.kind === 10 /* Not */) return !matchesPredicate(node, predicate.inner, state);
@@ -330,6 +338,7 @@ function memberValue(value, state) {
 function matchesMemberValue(value, predicate, state) {
   if (predicate.kind === 11 /* Exists */) return true;
   if (predicate.kind === 12 /* Literal */) return typeof value === "string" && value.includes(predicate.term);
+  if (predicate.kind === 15 /* Regex */) return typeof value === "string" && predicate.term(value);
   if (predicate.kind === 13 /* Token */) {
     return predicate.direction === 1 /* Name */ ? value === predicate.term : matchesToken(value, predicate.term, state);
   }

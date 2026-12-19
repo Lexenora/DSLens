@@ -218,19 +218,263 @@ export function resolveDslData(
   path: string,
   callback?: DslCallback,
 ): string | null {
-  const parser = new SelectorParser(path);
+  let cursor = 0;
+  let filters = 0;
+  let source = path;
+  let work = 8_000_000;
+  const deadline = Date.now() + 45_000;
+  const patterns = new Map<string, RegExp>();
+  let diagnostic = '';
+
   try {
-    const compiled = parser.parsePath();
-    const values = evaluateSelector(data, compiled);
-    return materialize(values, compiled.mode);
+    const compiled = parsePath();
+    return materialize(evaluateSelector(data, compiled), compiled.mode);
   } catch {
     // Nunca encaminhar texto de exceção, expressão ou dados ao observador.
     try {
-      callback?.('INVALID_PATH select ' + parser.cursor, 'error');
+      callback?.(diagnostic || 'INVALID_PATH select ' + cursor, 'error');
     } catch {
       // Falha de telemetria não altera a ausência.
     }
     return null;
+  }
+
+  /** Valida a função de cardinalidade e os passos antes de consultar os dados. */
+  function parsePath(): CompiledSelector {
+    if (source.length > LIMITS.queryLength) invalid();
+    source = source.trimEnd();
+    skipSpaces();
+    const wrapper = source.slice(cursor).match(/^(first|all|count|exists)\(/u);
+    if (wrapper) {
+      if (!source.endsWith(')')) invalid();
+      cursor += wrapper[0].length;
+      // Somente o fechamento externo sai do caminho. O parser exige o consumo integral.
+      source = source.slice(0, -1);
+    }
+    const steps: SelectorStep[] = [];
+    while (cursor < source.length) {
+      if (steps.length >= LIMITS.steps) invalid();
+      steps.push(parseStep());
+    }
+    return { mode: (wrapper?.[1] ?? 'default') as ResultMode, steps };
+  }
+
+  function parseStep(): SelectorStep {
+    if (consume('.')) {
+      if (consume('.')) return { kind: Kind.Recursive, target: parseRecursiveTarget() };
+      if (consume('text()')) return { kind: Kind.Text };
+      return parseRecursiveTarget();
+    }
+    if (consume('[*]')) return { kind: Kind.Wildcard };
+    const step = consume('[?(') ? parseFilter() : parseIndexOrLegacyFilter();
+    if (step.kind !== Kind.Filter || !consume('->')) return step;
+    if (consume('item')) return step;
+    const direction = consume('name') ? Direction.Name : Direction.Value;
+    if (direction === Direction.Value) expect('value');
+    const predicate = step.predicate;
+    if (predicate.kind === Kind.Not) invalid();
+    namedMember(predicate.path, direction, byName(predicate));
+    return { kind: Kind.Project, predicate, direction };
+  }
+
+  /** O mesmo alvo pode seguir o ponto simples ou o passo recursivo. */
+  function parseRecursiveTarget(): SelectorStep {
+    if (consume('@')) {
+      // O nome expandido mantém toda a URI dentro das chaves.
+      return { kind: Kind.Attribute, name: parseName(true) };
+    }
+    return { kind: Kind.Property, name: consume('[') ? parseQuoted(']') : parseName() };
+  }
+
+  /** Compila o filtro inteiro antes de iniciar o percurso dos dados. */
+  function parseFilter(): SelectorStep {
+    if (++filters > LIMITS.filters) invalid();
+    const predicate = parsePredicate(0);
+    skipSpaces();
+    expect(')]');
+    return { kind: Kind.Filter, predicate };
+  }
+
+  /** O prefixo nega a comparação ou existência completa, inclusive sem ocorrências. */
+  function parsePredicate(depth: number): Predicate {
+    if (depth > LIMITS.steps) invalid();
+    skipSpaces();
+    if (consume('!')) return { kind: Kind.Not, inner: parsePredicate(depth + 1) };
+    if (consume('(')) {
+      const inner = parsePredicate(depth + 1);
+      skipSpaces();
+      expect(')');
+      return inner;
+    }
+    if (consume('regex(')) return parseTextPredicate(Kind.Regex);
+    if (consume('literal(')) return parseTextPredicate(Kind.Literal);
+    if (consume('token(')) return parseTextPredicate(Kind.Token);
+    expect('@');
+    const path = parsePredicatePath();
+    const operator = readToken(/^(?:[<>!]=|[<>=])/u) as CompareOperator | '';
+    if (!operator) return { kind: Kind.Exists, path };
+    return { kind: Kind.Compare, path, operator, value: parseScalar() };
+  }
+
+  /** Mantém o cursor e o orçamento de filtros ao ler passos relativos ao candidato. */
+  function parsePredicatePath(): readonly SelectorStep[] {
+    const steps: SelectorStep[] = [];
+    skipSpaces();
+    while (peek() === '.' || peek() === '[') {
+      steps.push(parseStep());
+      if (steps.length > LIMITS.steps) invalid();
+      skipSpaces();
+    }
+    return steps;
+  }
+
+  function parseTextPredicate(kind: Kind.Literal | Kind.Token | Kind.Regex): Predicate {
+    const position = cursor - 'regex('.length;
+    if (kind === Kind.Regex) diagnostic = 'INVALID_PATH regex ' + position;
+    const operand = parseTextOperand();
+    expect(',');
+    skipSpaces();
+    const term = parseQuoted();
+    if (kind === Kind.Token && (!term || /[ \t\f\r\n]/u.test(term))) {
+      invalid();
+    }
+    skipSpaces();
+    if (kind === Kind.Regex) {
+      expect(',');
+      skipSpaces();
+      const flags = parseQuoted();
+      skipSpaces();
+      expect(')');
+      const test = compileRegex(term, flags, position);
+      diagnostic = '';
+      return { kind, ...operand, term: test };
+    }
+    expect(')');
+    return { kind, ...operand, term };
+  }
+
+  /** Limita caminhos e posições antes da busca nativa, inclusive sob negação. */
+  function compileRegex(pattern: string, flags: string, position: number) {
+    if (flags === 'mi') flags = 'im';
+    const choices = pattern.split(/[?|]/u).length - 1;
+    const repeats = pattern.split(/[+*]/u).length - 1;
+    if (!/^i?m?$/u.test(flags) || choices > 6 || repeats > 1 ||
+        (repeats && /[(?]/u.test(pattern)) || /\(\?|[{}]|\\[^nrtf.\\^$|?*+(){}\[\]-]/u.test(pattern)) invalid();
+    const key = flags + ':' + pattern;
+    const engine = patterns.get(key) ?? new RegExp(pattern, flags + 'u');
+    patterns.set(key, engine);
+    const weight = (pattern.length + 1) * (1 << choices);
+    return (text: string) => {
+      const n = text.length + 1;
+      work -= weight * n * (repeats ? n : 1);
+      if (work < 0 || Date.now() >= deadline) {
+        diagnostic = 'REGEX_LIMIT regex ' + position;
+        invalid();
+      }
+      return engine.test(text);
+    };
+  }
+
+  function parseTextOperand(): { path: readonly SelectorStep[]; direction: Direction } {
+    skipSpaces();
+    const direction = consume('name(') ? Direction.Name : Direction.Value;
+    const wrapped = direction === Direction.Name || consume('value(');
+    if (wrapped) skipSpaces();
+    expect('@');
+    const path = parsePredicatePath();
+    if (wrapped) {
+      expect(')');
+      skipSpaces();
+    }
+    if (direction === Direction.Name) namedMember(path);
+    return { path, direction };
+  }
+
+  function parseIndexOrLegacyFilter(): SelectorStep {
+    expect('[');
+    if (consume('@')) {
+      const name = parseName();
+      expect('=');
+      const value = parseScalar();
+      expect(']');
+      return {
+        kind: Kind.Filter,
+        predicate: {
+          kind: Kind.Compare,
+          path: [{ kind: Kind.Legacy, name }],
+          operator: '=',
+          value,
+        },
+      };
+    }
+    const digits = readToken(/^\d+/u);
+    if (!digits) invalid();
+    expect(']');
+    return { kind: Kind.Index, index: Number(digits) };
+  }
+
+  function parseScalar(): string | number | boolean | null {
+    skipSpaces();
+    const char = peek();
+    if (char === '"' || char === "'") return parseQuoted();
+    const token = readToken(/^[^\]\)\s]+/u);
+    if (token.length > LIMITS.literalLength) invalid();
+    if (!/^(?:true|false|null|-?(?:0|[1-9]\d*)(?:\.\d+)?)$/u.test(token)) invalid();
+    return JSON.parse(token);
+  }
+
+  function parseName(attribute = false): string {
+    const name = readToken(attribute
+      ? /^(?:\{[^{}]+\}[\w-]+|[\w:$-]+)/u
+      : /^[\w:{}$-]+/u);
+    if (!name || name.length > LIMITS.literalLength) invalid();
+    return name;
+  }
+
+  function parseQuoted(close?: string): string {
+    const quote = peek();
+    if (quote !== '"' && quote !== "'") invalid();
+    cursor++;
+    let value = '';
+    while (cursor < source.length) {
+      const char = source[cursor++] ?? '';
+      if (char === quote) {
+        if (value.length > LIMITS.literalLength) invalid();
+        if (close) expect(close);
+        return value;
+      }
+      if (char === '\\') {
+        const next = source[cursor++] ?? '';
+        if (next !== quote && next !== '\\') invalid();
+        value += next;
+      } else value += char;
+    }
+    invalid();
+  }
+
+  /** Todos os padrões léxicos são fixos e ancorados no cursor. */
+  function readToken(pattern: RegExp): string {
+    const token = source.slice(cursor).match(pattern)?.[0] ?? '';
+    cursor += token.length;
+    return token;
+  }
+
+  function skipSpaces(): void {
+    readToken(/^\s+/u);
+  }
+
+  function consume(token: string): boolean {
+    if (!source.startsWith(token, cursor)) return false;
+    cursor += token.length;
+    return true;
+  }
+
+  function expect(token: string): void {
+    if (!consume(token)) invalid();
+  }
+
+  function peek(): string {
+    return source[cursor] ?? '';
   }
 }
 
@@ -258,7 +502,7 @@ type ResultMode = 'default' | 'first' | 'all' | 'count' | 'exists';
 /** Discriminantes internos da árvore de seleção, sem alterar a sintaxe pública. */
 const enum Kind {
   Property = 1, Legacy, Attribute, Text, Index, Wildcard, Recursive, Filter, Project,
-  Not, Exists, Literal, Token, Compare,
+  Not, Exists, Literal, Token, Compare, Regex,
 }
 
 const enum Direction { Value, Name }
@@ -278,6 +522,7 @@ type Predicate =
   | Readonly<{ kind: Kind.Not; inner: Predicate }>
   | Readonly<{ kind: Kind.Exists; path: readonly SelectorStep[] }>
   | Readonly<{ kind: Kind.Literal; path: readonly SelectorStep[]; direction: Direction; term: string }>
+  | Readonly<{ kind: Kind.Regex; path: readonly SelectorStep[]; direction: Direction; term: (text: string) => boolean }>
   | Readonly<{ kind: Kind.Token; path: readonly SelectorStep[]; direction: Direction; term: string }>
   | Readonly<{
       kind: Kind.Compare;
@@ -286,7 +531,7 @@ type Predicate =
       value: string | number | boolean | null;
     }>;
 
-type PositivePredicate = Exclude<Predicate, { kind: Kind.Not }>;
+type PositivePredicate = Exclude<Predicate, { kind: Kind.Not }> & { readonly direction?: Direction };
 
 interface SelectorMember {
   readonly value: unknown;
@@ -307,236 +552,6 @@ interface EvalState {
 
 function isSelectorStart(path: string): boolean {
   return /^(?:[.[]|(?:first|all|count|exists)\()/u.test(path);
-}
-
-/** Consome a consulta uma vez. O cursor indica o ponto da falha sem revelar o texto. */
-class SelectorParser {
-  public cursor = 0;
-  private filters = 0;
-
-  public constructor(private source: string) {}
-
-  /** Valida a função de cardinalidade e os passos antes de consultar os dados. */
-  public parsePath(): CompiledSelector {
-    if (this.source.length > LIMITS.queryLength) invalid();
-    this.source = this.source.trimEnd();
-    this.skipSpaces();
-    const wrapper = this.source.slice(this.cursor).match(/^(first|all|count|exists)\(/u);
-    if (wrapper) {
-      if (!this.source.endsWith(')')) invalid();
-      this.cursor += wrapper[0].length;
-      // Somente o fechamento externo sai do caminho. O parser exige o consumo integral.
-      this.source = this.source.slice(0, -1);
-    }
-    const steps: SelectorStep[] = [];
-    while (this.cursor < this.source.length) {
-      if (steps.length >= LIMITS.steps) invalid();
-      steps.push(this.parseStep());
-    }
-    return { mode: (wrapper?.[1] ?? 'default') as ResultMode, steps };
-  }
-
-  private parseStep(): SelectorStep {
-    if (this.consume('.')) {
-      if (this.consume('.')) return { kind: Kind.Recursive, target: this.parseRecursiveTarget() };
-      if (this.consume('text()')) return { kind: Kind.Text };
-      return this.parseRecursiveTarget();
-    }
-    if (this.consume('[*]')) return { kind: Kind.Wildcard };
-    const step = this.consume('[?(') ? this.parseFilter() : this.parseIndexOrLegacyFilter();
-    if (step.kind !== Kind.Filter || !this.consume('->')) return step;
-    if (this.consume('item')) return step;
-    const direction = this.consume('name') ? Direction.Name : Direction.Value;
-    if (direction === Direction.Value) this.expect('value');
-    const predicate = step.predicate;
-    if (predicate.kind === Kind.Not) invalid();
-    namedMember(predicate.path, direction, byName(predicate));
-    return { kind: Kind.Project, predicate, direction };
-  }
-
-  /** O mesmo alvo pode seguir o ponto simples ou o passo recursivo. */
-  private parseRecursiveTarget(): SelectorStep {
-    if (this.consume('@')) {
-      // O nome expandido mantém toda a URI dentro das chaves.
-      const name = this.source.slice(this.cursor).match(/^(?:\{[^{}]+\}[A-Za-z0-9_-]+|[A-Za-z0-9_:$-]+)/u)?.[0];
-      if (!name || name.length > LIMITS.literalLength) invalid();
-      this.cursor += name.length;
-      return { kind: Kind.Attribute, name };
-    }
-    return { kind: Kind.Property, name: this.consume('[') ? this.parseQuoted(']') : this.parseName() };
-  }
-
-  /** Compila o filtro inteiro antes de iniciar o percurso dos dados. */
-  private parseFilter(): SelectorStep {
-    if (++this.filters > LIMITS.filters) invalid();
-    const predicate = this.parsePredicate(0);
-    this.skipSpaces();
-    this.expect(')]');
-    return { kind: Kind.Filter, predicate };
-  }
-
-  /** O prefixo nega a comparação ou existência completa, inclusive sem ocorrências. */
-  private parsePredicate(depth: number): Predicate {
-    if (depth > LIMITS.steps) invalid();
-    this.skipSpaces();
-    if (this.consume('!')) return { kind: Kind.Not, inner: this.parsePredicate(depth + 1) };
-    if (this.consume('(')) {
-      const inner = this.parsePredicate(depth + 1);
-      this.skipSpaces();
-      this.expect(')');
-      return inner;
-    }
-    if (this.consume('literal(')) return this.parseTextPredicate(Kind.Literal);
-    if (this.consume('token(')) return this.parseTextPredicate(Kind.Token);
-    this.expect('@');
-    const path = this.parsePredicatePath();
-    const operator = this.parseOperator();
-    if (!operator) return { kind: Kind.Exists, path };
-    return { kind: Kind.Compare, path, operator, value: this.parseScalar() };
-  }
-
-  /** Mantém o cursor e o orçamento de filtros ao ler passos relativos ao candidato. */
-  private parsePredicatePath(): readonly SelectorStep[] {
-    const steps: SelectorStep[] = [];
-    this.skipSpaces();
-    while (this.peek() === '.' || this.peek() === '[') {
-      steps.push(this.parseStep());
-      if (steps.length > LIMITS.steps) invalid();
-      this.skipSpaces();
-    }
-    return steps;
-  }
-
-  private parseTextPredicate(kind: Kind.Literal | Kind.Token): Predicate {
-    const operand = this.parseTextOperand();
-    this.expect(',');
-    this.skipSpaces();
-    const term = this.parseQuoted();
-    if (kind === Kind.Token && (!term || /[ \t\f\r\n]/u.test(term))) {
-      invalid();
-    }
-    this.skipSpaces();
-    this.expect(')');
-    return { kind, ...operand, term };
-  }
-
-  private parseTextOperand(): { path: readonly SelectorStep[]; direction: Direction } {
-    this.skipSpaces();
-    const direction = this.consume('name(') ? Direction.Name : Direction.Value;
-    const wrapped = direction === Direction.Name || this.consume('value(');
-    if (wrapped) this.skipSpaces();
-    this.expect('@');
-    const path = this.parsePredicatePath();
-    if (wrapped) {
-      this.expect(')');
-      this.skipSpaces();
-    }
-    if (direction === Direction.Name) namedMember(path);
-    return { path, direction };
-  }
-
-  private parseIndexOrLegacyFilter(): SelectorStep {
-    this.expect('[');
-    if (this.consume('@')) {
-      const name = this.parseName();
-      this.expect('=');
-      const value = this.parseScalar();
-      this.expect(']');
-      return {
-        kind: Kind.Filter,
-        predicate: {
-          kind: Kind.Compare,
-          path: [{ kind: Kind.Legacy, name }],
-          operator: '=',
-          value,
-        },
-      };
-    }
-    const digits = this.readWhile(/[0-9]/u);
-    if (!digits) invalid();
-    this.expect(']');
-    return { kind: Kind.Index, index: Number(digits) };
-  }
-
-  private parseScalar(): string | number | boolean | null {
-    this.skipSpaces();
-    const char = this.peek();
-    if (char === '"' || char === "'") return this.parseString(char);
-    const token = this.readWhile(/[^\]\)\s]/u);
-    if (token.length > LIMITS.literalLength) invalid();
-    if (token === 'true') return true;
-    if (token === 'false') return false;
-    if (token === 'null') return null;
-    if (/^-?(?:0|[1-9]\d*)(?:\.\d+)?$/u.test(token)) return Number(token);
-    invalid();
-  }
-
-  private parseOperator(): CompareOperator | '' {
-    this.skipSpaces();
-    for (const operator of ['>=', '<=', '!=', '=', '>', '<'] as const)
-      if (this.consume(operator)) return operator;
-    return '';
-  }
-
-  private parseName(): string {
-    const name = this.readWhile(/[A-Za-z0-9_:\-${}]/u);
-    if (!name || name.length > LIMITS.literalLength) invalid();
-    return name;
-  }
-
-  private parseQuoted(close?: string): string {
-    const quote = this.peek();
-    if (quote !== '"' && quote !== "'") invalid();
-    const value = this.parseString(quote);
-    if (close) this.expect(close);
-    return value;
-  }
-
-  private parseString(quote: string): string {
-    this.expect(quote);
-    let value = '';
-    while (this.cursor < this.source.length) {
-      const char = this.source[this.cursor++] ?? '';
-      if (char === quote) {
-        if (value.length > LIMITS.literalLength) invalid();
-        return value;
-      }
-      if (char === '\\') {
-        const next = this.source[this.cursor++] ?? '';
-        if (next !== quote && next !== '\\') invalid();
-        value += next;
-      } else value += char;
-    }
-    invalid();
-  }
-
-  private readWhile(pattern: RegExp): string {
-    const start = this.cursor;
-    while (
-      this.cursor < this.source.length &&
-      pattern.test(this.source[this.cursor] ?? '')
-    )
-      this.cursor += 1;
-    return this.source.slice(start, this.cursor);
-  }
-
-  private skipSpaces(): void {
-    this.readWhile(/\s/u);
-  }
-
-  private consume(token: string): boolean {
-    if (!this.source.startsWith(token, this.cursor)) return false;
-    this.cursor += token.length;
-    return true;
-  }
-
-  private expect(token: string): void {
-    if (!this.consume(token)) invalid();
-  }
-
-  private peek(): string {
-    return this.source[this.cursor] ?? '';
-  }
 }
 
 function evaluateSelector(
@@ -585,7 +600,7 @@ function applyStep(
 }
 
 function byName(predicate: PositivePredicate): boolean {
-  return (predicate.kind === Kind.Literal || predicate.kind === Kind.Token) && predicate.direction === Direction.Name;
+  return predicate.direction === Direction.Name;
 }
 
 function matchesPredicate(
@@ -612,6 +627,7 @@ function memberValue(value: unknown, state: EvalState): unknown {
 function matchesMemberValue(value: unknown, predicate: PositivePredicate, state: EvalState): boolean {
   if (predicate.kind === Kind.Exists) return true;
   if (predicate.kind === Kind.Literal) return typeof value === 'string' && value.includes(predicate.term);
+  if (predicate.kind === Kind.Regex) return typeof value === 'string' && predicate.term(value);
   if (predicate.kind === Kind.Token) {
     return predicate.direction === Direction.Name ? value === predicate.term : matchesToken(value, predicate.term, state);
   }
