@@ -826,7 +826,7 @@ function _parse_step {
   param($p)
   if (_parser_consume $p '..') { return @{ kind = 'recursive'; target = (_parse_recursive_target $p) } }
   if (_parser_consume $p '.text()') { return @{ kind = 'text' } }
-  if (_parser_consume $p '.@') { return @{ kind = 'attribute'; name = (_parse_name $p) } }
+  if (_parser_consume $p '.@') { return @{ kind = 'attribute'; name = (_parse_attribute_name $p) } }
   if (_parser_consume $p '.[') { return @{ kind = 'property'; name = (_parse_quoted $p ']') } }
   if (_parser_consume $p '.') { return @{ kind = 'property'; name = (_parse_name $p) } }
   if (_parser_consume $p '[*]') { return @{ kind = 'wildcard' } }
@@ -836,13 +836,13 @@ function _parse_step {
   if (_parser_consume $p 'name') { $step.projection = 'name' }
   else { _parser_expect $p 'value'; $step.projection = 'value' }
   if ($step.predicate.kind -eq 'not') { throw 'projection requires a positive predicate' }
-  _require_member_path $step.predicate.path
+  _require_member_path $step.predicate.path $step.projection $step.predicate.byName
   return $step
 }
 
 function _parse_recursive_target {
   param($p)
-  if (_parser_consume $p '@') { return @{ kind = 'attribute'; name = (_parse_name $p) } }
+  if (_parser_consume $p '@') { return @{ kind = 'attribute'; name = (_parse_attribute_name $p) } }
   if (_parser_consume $p '[') { return @{ kind = 'property'; name = (_parse_quoted $p ']') } }
   return @{ kind = 'property'; name = (_parse_name $p) }
 }
@@ -916,8 +916,11 @@ function _parse_text_predicate {
 }
 
 function _require_member_path {
-  param($path)
-  if (-not $path.Count -or $path[-1].kind -notin @('property', 'wildcard')) { throw 'expected named member' }
+  param($path, $projection = 'name', $allowSelf = $true)
+  if (-not $path.Count -and $allowSelf) { return }
+  if ($path.Count -and ($path[-1].kind -in @('property', 'wildcard', 'attribute', 'legacy') -or
+      ($path[-1].kind -eq 'text' -and $projection -eq 'value'))) { return }
+  throw 'expected named member'
 }
 
 function _parse_index_or_legacy_filter {
@@ -928,7 +931,7 @@ function _parse_index_or_legacy_filter {
     _parser_expect $p '='
     $value = _parse_scalar $p
     _parser_expect $p ']'
-    return @{ kind = 'filter'; predicate = @{ kind = 'compare'; path = @(@{ kind = 'property'; name = $name }); operator = '='; value = $value } }
+    return @{ kind = 'filter'; legacy = $true; predicate = @{ kind = 'compare'; path = @(@{ kind = 'legacy'; name = $name }); operator = '='; value = $value } }
   }
   $digits = _parser_read_while $p '[0-9]'
   if (-not $digits) { throw "invalid index" }
@@ -942,6 +945,23 @@ function _parse_operator {
     if (_parser_consume $p $operator) { return $operator }
   }
   return ''
+}
+
+function _parse_attribute_name {
+  # A URI de um atributo expandido pode incluir pontos e barras.
+  param($p)
+  if (-not (_parser_consume $p '{')) {
+    $name = _parse_name $p
+    if ($name -match '[{}]') { throw 'invalid attribute' }
+    return $name
+  }
+  $start = $p.cursor - 1
+  $end = $p.source.IndexOf('}', $p.cursor)
+  if ($end -le $p.cursor -or $p.source.Substring($p.cursor, $end - $p.cursor).Contains('{')) { throw 'invalid namespace' }
+  $p.cursor = $end + 1
+  $local = _parser_read_while $p '[A-Za-z0-9_\-]'
+  if (-not $local -or $p.cursor - $start -gt $script:QUERY_MAX_LITERAL_LENGTH) { throw 'invalid attribute' }
+  return $p.source.Substring($start, $p.cursor - $start)
 }
 
 function _parse_name {
@@ -1015,18 +1035,24 @@ function _apply_step {
   $result = New-Object System.Collections.ArrayList
   foreach ($node in @($nodes)) {
     _visit $state
-    switch ($step.kind) {
-      'property' { foreach ($v in @(_select_property $node $step.name)) { [void]$result.Add($v) } }
-      'attribute' { $v = _select_attribute $node $step.name; if ($null -ne $v) { [void]$result.Add($v) } }
-      'text' { $v = _select_text $node; if ($null -ne $v) { [void]$result.Add($v) } }
+    $kind = $step.kind
+    if ($kind -eq 'legacy') { $kind = if ($node -is [Xml.XmlElement]) { 'attribute' } else { 'property' } }
+    switch ($kind) {
+      'property' { foreach ($v in @(_select_property $node $step.name $state)) { [void]$result.Add($v) } }
+      'attribute' { $v = _select_attribute $node $step.name $state; if ($null -ne $v) { [void]$result.Add($v) } }
+      'text' { $v = _select_text $node $state; if ($null -ne $v) { [void]$result.Add($v) } }
       'index' { if ($node -is [System.Collections.IList] -and $step.index -lt $node.Count) { [void]$result.Add($node[$step.index]) } }
-      'wildcard' { foreach ($v in @(_select_children $node)) { [void]$result.Add($v) } }
+      'wildcard' { foreach ($v in @(_select_children $node $state)) { [void]$result.Add($v) } }
       'filter' {
-        $candidates = @($node)
-        if ($node -is [Collections.IList] -or $node -is [System.Xml.XmlNode]) { $candidates = @(_select_children $node) }
+        # O elemento selecionado já é o candidato. Apenas listas expandem seus itens.
+        $candidates = ,$node
+        if ($node -is [Collections.IList]) { $candidates = @(_select_children $node $state) }
         foreach ($candidate in $candidates) {
           if ($step.projection) { _project_members $candidate $step $state $result }
-          elseif (_matches_predicate $candidate $step.predicate $state) { [void]$result.Add($candidate) }
+          elseif (_matches_predicate $candidate $step.predicate $state) {
+            [void]$result.Add($candidate)
+            if ($step.legacy -and $candidate -is [Xml.XmlElement]) { return @($result) }
+          }
         }
       }
       'recursive' { foreach ($v in @(_select_recursive $node $step.target $state 0)) { [void]$result.Add($v) } }
@@ -1045,7 +1071,7 @@ function _matches_predicate {
     }
     return $false
   }
-  $values = @($node)
+  $values = ,$node
   foreach ($step in $predicate.path) { $values = @(_apply_step $values $step $state) }
   if ($predicate.kind -eq 'exists') { return ($values.Count -gt 0) }
   foreach ($value in $values) {
@@ -1056,6 +1082,7 @@ function _matches_predicate {
 
 function _member_matches {
   param($value, $predicate, $state)
+  if ($value -is [Xml.XmlElement]) { $value = _select_text $value $state }
   if ($predicate.kind -eq 'literal') { return ($value -is [string] -and $value.Contains($predicate.term)) }
   if ($predicate.kind -eq 'token') {
     if ($predicate.byName) { return [StringComparer]::Ordinal.Equals($value, $predicate.term) }
@@ -1066,14 +1093,22 @@ function _member_matches {
 
 function _select_members {
   param($node, $path, $state)
-  $parents = @($node)
+  $parents = ,$node
   for ($i = 0; $i -lt $path.Count - 1; $i++) { $parents = @(_apply_step $parents $path[$i] $state) }
-  $last = $path[-1]
+  $last = if ($path.Count) { $path[-1] } else { @{ kind = 'self' } }
   $seen = [Collections.Generic.HashSet[object]]::new()
   $count = 0
   foreach ($parent in $parents) {
     _visit $state
     if ($null -eq $parent -or -not $seen.Add($parent)) { continue }
+    if ($parent -is [Xml.XmlElement]) {
+      foreach ($member in (_xml_members $parent $last $state)) {
+        if (++$count -gt $script:QUERY_MAX_RESULTS) { throw 'result limit' }
+        $member
+      }
+      continue
+    }
+    if ($last.kind -notin @('property', 'wildcard', 'legacy')) { continue }
     $dictionary = $parent -is [Collections.IDictionary]
     if ($dictionary) { $keys = $parent.psbase.Keys }
     elseif ($parent -is [pscustomobject] -and -not [object]::ReferenceEquals($parent, $script:__DSL_NULL)) {
@@ -1089,7 +1124,7 @@ function _select_members {
         $name = $key.Name
       }
       if ($name -cin @('__proto__', 'prototype', 'constructor')) { continue }
-      if ($last.kind -eq 'property' -and -not [StringComparer]::Ordinal.Equals($name, $last.name)) { continue }
+      if ($last.kind -ne 'wildcard' -and -not [StringComparer]::Ordinal.Equals($name, $last.name)) { continue }
       if (++$count -gt $script:QUERY_MAX_RESULTS) { throw 'result limit' }
       @{ parent = $parent; key = $key; name = $name; dictionary = $dictionary }
     }
@@ -1103,7 +1138,11 @@ function _project_members {
     if ($predicate.byName -and -not (_member_matches $member.name $predicate $state)) { continue }
     $compareValue = -not $predicate.byName -and $predicate.kind -ne 'exists'
     if ($compareValue -or $step.projection -eq 'value') {
-      if ($member.dictionary) { $value = $member.parent[$member.key] }
+      if ($member.xml) {
+        $value = $member.value
+        if ($value -is [Xml.XmlElement]) { $value = _select_text $value $state }
+      }
+      elseif ($member.dictionary) { $value = $member.parent[$member.key] }
       else { $value = $member.key.Value }
       if ($compareValue -and -not (_member_matches $value $predicate $state)) { continue }
       if ($null -eq $value) { $value = $script:__DSL_NULL }
@@ -1140,6 +1179,10 @@ function _matches_token {
 
 function _compare_scalar {
   param($actual, [string]$operator, $expected)
+  if ($actual -is [string] -or $expected -is [string]) {
+    $equal = $actual -is [string] -and $expected -is [string] -and [StringComparer]::Ordinal.Equals($actual, $expected)
+    return (($operator -eq '=' -and $equal) -or ($operator -eq '!=' -and -not $equal))
+  }
   $a = _normalize_scalar $actual
   if ($operator -eq '=') { return ($a -eq $expected) }
   if ($operator -eq '!=') { return ($a -ne $expected) }
@@ -1169,19 +1212,13 @@ function _select_property {
   <# .SYNOPSIS
   Seleciona uma propriedade própria, chave de metadados ou filho XML pelo nome.
   #>
-  param($node, [string]$name)
+  param($node, [string]$name, $state)
+  if ($node -is [Xml.XmlNode]) { return _xml_children $node $state $name }
   if ($name -in @('__proto__', 'prototype', 'constructor')) { return @() }
   if ($node -is [Collections.IDictionary]) {
     if (-not $node.psbase.Contains($name)) { return @() }
     if ($null -eq $node[$name]) { return @(,$script:__DSL_NULL) }
     return @(,$node[$name])
-  }
-  if ($node -is [System.Xml.XmlNode]) {
-    $items = @()
-    foreach ($child in @($node.ChildNodes)) {
-      if ($child.NodeType -eq [System.Xml.XmlNodeType]::Element -and ($child.LocalName -eq $name -or $child.Name -eq $name -or (_xml_expanded_name $child) -eq $name)) { $items += $child }
-    }
-    return $items
   }
   try {
     $prop = $node.PSObject.Properties[$name]
@@ -1193,18 +1230,65 @@ function _select_property {
   return @()
 }
 
+function _xml_children {
+  # Acesso ao DOM nativo mesmo se houver filhos chamados ChildNodes ou LocalName.
+  param($node, $state, $name)
+  foreach ($child in $node.psbase.ChildNodes) {
+    _visit $state
+    if ($child -isnot [Xml.XmlElement]) { continue }
+    if ($null -eq $name -or [StringComparer]::Ordinal.Equals($child.psbase.LocalName, $name) -or
+        [StringComparer]::Ordinal.Equals((_xml_expanded_name $child), $name)) { ,$child }
+  }
+}
+
+function _xml_members {
+  # O nome expandido identifica o membro. Texto não tem nome.
+  param($node, $last, $state)
+  if ($last.kind -in @('attribute', 'legacy')) {
+    $value = _select_attribute $node $last.name $state
+    if ($null -ne $value) { @{ xml = $true; name = $last.name; value = $value } }
+  } elseif ($last.kind -eq 'text') {
+    @{ xml = $true; name = $null; value = (_select_text $node $state) }
+  } elseif ($last.kind -eq 'self') {
+    @{ xml = $true; name = (_xml_expanded_name $node); value = $node }
+  } else {
+    foreach ($child in @(_xml_children $node $state $last.name)) {
+      @{ xml = $true; name = (_xml_expanded_name $child); value = $child }
+    }
+  }
+}
+
 function _select_attribute {
-  param($node, [string]$name)
-  if ($node -isnot [System.Xml.XmlNode] -or -not $node.Attributes) { return $null }
-  foreach ($attr in @($node.Attributes)) {
-    if ($attr.LocalName -eq $name -or $attr.Name -eq $name -or (_xml_expanded_name $attr) -eq $name) { return $attr.Value }
+  param($node, [string]$name, $state)
+  if ($node -isnot [Xml.XmlElement]) { return $null }
+  foreach ($attr in $node.psbase.Attributes) {
+    _visit $state
+    if ($attr.psbase.NamespaceURI -ceq 'http://www.w3.org/2000/xmlns/') { continue }
+    if ([StringComparer]::Ordinal.Equals((_xml_expanded_name $attr), $name)) { return $attr.psbase.Value }
   }
   return $null
 }
 
+function _append_xml_text {
+  # Percorre o conteúdo misto na ordem do documento dentro dos orçamentos da consulta.
+  param($node, $state, $buffer, [int]$depth)
+  if ($depth -gt $script:QUERY_MAX_RECURSIVE_DEPTH) { throw 'recursive limit' }
+  foreach ($child in $node.psbase.ChildNodes) {
+    _visit $state
+    if ($child -is [Xml.XmlElement]) { _append_xml_text $child $state $buffer ($depth + 1) }
+    elseif ($child.psbase.NodeType -in @('Text', 'CDATA', 'Whitespace', 'SignificantWhitespace')) {
+      [void]$buffer.Append($child.psbase.Value)
+    }
+  }
+}
+
 function _select_text {
-  param($node)
-  if ($node -is [System.Xml.XmlNode]) { return $node.InnerText }
+  param($node, $state)
+  if ($node -is [Xml.XmlNode]) {
+    $buffer = [Text.StringBuilder]::new()
+    _append_xml_text $node $state $buffer 0
+    return $buffer.ToString()
+  }
   if ($node -is [string] -or $node -is [ValueType]) { return [string]$node }
   return $null
 }
@@ -1213,7 +1297,7 @@ function _select_children {
   <# .SYNOPSIS
   Enumera os filhos observáveis na ordem do contêiner para wildcard e recursão.
   #>
-  param($node)
+  param($node, $state)
   if ($null -eq $node -or $node -is [string] -or $node -is [ValueType] -or (_is_dsl_null $node)) { return @() }
   if ($node -is [Collections.IDictionary]) {
     foreach ($entry in $node.psbase.GetEnumerator()) {
@@ -1223,7 +1307,7 @@ function _select_children {
     }
     return
   }
-  if ($node -is [System.Xml.XmlNode]) { return @($node.ChildNodes | Where-Object { $_.NodeType -eq [System.Xml.XmlNodeType]::Element }) }
+  if ($node -is [Xml.XmlNode]) { return _xml_children $node $state }
   if ($node -is [System.Collections.IEnumerable] -and $node -isnot [string] -and $node -isnot [System.Management.Automation.PSCustomObject]) { return @($node) }
   $items = @()
   try {
@@ -1240,7 +1324,7 @@ function _select_recursive {
   param($node, $target, $state, [int]$depth)
   if ($depth -gt $script:QUERY_MAX_RECURSIVE_DEPTH) { throw "recursive limit" }
   $items = @(_apply_step (,$node) $target $state)
-  foreach ($child in @(_select_children $node)) { $items += @(_select_recursive $child $target $state ($depth + 1)) }
+  foreach ($child in @(_select_children $node $state)) { $items += @(_select_recursive $child $target $state ($depth + 1)) }
   return $items
 }
 
@@ -1252,7 +1336,7 @@ function _visit {
 
 function _dedupe {
   param($values)
-  $seen = @{}; $result = @()
+  $seen = [Collections.Hashtable]::new(); $result = @()
   foreach ($value in @($values)) {
     $key = if ($null -eq $value -or (_is_dsl_null $value)) { "null" } elseif ($value -is [string] -or $value -is [ValueType]) { "$($value.GetType().FullName):$value" } else { [Runtime.CompilerServices.RuntimeHelpers]::GetHashCode($value) }
     if (-not $seen.ContainsKey($key)) { $seen[$key] = $true; $result += ,$value }
@@ -1281,7 +1365,7 @@ function _copy_result_value {
   _visit $state
   if ($depth -gt $script:QUERY_MAX_RECURSIVE_DEPTH) { throw 'result depth limit' }
   if ($null -eq $value -or (_is_dsl_null $value)) { return $null }
-  if ($value -is [System.Xml.XmlNode]) { return $value.psbase.InnerText }
+  if ($value -is [System.Xml.XmlNode]) { return _select_text $value $state }
   if ($value -is [string] -or $value -is [decimal] -or $value -is [System.Numerics.BigInteger] -or $value -is [datetime] -or ($value -is [ValueType] -and $value.psobject.BaseObject.GetType().IsPrimitive)) {
     return $value.psobject.BaseObject
   }
@@ -1314,8 +1398,8 @@ function _is_dsl_null {
 
 function _xml_expanded_name {
   param($node)
-  if ($node.NamespaceURI) { return "{$($node.NamespaceURI)}$($node.LocalName)" }
-  return $node.Name
+  if ($node.psbase.NamespaceURI) { return '{' + $node.psbase.NamespaceURI + '}' + $node.psbase.LocalName }
+  return $node.psbase.LocalName
 }
 
 # =========================
