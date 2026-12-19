@@ -90,3 +90,9 @@ jobs:
         run: node tests/conformance/rust_node.mjs
       - name: Compile and exercise C and C++ consumers
         run: python -I -B tests/conformance/rust_clients.py
+      - name: Test static process adapter
+        run: cargo test --locked --manifest-path src/rust/bindings/process/Cargo.toml
+      - name: Build static process adapter
+        run: cargo build --locked --manifest-path src/rust/bindings/process/Cargo.toml
+      - name: Test C and C++ process consumers
+        run: python -I -B tests/conformance/rust_process.py

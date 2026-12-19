@@ -61,4 +61,7 @@ assert.deepEqual(rust.steps.map(s => s.run).filter(Boolean), [
   'npm ci --prefix src/rust/bindings/node --ignore-scripts --no-audit --no-fund',
   'node tests/conformance/rust_node.mjs',
   'python -I -B tests/conformance/rust_clients.py',
+  'cargo test --locked --manifest-path src/rust/bindings/process/Cargo.toml',
+  'cargo build --locked --manifest-path src/rust/bindings/process/Cargo.toml',
+  'python -I -B tests/conformance/rust_process.py',
 ]);

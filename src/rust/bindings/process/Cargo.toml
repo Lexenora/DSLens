@@ -1,0 +1,14 @@
+# Origem: https://github.com/Lexenora/DSLens | Autor: JeanCarloEM | MPL-2.0 https://mozilla.org/MPL/2.0/
+[package]
+name = "dslens-process"
+version = "0.0.1"
+edition = "2024"
+license = "MPL-2.0"
+publish = false
+
+[lib]
+crate-type = ["staticlib"]
+
+[dependencies]
+ring = "0.17.14"
+serde_json = { version = "1.0.157", features = ["preserve_order"] }
