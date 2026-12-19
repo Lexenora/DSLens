@@ -29,7 +29,7 @@ async function readBody(request) {
 
 // Esta função é enviada como módulo à página e executada pelo navegador.
 async function browserCases(origin) {
-  const { resolveParserExpression } = await import('/browser.js');
+  const { resolveParserExpression, resolveDslData } = await import('/browser.js');
   const run = (request, path, options) =>
     resolveParserExpression('${"' + origin + '/data";request=' + JSON.stringify(request) + '}' + path, options);
   const values = [];
@@ -39,6 +39,25 @@ async function browserCases(origin) {
   values.push(await run({
     method: 'HEAD', headers: { 'X-Key': { env: 'KEY' } }, body: { encoding: 'json', value: { id: 7 } },
   }, '.status', { env: { KEY: 'fixture' } }));
+  // A identificação de XML precisa aceitar elementos nativos inclusive de outro realm.
+  const frame = document.body.appendChild(document.createElement('iframe'));
+  try {
+    for (const realm of [window, frame.contentWindow]) {
+      const root = new realm.DOMParser().parseFromString(
+        '<r><item id="a">luz</item></r>', 'application/xml',
+      ).documentElement;
+      values.push(resolveDslData(root, '.item.@id'), resolveDslData(root, '.item.text()'));
+    }
+    let calls = 0;
+    const fake = {
+      nodeType: 1, tagName: 'campo',
+      get childNodes() { calls++; return []; },
+      getAttribute() { calls++; return 'acesso'; },
+    };
+    values.push(resolveDslData(fake, '.tagName'), resolveDslData(fake, '.@id'), calls);
+  } finally {
+    frame.remove();
+  }
   return values;
 }
 
@@ -98,7 +117,9 @@ try {
     '--headless', '--dump-dom', '--disable-extensions', '--disable-background-networking', '--no-first-run',
     '--disable-sync', '--no-proxy-server', '--user-data-dir=' + profile, pageOrigin,
   ], { timeout: 25000, windowsHide: true });
-  assert.deepEqual(JSON.parse(report), ['404', 'exposto', null, null, null, '204']);
+  assert.deepEqual(JSON.parse(report), [
+    '404', 'exposto', null, null, null, '204', 'a', 'luz', 'a', 'luz', 'campo', null, 0,
+  ]);
   assert.deepEqual(observations.map(([method]) => method), ['HEAD', 'HEAD', 'HEAD', 'HEAD', 'HEAD', 'OPTIONS', 'POST']);
   assert.deepEqual(observations.at(-1), ['POST', '/data', 'fixture', '{"id":7}']);
   console.log('BROWSER_HEAD_CORS_OK');

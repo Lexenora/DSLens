@@ -7,10 +7,7 @@ import { pathToFileURL } from 'node:url';
 export function verifyMapMemberNames(resolve) {
   let reads = 0;
   const props = Object.create({ herdado: 'x' });
-  Object.defineProperty(props, 'tag nome', {
-    enumerable: true,
-    get() { reads += 1; return 'valor'; },
-  });
+  props['tag nome'] = 'valor';
   const data = { items: [{ id: 1, props }] };
   const ids = (predicate) => resolve(data, 'all(.items[?(' + predicate + ')].id)');
   assert.equal(ids('literal(name(@.props[*]),"tag")'), '[1]');
@@ -21,8 +18,8 @@ export function verifyMapMemberNames(resolve) {
     enumerable: true,
     get() { reads += 1; return 1; },
   });
-  assert.equal(ids('token(name(@.props[*]),"nodeType")'), '[1]');
-  assert.equal(ids('token(name(@.props.nodeType),"nodeType")'), '[1]');
+  assert.equal(ids('token(name(@.props[*]),"nodeType")'), '[]');
+  assert.equal(ids('token(name(@.props.nodeType),"nodeType")'), '[]');
   assert.equal(reads, 0, 'seleção por nome leu o valor final');
   const collision = { nodeType: 1, childNodes: [], tagName: 'campo', getAttribute: 'dado' };
   assert.equal(resolve({ items: [{ props: collision }] }, 'count(.items[?(token(name(@.props[*]),"nodeType"))])'), '1');
@@ -89,20 +86,61 @@ export async function verifySelectorsV4(resolve) {
   for (const path of occurrences.invalid) assert.equal(resolve(observed, path), null, path);
   assert.equal(reads, 0, 'projeção inválida não pode ler os dados');
 
-  let valueReads = 0;
+  verifyOwnData(resolve);
+}
+
+/** Prova que a seleção, a comparação e a materialização não executam código do dado. */
+function verifyOwnData(resolve) {
+  let calls = 0;
+  function trap() { calls++; return 'sol'; }
   const members = {
-    get keep() { valueReads += 1; return 'sol'; },
-    get skip() { throw new Error('projeção leu membro sem correspondência'); },
+    keep: 'sol',
+    get skip() { return trap(); },
+    get nested() { trap(); return { keep: 'sol' }; },
+    method: trap,
+    toJSON: trap,
+    toString: trap,
+    [Symbol.toPrimitive]: trap,
   };
   const owner = { items: [{ members }] };
   const byName = 'all(.items[?(token(name(@.members[*]),"keep"))]';
   assert.equal(resolve(owner, byName + '->name)'), '["keep"]');
-  assert.equal(valueReads, 0, 'projeção de nome leu o valor');
   assert.equal(resolve(owner, byName + '->value)'), '["sol"]');
-  assert.equal(valueReads, 1, 'a projeção deve ler apenas a testemunha');
-  valueReads = 0;
   assert.equal(resolve(owner, 'all(.items[?(literal(@.members.keep,"sol"))]->value)'), '["sol"]');
-  assert.equal(valueReads, 1, 'valor já comparado foi lido novamente');
+  for (const path of ['.skip', '.nested.keep', '.method', '.toJSON', '.toString']) {
+    assert.equal(resolve(members, 'exists(' + path + ')'), 'false', path);
+  }
+  for (const predicate of ['@.members.skip', '@.members.nested.keep', '@.members="sol"',
+    'token(name(@.members[*]),"skip")', 'literal(@.members.skip,"sol")']) {
+    assert.equal(resolve(owner, 'count(.items[?(' + predicate + ')])'), '0', predicate);
+  }
+  assert.equal(resolve(owner, 'all(.items[?(@.members[*])]->name)'), '["keep"]');
+  assert.equal(resolve(owner, 'all(.items[?(literal(@.members[*],"sol"))]->value)'), '["sol"]');
+  assert.equal(resolve(owner, 'first(.items[0].members)'), '[object Object]');
+  assert.equal(resolve(owner, 'all(.items[0].members)'), '[{"keep":"sol"}]');
+  assert.equal(resolve(owner, 'all(..keep)'), '["sol"]');
+  const seq = ['lua'];
+  Object.defineProperty(seq, '1', { get: trap, enumerable: true });
+  Object.defineProperty(seq, Symbol.iterator, { get: trap });
+  Object.defineProperty(seq, 'map', { get: trap });
+  const proto = Object.create(Array.prototype);
+  Object.defineProperty(proto, '2', { get: trap });
+  Object.setPrototypeOf(seq, proto);
+  seq.length = 3;
+  assert.equal(resolve(seq, 'exists([1])'), 'false');
+  assert.equal(resolve(seq, 'exists([2])'), 'false');
+  assert.equal(resolve(seq, 'all([*])'), '["lua"]');
+  assert.equal(resolve({ seq }, 'all(.seq)'), '[["lua",null,null]]');
+  assert.equal(resolve([{ seq }], 'count([?(token(@.seq,"sol"))])'), '0');
+  const fake = { nodeType: 1, tagName: 'x', getAttribute: trap, get childNodes() { return trap(); } };
+  assert.equal(resolve(fake, '.tagName'), 'x');
+  assert.equal(resolve(fake, '.@id'), null);
+  assert.equal(resolve(fake, 'count([*])'), '2');
+  assert.equal(calls, 0, 'o percurso executou código do dado');
+  const cycle = {};
+  cycle.self = cycle;
+  assert.equal(resolve({ cycle }, 'all(.cycle)'), null);
+  assert.equal(resolve({ cycle }, 'count(.cycle)'), '1');
 }
 
 // A execução direta testa a fonte sem modificar os bundles versionados.
