@@ -13,6 +13,8 @@ type PipelineArgument = PipelineCall | {
     readonly kind: 'literal';
     readonly value: JsonValue;
 };
+/** Mesmas regras para chaves duplicadas, propriedades reservadas e limites. */
+export declare function parseOptionsObject(source: string): JsonValue;
 /** Analisa somente options.pipeline, sem invocar funções ou consultar o DOM. */
 export declare function parsePipeline(source: unknown): PipelineCall | null;
 export {};

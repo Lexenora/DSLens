@@ -37,6 +37,19 @@ class Parser {
     return root;
   }
 
+  parseObject(): JsonValue {
+    const value = this.literal(1);
+    this.space();
+    if (
+      this.cursor !== this.source.length ||
+      !value ||
+      typeof value !== 'object' ||
+      Array.isArray(value)
+    )
+      throw invalid;
+    return value;
+  }
+
   private space(): void {
     while (/[ \t\r\n]/.test(this.source.charAt(this.cursor)))
       this.cursor++;
@@ -137,6 +150,17 @@ class Parser {
     );
     if (!Number.isFinite(number)) throw invalid;
     return number;
+  }
+}
+
+/** Mesmas regras para chaves duplicadas, propriedades reservadas e limites. */
+export function parseOptionsObject(source: string): JsonValue {
+  if (!source.length || source.length > 16384) return null;
+  try {
+    return new Parser(source).parseObject();
+  } catch (reason) {
+    if (reason === invalid) return null;
+    throw reason;
   }
 }
 

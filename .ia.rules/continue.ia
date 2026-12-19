@@ -106,8 +106,8 @@ riscos=MutationObserver recursivo; processamento duplicado; race condition; layo
 arquivos_previstos=src/ts/plugin/*; package/dslens/*; scripts/build/*; scripts/test/*; tests/*; manifests/*; schemas/*; README.md; docs/*; RCF.md; .ia.rules/continue.ia; handoff.md.
 aceite=Fonte TypeScript e builds JavaScript/CSS independentes; all-in-one opcional; API automática/manual; conteúdo dinâmico; fallback seguro; integração FormulaKit opcional com ignore/fail e nomes exatos; nenhuma função `$` local; testes funcionais, pacote, browser e layout; documentação de uso; rastreabilidade sincronizada.
 vinculos=fonte sha256 886290367e54e01bfea3dbaa8b9b4a064548ab625bc8439c9e239c3a29b36ba1; depende de FT-20260809-001.
-1/4 Implementação do runtime [pendente]
-  1/4 Criar identificação, parsing de configuração e estado idempotente [pendente]
+1/4 Implementação do runtime [em andamento]
+  1/4 Criar identificação, parsing de configuração e estado idempotente [em andamento]
   2/4 Implementar varredura inicial, MutationObserver e chamada manual [pendente]
   3/4 Implementar resolução concorrente, cancelamento e erros fail-safe [pendente]
   4/4 Implementar renderização inline e customização de loader [pendente]
@@ -508,4 +508,4 @@ dependencias=FT-20261214005, FT-20261214006 para a qualificação inicial da CI.
 contexto=.ia.rules/state/contexts/FT-20261214001/FT-20261214009.md
 
 CONTINUIDADE=FT-20261214001 adendos 01 e 02, plano em .ia.rules/state/contexts/FT-20261214001/master.md. LocalWorker obrigatório. Push de incrementos seguros e validados em dev. Release patch por recurso validado e minor final após conclusão integral do DSLens. Encadeamento somente após publicação final comprovada.
-PROXIMO=FT-20261214006 e FT-20261214007 aceitas nos perfis locais, enviadas a dev em 7b1714b e fc5b24e. Qualificação global e releases pendentes. FT-20261214008 avançou até df3ce77 em dev. A CI 50482834403 passou nos dez perfis. FT-20260810-002 integrou descoberta em edb8d90. A confiança positiva e a distribuição seguem pendentes. Executar o parser independente da FT-20260809-002 pelo subcontexto 02. Integrar as pendências de procedência, plugin e Demos com as FTs de Rust e validação/portal conforme as dependências do plano.
+PROXIMO=FT-20261214006 e FT-20261214007 aceitas nos perfis locais, enviadas a dev em 7b1714b e fc5b24e. Qualificação global e releases pendentes. FT-20261214008 avançou até df3ce77 em dev. A CI 50482834403 passou nos dez perfis. FT-20260810-002 integrou descoberta em edb8d90. A confiança positiva e a distribuição seguem pendentes. A CI 50484195262 passou nos dez perfis. O parser da FT-20260809-002 foi integrado em 53a6c24. Seguir com host e configuração pelo subcontexto 02. Integrar as pendências de procedência, plugin e Demos com as FTs de Rust e validação/portal conforme as dependências do plano.

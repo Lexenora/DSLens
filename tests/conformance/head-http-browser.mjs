@@ -12,6 +12,11 @@ const bundle = await readFile('package/dslens/dist/javascript/browser.js');
 const minified = await readFile('package/dslens/dist/javascript/browser.min.js');
 const xmlVectors = await readFile('tests/conformance/selectors-v4-xml.json');
 const discovery = await readFile('package/dslens/dist/typescript/provenance/discovery.js');
+const hostModules = new Map([
+  ['/plugin/host.js', await readFile('package/dslens/dist/typescript/plugin/host.js')],
+  ['/plugin/pipeline.js', await readFile('package/dslens/dist/typescript/plugin/pipeline.js')],
+  ['/plugin/check.mjs', await readFile('tests/conformance/plugin-host-browser.mjs')],
+]);
 const observations = [];
 let pageOrigin;
 let report;
@@ -112,6 +117,8 @@ async function browserCases(origin) {
     const aborted = await discoverHistory({ ...options, signal: AbortSignal.abort() },
       async () => { requests.push('unexpected'); });
     values.push(result, aborted, requests);
+    const { verifyHosts } = await import('/plugin/check.mjs');
+    values.push(verifyHosts(frame.contentWindow));
     let calls = 0;
     const fake = {
       nodeType: 1, tagName: 'campo',
@@ -142,6 +149,10 @@ const endpoint = createServer(async (request, response) => {
 
 const api = await listen(endpoint);
 const site = createServer(async (request, response) => {
+  if (hostModules.has(request.url)) {
+    response.writeHead(200, { 'content-type': 'text/javascript' }).end(hostModules.get(request.url));
+    return;
+  }
   switch (request.url) {
     case '/discovery.js':
       response.writeHead(200, { 'content-type': 'text/javascript' }).end(discovery);
@@ -195,13 +206,14 @@ try {
     { state: 'discovered-unvalidated', code: 'TRUST_ANCHOR_REQUIRED' },
     { state: 'unavailable', code: 'CANCELLED' },
     [['https://example.invalid/history', 'omit', 'error', 'no-store']],
-    'campo', null, 0,
+    'HOSTS_OK', 'campo', null, 0,
   ]);
   assert.deepEqual(observations.map(([method]) => method), ['HEAD', 'HEAD', 'HEAD', 'HEAD', 'HEAD', 'OPTIONS', 'POST']);
   assert.deepEqual(observations.at(-1), ['POST', '/data', 'fixture', '{"id":7}']);
   console.log('BROWSER_HEAD_CORS_OK');
   console.log('BROWSER_XML_DOM_OK');
   console.log('BROWSER_DISCOVERY_OK');
+  console.log('BROWSER_PLUGIN_HOST_OK');
 } finally {
   for (const server of [site, endpoint]) {
     server.closeAllConnections();
