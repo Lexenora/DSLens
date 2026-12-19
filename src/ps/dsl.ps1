@@ -1430,17 +1430,18 @@ function _materialize {
   if ($mode -eq 'all' -or ($mode -ne 'first' -and $values.Count -gt 1)) {
     $items = [Collections.Generic.List[object]]::new()
     foreach ($value in $values) {
-      $items.Add((_copy_result_value $value $state 1))
+      $items.Add((_copy_result_value $value $state 1 $true))
     }
     return (ConvertTo-Json -Compress -Depth 32 -InputObject $items.ToArray())
   }
   if ($values.Count -eq 0 -or $null -eq $values[0] -or (_is_dsl_null $values[0])) { return $null }
   if ($values[0] -is [Collections.IDictionary]) { return $values[0].psobject.BaseObject.GetType().FullName }
-  return [string](_copy_result_value $values[0] $state 0)
+  return [string](_copy_result_value $values[0] $state 0 $false)
 }
 
 function _copy_result_value {
-  param($value, $state, [int]$depth)
+  # O formato pertence à consulta inteira, inclusive aos campos aninhados.
+  param($value, $state, [int]$depth, [bool]$asJson)
   _visit $state
   if ($depth -gt $script:QUERY_MAX_RECURSIVE_DEPTH) { throw 'result depth limit' }
   if ($null -eq $value -or (_is_dsl_null $value)) { return $null }
@@ -1450,27 +1451,28 @@ function _copy_result_value {
   }
   if ($value -is [array] -or $value -is [Collections.ArrayList]) {
     $items = [Collections.Generic.List[object]]::new()
-    foreach ($child in $value) { $items.Add((_copy_result_value $child $state ($depth + 1))) }
+    foreach ($child in $value) { $items.Add((_copy_result_value $child $state ($depth + 1) $asJson)) }
     return ,$items.ToArray()
   }
   if ($value -is [Collections.IDictionary]) {
     # Ordenar só a cópia para JSON. A seleção preserva a ordem de visita.
-    $map = [Collections.Generic.SortedDictionary[string,object]]::new([StringComparer]::Ordinal)
+    if ($asJson) { $map = [Collections.Generic.SortedDictionary[string,object]]::new([StringComparer]::Ordinal) }
+    else { $map = [Collections.Specialized.OrderedDictionary]::new([StringComparer]::Ordinal) }
     foreach ($entry in $value.psbase.GetEnumerator()) {
       if ($entry.Key -isnot [string] -or $entry.Key -cin @('__proto__', 'prototype', 'constructor')) { continue }
-      $map.Add($entry.Key, (_copy_result_value $entry.Value $state ($depth + 1)))
+      $map.Add($entry.Key, (_copy_result_value $entry.Value $state ($depth + 1) $asJson))
     }
     return ,$map
   }
   if ($value.psobject.BaseObject -isnot [System.Management.Automation.PSCustomObject]) { throw 'unsupported result type' }
   # O modo textual legado mantém a representação original do objeto.
-  if ($depth -eq 0) { $fields = [ordered]@{} }
+  if (-not $asJson) { $fields = [ordered]@{} }
   else { $fields = [Collections.Generic.SortedDictionary[string,object]]::new([StringComparer]::Ordinal) }
   foreach ($property in $value.psobject.Properties) {
     if (-not (_is_own_data_property $property) -or $property.Name -cin @('__proto__', 'prototype', 'constructor')) { continue }
-    $fields.Add($property.Name, (_copy_result_value $property.Value $state ($depth + 1)))
+    $fields.Add($property.Name, (_copy_result_value $property.Value $state ($depth + 1) $asJson))
   }
-  if ($depth -eq 0) { return [pscustomobject]$fields }
+  if (-not $asJson) { return [pscustomobject]$fields }
   return ,$fields
 }
 

@@ -118,6 +118,14 @@ if ((resolveDslData $rows 'all(.items[0].meta[*])') -cne '[0,1]') { $failures.Ad
 if (($nestedMap.psbase.Keys -join ',') -cne 'z,a' -or $reads.Count) { $failures.Add('efeito na copia de dados') }
 $legacy = [pscustomobject]@{ z = 'fim'; a = 'inicio' }
 if ((resolveDslData @{ row = $legacy } 'first(.row)') -cne [string]$legacy) { $failures.Add('ordem de first') }
+$nestedLegacy = [pscustomobject]@{ z = 'fim'; nested = $legacy; meta = $nestedMap; list = @(1, 2) }
+foreach ($query in @('first(.row)', '.row')) {
+  if ((resolveDslData @{ row = $nestedLegacy } $query) -cne [string]$nestedLegacy) {
+    $failures.Add("texto de objeto aninhado em $query")
+  }
+}
+$nestedJson = '[{"list":[1,2],"meta":{"a":1,"z":0},"nested":{"a":"inicio","z":"fim"},"z":"fim"}]'
+if ((resolveDslData @{ row = $nestedLegacy } 'all(.row)') -cne $nestedJson) { $failures.Add('ordem JSON aninhado') }
 $deep = [pscustomobject]@{ leaf = 1 }
 foreach ($i in 1..40) { $deep = [pscustomobject]@{ child = $deep } }
 $deepData = [pscustomobject]@{ root = $deep }
