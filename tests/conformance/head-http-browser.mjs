@@ -11,6 +11,7 @@ if (!browser) throw new Error('Configure DSLENS_BROWSER_EXECUTABLE com um navega
 const bundle = await readFile('package/dslens/dist/javascript/browser.js');
 const minified = await readFile('package/dslens/dist/javascript/browser.min.js');
 const xmlVectors = await readFile('tests/conformance/selectors-v4-xml.json');
+const discovery = await readFile('package/dslens/dist/typescript/provenance/discovery.js');
 const observations = [];
 let pageOrigin;
 let report;
@@ -96,6 +97,21 @@ async function browserCases(origin) {
       if (reads) failures.push(['acessos ao dado', reads]);
     }
     values.push(failures);
+
+    // Listas de outro contexto DOM não dependem do protótipo da página.
+    const { discoverHistory } = await import('/discovery.js');
+    const source = 'https://example.invalid/history';
+    const sources = frame.contentWindow.Array.of(source);
+    const requests = [];
+    sources[Symbol.iterator] = function* () { yield 'http://unexpected.invalid'; };
+    const options = { sources, maxBytes: 32, timeoutMs: 3000 };
+    const result = await discoverHistory(options, async (url, init) => {
+      requests.push([url, init.credentials, init.redirect, init.cache]);
+      return new Response('{"trusted":true}');
+    });
+    const aborted = await discoverHistory({ ...options, signal: AbortSignal.abort() },
+      async () => { requests.push('unexpected'); });
+    values.push(result, aborted, requests);
     let calls = 0;
     const fake = {
       nodeType: 1, tagName: 'campo',
@@ -127,6 +143,9 @@ const endpoint = createServer(async (request, response) => {
 const api = await listen(endpoint);
 const site = createServer(async (request, response) => {
   switch (request.url) {
+    case '/discovery.js':
+      response.writeHead(200, { 'content-type': 'text/javascript' }).end(discovery);
+      break;
     case '/xml.json':
       response.writeHead(200, { 'content-type': 'application/json' }).end(xmlVectors);
       break;
@@ -172,12 +191,17 @@ try {
     '--disable-sync', '--no-proxy-server', '--user-data-dir=' + profile, pageOrigin,
   ], { timeout: 25000, windowsHide: true });
   assert.deepEqual(JSON.parse(report), [
-    '404', 'exposto', null, null, null, '204', 'a', 'luz', 'a', 'luz', [], 'campo', null, 0,
+    '404', 'exposto', null, null, null, '204', 'a', 'luz', 'a', 'luz', [],
+    { state: 'discovered-unvalidated', code: 'TRUST_ANCHOR_REQUIRED' },
+    { state: 'unavailable', code: 'CANCELLED' },
+    [['https://example.invalid/history', 'omit', 'error', 'no-store']],
+    'campo', null, 0,
   ]);
   assert.deepEqual(observations.map(([method]) => method), ['HEAD', 'HEAD', 'HEAD', 'HEAD', 'HEAD', 'OPTIONS', 'POST']);
   assert.deepEqual(observations.at(-1), ['POST', '/data', 'fixture', '{"id":7}']);
   console.log('BROWSER_HEAD_CORS_OK');
   console.log('BROWSER_XML_DOM_OK');
+  console.log('BROWSER_DISCOVERY_OK');
 } finally {
   for (const server of [site, endpoint]) {
     server.closeAllConnections();

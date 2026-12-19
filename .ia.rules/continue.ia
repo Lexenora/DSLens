@@ -31,7 +31,8 @@ validacao_degradada=agent:rcf permanece bloqueado somente pela dívida preexiste
 evidencia_externa=FormulaKit 0.1.0 observado no commit dd9bb97b38e109a8395c73c0d29baf92925ad677; provenance/keys/v1.json retorna 404; Pages informa built em www, mas https://dslens.jcem.pro/ retorna 404 e o workflow pages.yml não está no branch padrão.
 autorizacao_codigo=pendente de nova autorização humana explícita após este marco normativo commitado.
 
-FT-20260810-002|nome=Procedência criptográfica do FormulaKit|classe=implementacao_codigo|escopo=Técnico|prioridade=alta|status=pendente|inicio=2026-08-10T01:27:23-03:00
+FT-20260810-002|nome=Procedência criptográfica do FormulaKit|classe=implementacao_codigo|escopo=Técnico|prioridade=alta|status=em_andamento|inicio=2026-08-10T01:27:23-03:00
+autorizacao_codigo=FT-20261214001, adendo 02. Continuidade integral do DSLens em dev com LocalWorker. A validação positiva depende de material público compatível e de uma âncora independente.
 objetivo=Implementar descoberta, validação, cache e estado anti-downgrade de procedência do FormulaKit, bloqueando aceitação/execução até cadeia, assinatura e hash válidos.
 nao_escopo=Gerar trust anchor, chave privada, assinatura ou documento de histórico do FormulaKit; aceitar HTTPS/GitHub/npm/manifesto global como prova isolada; publicar segredo.
 dependencias=FT-20260810-001 concluída e validada; autorização humana explícita posterior ao marco normativo; documento FormulaKitKeyHistory/v1 e trust anchor pública configurada por canal independente para validação positiva.
@@ -42,8 +43,8 @@ aceite=Infraestrutura fail-closed e testável cobre schema, assinaturas, cadeia 
   1/3 Implementar schemas/canonicalização/assinaturas [pendente]
   2/3 Implementar continuidade, rotação, revogação e vigência [pendente]
   3/3 Implementar release, artefato e hash [pendente]
-2/3 Obtenção e estado [pendente]
-  1/3 Implementar HTTPS/timeout/fontes alternativas [pendente]
+2/3 Obtenção e estado [em andamento]
+  1/3 Implementar HTTPS/timeout/fontes alternativas [em andamento]
   2/3 Implementar cache validado e divergência [pendente]
   3/3 Implementar mínimos confiados e anti-downgrade [pendente]
 3/3 Testes e integração [pendente]
@@ -506,4 +507,4 @@ dependencias=FT-20261214005, FT-20261214006 para a qualificação inicial da CI.
 contexto=.ia.rules/state/contexts/FT-20261214001/FT-20261214009.md
 
 CONTINUIDADE=FT-20261214001 adendos 01 e 02, plano em .ia.rules/state/contexts/FT-20261214001/master.md. LocalWorker obrigatório. Push de incrementos seguros e validados em dev. Release patch por recurso validado e minor final após conclusão integral do DSLens. Encadeamento somente após publicação final comprovada.
-PROXIMO=FT-20261214006 e FT-20261214007 aceitas nos perfis locais, enviadas a dev em 7b1714b e fc5b24e. Qualificação global e releases pendentes. Retomar FT-20261214008 pelo último checkpoint do contexto. Integrar as pendências de procedência, plugin e Demos com as FTs de Rust e validação/portal conforme as dependências do plano.
+PROXIMO=FT-20261214006 e FT-20261214007 aceitas nos perfis locais, enviadas a dev em 7b1714b e fc5b24e. Qualificação global e releases pendentes. FT-20261214008 avançou até df3ce77 em dev. Manter a distribuição pendente e executar FT-20260810-002 pelo subcontexto 03. Integrar as pendências de procedência, plugin e Demos com as FTs de Rust e validação/portal conforme as dependências do plano.

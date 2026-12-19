@@ -10,7 +10,7 @@
 - evidência FormulaKit: repositório público canônico `jcempro/FormulaKit`, versão declarada `0.1.0`, commit `dd9bb97b38e109a8395c73c0d29baf92925ad677`; raiz exporta 11 namespaces e nomes públicos documentados em `docs/API.md`; `globalThis.FormulaKit.manifests` é descoberta de assinaturas estruturais, não prova criptográfica de autoria.
 - lacuna declarada: em 2026-08-10 o path `provenance/keys/v1.json` ainda retorna 404 e nenhuma origem independente da trust anchor foi definida; a norma deve exigir configuração/recuperação explícita e a implementação futura não pode converter essa ausência em confiança.
 - aceite global: cadeia fonte real → HTML/configuração real → plugin/parser distribuído real → resultado exibido; FormulaKit só é aceito após cadeia+assinatura+hash; nenhuma função local equivalente; nenhuma regressão ou publicação implícita.
-- estado: marco normativo concluído e validado de forma focada; código bloqueado até nova autorização humana explícita pós-norma.
+- estado: marco normativo concluído e validado de forma focada; código autorizado pelo adendo 02 da FT-20261214001 para continuidade integral do DSLens. A descoberta está em andamento no subcontexto 03.
 
 ## Subcontextos
 
@@ -29,4 +29,4 @@ Conclusão local não conclui o objetivo global. Alteração de contrato atualiz
 - cobertura: 16/16 conceitos exigidos, sem catálogo ou implementação `$` local e com uma única seção normativa de funções;
 - rastreabilidade: sentenças materiais novas vinculadas às FTs de código responsáveis;
 - degradações preexistentes: `agent:rcf` bloqueado apenas por `docs/rcf/distribution.md:5`; wrapper em `TSCONFIG_AUSENTE`; runner direto bloqueado pela referência antiga a `npm-release.yml`;
-- próximo portão: autorização humana explícita para procedência → plugin → site/Demos.
+- próximo portão: concluir os controles de procedência no DSLens, preservando o bloqueio de confiança sem material verificável. Seguir com plugin e site/Demos na ordem do plano.
