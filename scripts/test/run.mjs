@@ -125,6 +125,7 @@ try {
     }
   });
 
+  run('browser-min-parity', process.execPath, ['tests/conformance/browser-min.mjs']);
   await stage('client-size-budget', async () => {
     const bytes = (
       await stat('package/dslens/dist/javascript/browser.min.js')

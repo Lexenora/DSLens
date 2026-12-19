@@ -85,6 +85,17 @@ await build({
   platform: 'browser',
   target: ecmascript.target.toLowerCase(),
   minify: true,
+  // Apenas campos internos do parser, da AST e dos limites. Os nomes da API,
+  // do DOM e das opções de transporte devem permanecer estáveis.
+  mangleProps: new RegExp('^(' + [
+    'cursor', 'filters', 'source', 'parsePath', 'parseStep', 'parseRecursiveTarget',
+    'parseFilter', 'parsePredicate', 'parsePredicatePath', 'parseTextPredicate',
+    'parseTextOperand', 'parseIndexOrLegacyFilter', 'parseScalar', 'parseOperator',
+    'parseName', 'parseQuoted', 'parseString', 'readWhile', 'skipSpaces', 'consume',
+    'expect', 'peek', 'predicate', 'kind', 'direction', 'term', 'inner', 'operator',
+    'visited', 'tokensByText', 'results', 'recursiveDepth', 'literalLength',
+    'visitedNodes', 'queryLength', 'steps', 'target', 'index', 'mode', 'parent',
+  ].join('|') + ')$'),
   sourcemap: true,
   banner: { js: banner },
 });
