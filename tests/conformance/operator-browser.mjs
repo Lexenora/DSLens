@@ -30,7 +30,7 @@ async function exercise() {
     check(options.credentials === 'omit' && !options.headers && options.method === 'GET', 'credenciais');
     count++;
     if (url === base + '?exclude_pull_requests=true')
-      return Response.json(count === 1 ? run : { ...run, head_sha: 'b'.repeat(40) });
+      return Response.json(count <= 3 ? run : { ...run, head_sha: 'b'.repeat(40) });
     check(url === base + '/jobs?per_page=100', 'rota');
     const baseJob = {
       id: 1234, name: 'Rust / ubuntu-latest', run_id: 123, run_attempt: 1, head_sha: revision,
@@ -57,6 +57,11 @@ async function exercise() {
   find('#cases').click();
   await wait(() => find('#results pre'));
   check(find('#results pre').textContent.includes('CHILD_EXIT') && find('#results details').textContent.includes('1 ms'), 'saída');
+  const titles = [...document.querySelectorAll('#results summary')].map(el => el.textContent);
+  check(titles[0].includes('Instalação do pacote · não executada'), 'instalação ignorada');
+  check(titles[1].includes('npm test · saída 0 · Instalação do pacote · falhou'), 'falha após teste');
+  check(titles[2].includes('v1.2.3 · 183 arquivos · Node, navegador e worker'), 'pacote');
+  check(titles[3].includes('Instalação do pacote · sem confirmação'), 'prova incompleta');
   const native = find('#results details:last-child');
   check(native.querySelector('pre').textContent.includes('PASS · Test local profile · tests::case'), 'cargo');
   check(native.querySelector('summary').textContent.includes('execução interrompida'), 'interrupção');
@@ -64,8 +69,11 @@ async function exercise() {
   check(native.querySelector('pre').textContent.includes('FAIL · C e C++ · 3 s'), 'duração');
   check(native.querySelector('pre').textContent.endsWith('SKIP · Distribuição instalada'), 'etapa não executada');
   find('#refresh').click();
+  await wait(() => count === 4 && !find('#refresh').disabled);
+  check(find('#results details') && find('#report').textContent.includes('consulta anterior. Consultas restantes · 2'), 'atualização');
+  find('#refresh').click();
   await wait(() => find('#status').textContent.includes('divergentes'));
-  check(!find('li') && !find('#results pre') && count === 3, 'revisão');
+  check(!find('li') && !find('#results pre') && count === 5, 'revisão');
   return 'OPERATOR_BROWSER_OK';
 }
 
@@ -81,8 +89,10 @@ const { server, url } = await startOperator({ revision, start() {
 }, cases() {
   reads++;
   return ['20.19.0', '22'].flatMap(version => ['3.11', '3.14'].map(py => 'Node ' + version + ' / Python ' + py))
-    .map((name, i) => ({ name, id: 1234 + i, execution: 'example', exit: 1, stages: [{
-      name: 'build', result: 'FAIL', exit: 1, duration: 1, cause: 'CHILD_EXIT', profile: 'node',
+    .map((name, i) => ({ name, id: 1234 + i, execution: 'example', exit: i ? 0 : 1,
+      installation: [{ result: 'SKIP' }, { result: 'FAIL' }, { result: 'PASS', version: '1.2.3', files: 183 },
+        { result: 'INCOMPLETE' }][i], stages: [{
+      name: 'build', result: i ? 'PASS' : 'FAIL', exit: i ? 0 : 1, duration: 1, cause: i ? 'none' : 'CHILD_EXIT', profile: 'node',
     }] })).concat([{ name: 'Rust / ubuntu-latest', id: 1238, cargo: [
       { result: 'PASS', profile: 'Test local profile', name: 'tests::case' },
       { result: 'PASS', profile: 'Test HTTP on loopback', name: 'tests::case' },

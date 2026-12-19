@@ -77,4 +77,41 @@ for (const bad of [null, 'private', raw + '\n' + raw, raw.replace(revision, 'b'.
   assert.deepEqual(partial[0], { id: 1, name: names[0] });
   assert.equal(partial[2].exit, 0);
 }
+const marker = '##[group]Run npm run npm:verify';
+const conditions = ['node', 'browser', 'worker'].map(name =>
+  'DSLENS_INSTALLED_OK ' + name + ' 10 7 typescript plugin-esm');
+const archive = 'npm verify ok jeancarloem-dslens-1.2.3.tgz 183 sha512-' + Buffer.alloc(64).toString('base64');
+const footer = [marker, ...conditions, archive].map(line => stamp + line).join('\n');
+const full = raw + '\n' + footer;
+const installed = { name: 'Verify installed npm package', status: 'completed', conclusion: 'success' };
+async function withPackage(log, steps = [...jobs[1].steps, installed]) {
+  const sample = { ...page, jobs: jobs.map((job, i) => i === 1 ? { ...job, steps } : job) };
+  const records = await readCases(sample, 42, revision, id => {
+    if (id === 2 && log === null) throw Error('private');
+    return id === 2 ? log : raw;
+  });
+  assert.ok(!JSON.stringify(records).includes('private'));
+  return records[1];
+}
+assert.deepEqual((await withPackage(full)).installation, { result: 'PASS', version: '1.2.3', files: 183 });
+for (const [conclusion, result] of [['failure', 'FAIL'], ['cancelled', 'CANCEL'], ['timed_out', 'TIMEOUT'],
+  ['skipped', 'SKIP'], ['private', 'INCOMPLETE']]) {
+  const steps = [...jobs[1].steps, { ...installed, conclusion }];
+  for (const log of [null, full]) {
+    const report = await withPackage(log, steps);
+    assert.equal(report.exit, log ? 0 : undefined);
+    assert.deepEqual(report.installation, { result });
+  }
+}
+for (const log of [null, raw, footer + '\n' + raw, full + '\n' + footer, full.replace('worker 10', 'worker 11'),
+  full.replace('browser 10', 'node 10'), full.replace(stamp + archive, archive), full.replace(marker, 'private'),
+  full.replace(archive, '##[group]Run other\n' + stamp + archive), full.replace('1.2.3', '<b>'),
+  full.replace('183', '0'), full.replace('sha512-', 'sha256-'), full.slice(0, -3) + 'B==',
+  full.replace('tree=clean', 'tree=dirty'), full + 'a'.repeat(262144)])
+  assert.deepEqual((await withPackage(log)).installation, { result: 'INCOMPLETE' });
+for (const steps of [[installed, ...jobs[1].steps], [...jobs[1].steps, installed, installed],
+  [...jobs[1].steps, { ...installed, status: 'in_progress' }]])
+  assert.deepEqual((await withPackage(full, steps)).installation, { result: 'INCOMPLETE' });
+assert.deepEqual((await withPackage(null, [{ ...jobs[1].steps[0], conclusion: 'skipped' },
+  { ...installed, conclusion: 'skipped' }])).installation, { result: 'SKIP' });
 console.log('TESTS_CASES_OK');

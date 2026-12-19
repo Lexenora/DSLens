@@ -21,9 +21,15 @@ const explanations = new Map([
 
 type Report = {
   id: number; name: string; execution?: string; exit?: number;
+  installation?: { result: 'PASS'; version: string; files: number } |
+    { result: 'FAIL' | 'TIMEOUT' | 'CANCEL' | 'SKIP' | 'INCOMPLETE' };
   integrations?: { title: string; result: string; duration?: number }[];
   cargo?: { profile: string; name: string; result: 'PASS' | 'FAIL' }[];
   stages?: { name: string; profile: string; result: string; exit: number; duration: number; cause: string }[];
+};
+const outcomes = {
+  FAIL: 'falhou', TIMEOUT: 'tempo esgotado', CANCEL: 'cancelada', SKIP: 'não executada',
+  INCOMPLETE: 'sem confirmação',
 };
 const cases = document.querySelector<HTMLButtonElement>('#cases')!;
 const results = document.querySelector('#results')!;
@@ -59,7 +65,7 @@ cases.addEventListener('click', async () => {
       const details = document.createElement('details');
       const title = document.createElement('summary');
       if (native.has(item.name)) {
-        if (item.stages) throw Error('CARGO');
+        if (item.stages || item.installation) throw Error('CARGO');
         const { cargo, integrations } = item;
         const lines: string[] = [];
         let label = 'registro Cargo indisponível';
@@ -88,7 +94,12 @@ cases.addEventListener('click', async () => {
         continue;
       }
       if (item.cargo || item.integrations) throw Error('CASES');
-      title.textContent = item.name + ' · ' + (item.stages ? 'saída ' + item.exit : 'registro indisponível');
+      const installed = item.installation;
+      const tests = item.stages ? 'npm test · saída ' + item.exit : 'registro indisponível';
+      const label = installed?.result === 'PASS'
+        ? 'aprovada · v' + installed.version + ' · ' + installed.files + ' arquivos · Node, navegador e worker'
+        : installed ? outcomes[installed.result] : 'indisponível';
+      title.textContent = item.name + ' · ' + tests + ' · Instalação do pacote · ' + label;
       details.append(title);
       if (item.stages) {
         available++;
@@ -116,6 +127,7 @@ cases.addEventListener('click', async () => {
 async function progress(id: number) {
   if (refresh.disabled) return;
   refresh.disabled = true;
+  const previous = new Map([...expected, ...native]);
   native.clear();
   expected.clear();
   panel.hidden = true;
@@ -147,6 +159,15 @@ async function progress(id: number) {
       list.append(row);
     }
     panel.hidden = expected.size !== 4;
+    if (results.childElementCount) {
+      const current = new Map([...expected, ...native]);
+      if (panel.hidden || [...previous].some(([name, key]) => current.get(name) !== key)) {
+        results.replaceChildren();
+        report.textContent = 'Consultas restantes · ' + remaining;
+      } else {
+        report.textContent = 'Registros da consulta anterior. Consultas restantes · ' + remaining;
+      }
+    }
     const outcome = result.status === 'success' && result.passed !== result.rows.length
       ? 'sucesso global não confirmado' : result.status;
     status.textContent = outcome + ' · ' + result.passed + ' de ' + result.rows.length +

@@ -8,10 +8,43 @@ const rust = ['ubuntu-latest', 'ubuntu-24.04-arm', 'windows-latest', 'windows-11
 const profiles = ['20.19.0', '22'].flatMap(node => ['3.11', '3.14'].map(py => 'Node ' + node + ' / Python ' + py));
 let parser;
 
+const outcomes = new Map([
+  ['failure', 'FAIL'], ['cancelled', 'CANCEL'], ['timed_out', 'TIMEOUT'], ['skipped', 'SKIP'],
+]);
+
+/** Só confirmar a instalação com os três perfis e o fecho do tarball na etapa correspondente. */
+function installation(rows, steps, test, exit) {
+  const matches = steps.filter(step => step?.name === 'Verify installed npm package');
+  if (!matches.length) return;
+  const step = matches[0];
+  const incomplete = { result: 'INCOMPLETE' };
+  if (matches.length !== 1 || step.status !== 'completed' || steps.indexOf(step) <= steps.indexOf(test))
+    return incomplete;
+  const result = outcomes.get(step.conclusion);
+  if (result) return { result };
+  if (step.conclusion !== 'success' || exit !== 0) return incomplete;
+
+  const lines = rows.map(line => /^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d\.\d{7}Z /u.test(line) ? line.slice(29) : '');
+  const marker = '##[group]Run npm run npm:verify';
+  const start = lines.indexOf(marker);
+  const end = lines.findIndex(line => line.startsWith('RESULT '));
+  if (end < 0 || start <= end || start !== lines.lastIndexOf(marker)) return incomplete;
+  const proof = [];
+  for (const line of lines.slice(start + 1)) {
+    if (line.startsWith('##[group]Run ') || line === 'Post job cleanup.') break;
+    if (line.startsWith('DSLENS_INSTALLED_OK') || line.startsWith('npm verify ok')) proof.push(line);
+  }
+  if (proof.length !== 4) return incomplete;
+  const counts = /^DSLENS_INSTALLED_OK node ([1-9]\d{0,3} [1-9]\d{0,3}) typescript plugin-esm$/u.exec(proof[0]);
+  if (!counts || proof[1] !== 'DSLENS_INSTALLED_OK browser ' + counts[1] + ' typescript plugin-esm' ||
+    proof[2] !== 'DSLENS_INSTALLED_OK worker ' + counts[1] + ' typescript plugin-esm') return incomplete;
+  const archive = /^npm verify ok jeancarloem-dslens-(\d{1,9}\.\d{1,9}\.\d{1,9})\.tgz ([1-9]\d{0,5}) sha512-([A-Za-z0-9+/]{86}==)$/u.exec(proof[3]);
+  if (!archive || Buffer.from(archive[3], 'base64').toString('base64') !== archive[3]) return incomplete;
+  return { result: 'PASS', version: archive[1], files: Number(archive[2]) };
+}
+
 /** Extrair só o protocolo do executor e interpretar com o mesmo leitor da página de registros. */
-async function summary(stdout, revision, conclusion) {
-  if (typeof stdout !== 'string' || stdout.length > 262144) throw Error('TESTS_LOG');
-  const rows = stdout.split(/\r?\n/u);
+async function summary(rows, revision, conclusion) {
   const openings = rows.filter(line => line.slice(29).startsWith('RUN '));
   const endings = rows.filter(line => line.slice(29).startsWith('RESULT '));
   if (openings.length !== 1 || endings.length !== 1) throw Error('TESTS_LOG');
@@ -44,13 +77,25 @@ export async function readCases(page, id, revision, read) {
   const reports = await Promise.all(profiles.map(async name => {
     const job = jobs.get(name);
     const tests = job.steps.filter(step => step?.name === 'Test');
-    if (job.status !== 'completed' || tests.length !== 1 || tests[0].status !== 'completed' ||
-      !['success', 'failure'].includes(tests[0].conclusion)) return { id: job.id, name };
-    try {
-      return { id: job.id, name, ...await summary(await read(job.id), revision, tests[0].conclusion) };
-    } catch {
-      return { id: job.id, name };
+    const report = { id: job.id, name };
+    if (job.status !== 'completed' || tests.length !== 1 || tests[0].status !== 'completed') return report;
+    if (!['success', 'failure'].includes(tests[0].conclusion)) {
+      const skipped = installation([], job.steps, tests[0]);
+      if (skipped) report.installation = skipped;
+      return report;
     }
+    let rows = [];
+    try {
+      const stdout = await read(job.id);
+      if (typeof stdout !== 'string' || stdout.length > 262144) throw Error('TESTS_LOG');
+      rows = stdout.split(/\r?\n/u);
+      Object.assign(report, await summary(rows, revision, tests[0].conclusion));
+    } catch {
+      // A falha da instalação continua visível mesmo se o registro expirar.
+    }
+    const installed = installation(rows, job.steps, tests[0], report.exit);
+    if (installed) report.installation = installed;
+    return report;
   }));
 
   // A leitura dos quatro registros de npm test termina antes dos lotes de até três perfis nativos.
