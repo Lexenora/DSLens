@@ -1,6 +1,8 @@
 /* Origem: https://github.com/jcempro/DSLens | Autor: JeanCarloEM | MPL-2.0 https://mozilla.org/MPL/2.0/ */
 import assert from 'node:assert/strict';
 import { checkArchive, packageFilename } from './npm-archive.mjs';
+import { installedAssets, stageAssets } from './plugin-assets.mjs';
+import { validatePluginManifest } from '../manifests/plugin.mjs';
 import { spawnSync } from 'node:child_process';
 import {
   copyFile,
@@ -66,14 +68,16 @@ async function releaseBuild() {
   console.log('release build ok');
 }
 
-/** Guarda somente o tarball que passou na instalação limpa, sem apagar outras versões. */
+/** Guarda o tarball e os arquivos para navegador da mesma instalação limpa. */
 async function releasePack() {
-  const { archive, bytes } = await npmVerify();
+  const { archive, bytes, assets } = await npmVerify();
   const boundary = boundaryApi.resolveRepositoryBoundary(process.cwd());
   const path = '.ia.rules/cache/package/' + archive.filename;
   const file = boundaryApi.assertRepositoryTarget(boundary, path);
+  const browser = await stageAssets(boundary, '.ia.rules/cache/package', bytes, assets);
   boundaryApi.replaceRepositoryFile(boundary, path, bytes);
   assert.ok(bytes.equals(await readFile(file)), 'tarball divergente no cache');
+  console.log('browser assets ok files=' + assets.size + ' path=' + browser);
   console.log('release pack ok files=' + archive.files.length + ' tarball=' + path);
   return file;
 }
@@ -129,6 +133,8 @@ async function npmVerify() {
   const directory = await mkdtemp(join(runtime, 'dslens-install-'));
   try {
     const pkg = JSON.parse(await readFile('package.json', 'utf8'));
+    const contract = JSON.parse(await readFile(assertRepositoryTarget(boundary, 'manifests/dslens.json'), 'utf8'));
+    const record = await validatePluginManifest(contract);
     const pack = ['pack', './package/dslens', '--offline', '--ignore-scripts', '--json'];
     const filename = packageFilename(pkg);
     const checked = () => assertRepositoryTarget(boundary, join(directory, filename));
@@ -142,6 +148,8 @@ async function npmVerify() {
     }
     runNpmRaw(['install', './' + archive.filename, '--offline', '--ignore-scripts',
       '--no-audit', '--no-fund', '--no-package-lock'], false, directory);
+    const dist = join(directory, 'node_modules', '@jeancarloem', 'dslens', 'dist');
+    const assets = await installedAssets(dist, record, archive);
     for (const condition of ['node', 'browser', 'worker']) {
       run(process.execPath, ['--conditions=' + condition, 'npm-installed.mjs', pkg.version, condition],
         false, directory);
@@ -150,7 +158,7 @@ async function npmVerify() {
       '--target', 'ES2021', '--module', 'NodeNext', 'consumer.mts'], false, directory);
     assert.ok(bytes.equals(await readFile(checked())), 'tarball alterado após a instalação');
     console.log('npm verify ok', archive.filename, archive.files.length, archive.integrity);
-    return { archive, bytes };
+    return { archive, bytes, assets };
   } finally {
     await rm(assertRepositoryTarget(boundary, directory), { recursive: true, force: true });
   }

@@ -419,4 +419,5 @@ export async function validatePluginManifest(contract) {
     record,
   );
   assert.deepEqual(await json(base + 'manifest.json'), contract);
+  return record;
 }
