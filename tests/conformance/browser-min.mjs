@@ -55,6 +55,15 @@ export async function verifyBrowserMin(api) {
   for (const value of [null, '', 'valor']) {
     assert.deepEqual(api.toDslResult(value), browser.toDslResult(value));
   }
+  if (typeof DOMParser === 'undefined') {
+    for (const resolve of [browser.resolveParserExpression, api.resolveParserExpression]) {
+      const errors = [];
+      const fetcher = async () => new Response('<r>private</r>', { headers: { 'Content-Type': 'application/xml' } });
+      const result = await resolve('${"https://example.test/"}.text()', { fetcher }, msg => errors.push(msg));
+      assert.equal(result, null);
+      assert.deepEqual(errors, ['Source resolution failed']);
+    }
+  }
   verifyLimits(browser);
   verifyLimits(api);
   const v1 = await vectors('v1');

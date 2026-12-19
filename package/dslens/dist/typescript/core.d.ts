@@ -13,6 +13,8 @@ export interface DslError {
 }
 /** Callback opcional comum aos bindings para telemetria segura. */
 export type DslCallback = (message: string, type: string) => void;
+/** Encerra uma validação interna. A fachada trata a falha sem expor a entrada. @internal */
+export declare function invalid(): never;
 export interface DslEnvReference {
     readonly env: string;
 }

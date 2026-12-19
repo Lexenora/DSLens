@@ -47,11 +47,10 @@ var BLOCKED_KEYS = /* @__PURE__ */ new Set([
   "constructor"
 ]);
 function parseDslExpression(source) {
-  const prefix = source.match(/^\$\{\s*(["'])(.*?)\1/u);
+  const prefix = source.match(/^\$\{\s*(["'])(.*?)\1\s*/u);
   if (!prefix) return null;
   const url = prefix[2] ?? "";
   let cursor = prefix[0].length;
-  while (/\s/u.test(source[cursor] ?? "")) cursor += 1;
   let request = null;
   if (source[cursor] === ";") {
     const close = findExpressionClose(source, cursor + 1);
@@ -69,7 +68,7 @@ function parseDslExpression(source) {
   }
   if (source[cursor] !== "}") return null;
   const path = source.slice(cursor + 1);
-  if (!url || !/^https?:\/\//u.test(url) || !isSelectorStart(path))
+  if (!/^https?:\/\//u.test(url) || !/^(?:[.[]|(?:first|all|count|exists)\()/u.test(path))
     return null;
   return { url, path, request };
 }
@@ -106,8 +105,18 @@ function validateRequest(input) {
   const method = input.method ?? "GET";
   if (method !== "GET" && method !== "POST" && method !== "HEAD")
     invalid();
-  const query = validateScalarRecord(input.query ?? {});
-  const headers = validateHeaders(input.headers ?? {});
+  const query = readRecord(input.query ?? {}, (item) => {
+    if (!isScalar(item)) invalid();
+    return item;
+  });
+  const headers = readRecord(input.headers ?? {}, (item, key) => {
+    if (BLOCKED_HEADERS.has(key.toLowerCase())) invalid();
+    if (typeof item === "string") return item;
+    if (isRecord(item) && typeof item.env === "string" && Object.keys(item).length === 1)
+      return { env: item.env };
+    invalid();
+  });
+  const result = { method, query, headers };
   const body = input.body;
   if (body !== void 0) {
     if (method === "GET" || !isRecord(body)) invalid();
@@ -116,37 +125,20 @@ function validateRequest(input) {
     if (!Object.prototype.hasOwnProperty.call(body, "value"))
       invalid();
     return {
-      method,
-      query,
-      headers,
+      ...result,
       body: {
         encoding: body.encoding,
         value: body.value
       }
     };
   }
-  return { method, query, headers };
+  return result;
 }
 function readRecord(value, parse) {
   if (!isRecord(value)) invalid();
   const result = /* @__PURE__ */ Object.create(null);
   for (const [key, item] of Object.entries(value)) result[key] = parse(item, key);
   return result;
-}
-function validateScalarRecord(value) {
-  return readRecord(value, (item) => {
-    if (!isScalar(item)) invalid();
-    return item;
-  });
-}
-function validateHeaders(value) {
-  return readRecord(value, (item, key) => {
-    if (BLOCKED_HEADERS.has(key.toLowerCase())) invalid();
-    if (typeof item === "string") return item;
-    if (isRecord(item) && typeof item.env === "string" && Object.keys(item).length === 1)
-      return { env: item.env };
-    invalid();
-  });
 }
 function hasParserExpression(source) {
   return DSL_EXPRESSION.test(source) || parseDslExpression(source) !== null;
@@ -401,9 +393,6 @@ function toDslResult(value, code = "INVALID_PATH") {
     metadata: {}
   } : { ok: true, value, error: null, metadata: {} };
 }
-function isSelectorStart(path) {
-  return /^(?:[.[]|(?:first|all|count|exists)\()/u.test(path);
-}
 function evaluateSelector(data, selector) {
   const state = { visited: 0 };
   const current = follow(data, selector.steps, state);
@@ -656,6 +645,8 @@ function stableJson(value) {
 }
 
 // src/ts/browser.ts
+var jsonType = "application/json";
+var contentType = "content-type";
 var privateHeader = /^(?:authorization|proxy-authorization|cookie|set-cookie2?)$/iu;
 function notify(callback, message, severity = "error") {
   try {
@@ -700,11 +691,11 @@ async function resolveParserExpression(source, options = {}, callback) {
   if (external?.aborted) abort();
   else external?.addEventListener("abort", abort, { once: true });
   try {
-    if (controller.signal.aborted) throw new Error("aborted");
+    if (controller.signal.aborted) invalid();
     const url = new URL(expression.url);
     for (const [key, value] of Object.entries(request?.query ?? {}))
       url.searchParams.append(key, String(value));
-    const headers = new Headers({ accept: "application/json" });
+    const headers = new Headers({ accept: jsonType });
     const sensitiveNames = /* @__PURE__ */ new Set();
     for (const [key, value] of Object.entries(request?.headers ?? {})) {
       if (privateHeader.test(key) || typeof value !== "string") sensitiveNames.add(key.toLowerCase());
@@ -718,14 +709,16 @@ async function resolveParserExpression(source, options = {}, callback) {
     let body;
     if (request?.body) {
       const { encoding, value } = request.body;
+      let mime;
       if (encoding === "json") {
         body = JSON.stringify(value);
-        if (!headers.has("content-type")) headers.set("content-type", "application/json");
+        mime = jsonType;
       } else if (encoding === "form") {
         if (!value || typeof value !== "object") return null;
         body = new URLSearchParams(Object.entries(value).map(([k, v]) => [k, String(v)])).toString();
-        if (!headers.has("content-type")) headers.set("content-type", "application/x-www-form-urlencoded");
+        mime = "application/x-www-form-urlencoded";
       } else body = String(value);
+      if (mime && !headers.has(contentType)) headers.set(contentType, mime);
     }
     const privatePost = metadataOnly && (body !== void 0 || sensitiveNames.size > 0);
     const response = await (options.fetcher ?? fetch)(url, {
@@ -757,6 +750,16 @@ async function resolveParserExpression(source, options = {}, callback) {
       notify(callback, "Source request failed");
       return null;
     }
+    const type = response.headers?.get?.(contentType) ?? "";
+    if (/^(?:application|text)\/xml\s*(?:;|$)/iu.test(type)) {
+      const text = await response.text();
+      if (/<!DOCTYPE/iu.test(text)) invalid();
+      const doc = new DOMParser().parseFromString(text, "application/xml");
+      const root = doc.documentElement;
+      if (doc.querySelector("parsererror") || /^html$/iu.test(root.localName) || root.namespaceURI === "http://www.w3.org/1999/xhtml") invalid();
+      return select(root);
+    }
+    if (/^(?:text\/html|application\/xhtml\+xml)\s*(?:;|$)/iu.test(type)) invalid();
     return select(await response.json());
   } catch {
     let reason = "Source resolution failed";

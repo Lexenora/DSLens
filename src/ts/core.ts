@@ -23,8 +23,8 @@ export interface DslError {
 /** Callback opcional comum aos bindings para telemetria segura. */
 export type DslCallback = (message: string, type: string) => void;
 
-/** Encerra uma validação interna. A fachada trata a falha sem expor a entrada. */
-function invalid(): never {
+/** Encerra uma validação interna. A fachada trata a falha sem expor a entrada. @internal */
+export function invalid(): never {
   throw new SyntaxError('Invalid DSL');
 }
 
@@ -79,11 +79,10 @@ export interface ParsedDslExpression {
 export function parseDslExpression(
   source: string,
 ): ParsedDslExpression | null {
-  const prefix = source.match(/^\$\{\s*(["'])(.*?)\1/u);
+  const prefix = source.match(/^\$\{\s*(["'])(.*?)\1\s*/u);
   if (!prefix) return null;
   const url = prefix[2] ?? '';
   let cursor = prefix[0].length;
-  while (/\s/u.test(source[cursor] ?? '')) cursor += 1;
   let request: DslRequest | null = null;
   if (source[cursor] === ';') {
     const close = findExpressionClose(source, cursor + 1);
@@ -101,11 +100,7 @@ export function parseDslExpression(
   }
   if (source[cursor] !== '}') return null;
   const path = source.slice(cursor + 1);
-  if (
-    !url ||
-    !/^https?:\/\//u.test(url) ||
-    !isSelectorStart(path)
-  )
+  if (!/^https?:\/\//u.test(url) || !/^(?:[.[]|(?:first|all|count|exists)\()/u.test(path))
     return null;
   return { url, path, request };
 }
@@ -150,8 +145,18 @@ function validateRequest(input: unknown): DslRequest {
   const method = input.method ?? 'GET';
   if (method !== 'GET' && method !== 'POST' && method !== 'HEAD')
     invalid();
-  const query = validateScalarRecord(input.query ?? {});
-  const headers = validateHeaders(input.headers ?? {});
+  const query = readRecord(input.query ?? {}, (item) => {
+    if (!isScalar(item)) invalid();
+    return item;
+  });
+  const headers = readRecord(input.headers ?? {}, (item, key) => {
+    if (BLOCKED_HEADERS.has(key.toLowerCase())) invalid();
+    if (typeof item === 'string') return item;
+    if (isRecord(item) && typeof item.env === 'string' && Object.keys(item).length === 1)
+      return { env: item.env };
+    invalid();
+  });
+  const result: DslRequest = { method, query, headers };
   const body = input.body;
   if (body !== undefined) {
     if (method === 'GET' || !isRecord(body)) invalid();
@@ -162,16 +167,14 @@ function validateRequest(input: unknown): DslRequest {
     if (!Object.prototype.hasOwnProperty.call(body, 'value'))
       invalid();
     return {
-      method,
-      query,
-      headers,
+      ...result,
       body: {
         encoding: body.encoding as 'json' | 'form' | 'text',
         value: body.value,
       },
     };
   }
-  return { method, query, headers };
+  return result;
 }
 
 function readRecord<T>(value: unknown, parse: (item: unknown, key: string) => T): Record<string, T> {
@@ -179,23 +182,6 @@ function readRecord<T>(value: unknown, parse: (item: unknown, key: string) => T)
   const result: Record<string, T> = Object.create(null);
   for (const [key, item] of Object.entries(value)) result[key] = parse(item, key);
   return result;
-}
-
-function validateScalarRecord(value: unknown) {
-  return readRecord(value, (item) => {
-    if (!isScalar(item)) invalid();
-    return item;
-  });
-}
-
-function validateHeaders(value: unknown) {
-  return readRecord(value, (item, key) => {
-    if (BLOCKED_HEADERS.has(key.toLowerCase())) invalid();
-    if (typeof item === 'string') return item;
-    if (isRecord(item) && typeof item.env === 'string' && Object.keys(item).length === 1)
-      return { env: item.env };
-    invalid();
-  });
 }
 
 /** Detecta uma expressão DSL canônica sem executar I/O. */
@@ -556,10 +542,6 @@ interface CompiledSelector {
 interface EvalState {
   tokensByText?: Map<string, ReadonlySet<string>>;
   visited: number;
-}
-
-function isSelectorStart(path: string): boolean {
-  return /^(?:[.[]|(?:first|all|count|exists)\()/u.test(path);
 }
 
 function evaluateSelector(

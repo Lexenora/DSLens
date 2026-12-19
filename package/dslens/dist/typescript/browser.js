@@ -5,7 +5,9 @@
  * Resumo: uso, cópia, modificação e distribuição conforme a MPL-2.0.
  */
 export * from './index.js';
-import { parseDslExpression, compileSelector, } from './core.js';
+import { invalid, parseDslExpression, compileSelector, } from './core.js';
+const jsonType = 'application/json';
+const contentType = 'content-type';
 const privateHeader = /^(?:authorization|proxy-authorization|cookie|set-cookie2?)$/iu;
 function notify(callback, message, severity = 'error') {
     try {
@@ -35,7 +37,7 @@ function readMetadata(response, sensitiveNames) {
     }
     return metadata;
 }
-/** Resolve JSON em GET/POST e somente os metadados observáveis no modo HEAD. */
+/** Resolve JSON em GET/POST e XML via DOMParser. HEAD expõe somente metadados. */
 export async function resolveParserExpression(source, options = {}, callback) {
     const expression = parseDslExpression(source);
     if (!expression) {
@@ -62,11 +64,11 @@ export async function resolveParserExpression(source, options = {}, callback) {
         external?.addEventListener('abort', abort, { once: true });
     try {
         if (controller.signal.aborted)
-            throw new Error('aborted');
+            invalid();
         const url = new URL(expression.url);
         for (const [key, value] of Object.entries(request?.query ?? {}))
             url.searchParams.append(key, String(value));
-        const headers = new Headers({ accept: 'application/json' });
+        const headers = new Headers({ accept: jsonType });
         const sensitiveNames = new Set();
         for (const [key, value] of Object.entries(request?.headers ?? {})) {
             if (privateHeader.test(key) || typeof value !== 'string')
@@ -81,20 +83,21 @@ export async function resolveParserExpression(source, options = {}, callback) {
         let body;
         if (request?.body) {
             const { encoding, value } = request.body;
+            let mime;
             if (encoding === 'json') {
                 body = JSON.stringify(value);
-                if (!headers.has('content-type'))
-                    headers.set('content-type', 'application/json');
+                mime = jsonType;
             }
             else if (encoding === 'form') {
                 if (!value || typeof value !== 'object')
                     return null;
                 body = new URLSearchParams(Object.entries(value).map(([k, v]) => [k, String(v)])).toString();
-                if (!headers.has('content-type'))
-                    headers.set('content-type', 'application/x-www-form-urlencoded');
+                mime = 'application/x-www-form-urlencoded';
             }
             else
                 body = String(value);
+            if (mime && !headers.has(contentType))
+                headers.set(contentType, mime);
         }
         const privatePost = metadataOnly && (body !== undefined || sensitiveNames.size > 0);
         const response = await (options.fetcher ?? fetch)(url, {
@@ -130,6 +133,21 @@ export async function resolveParserExpression(source, options = {}, callback) {
             notify(callback, 'Source request failed');
             return null;
         }
+        const type = response.headers?.get?.(contentType) ?? '';
+        if (/^(?:application|text)\/xml\s*(?:;|$)/iu.test(type)) {
+            // DOMParser não oferece controle de DTD. Bloquear antes de entregar a fonte ao DOM.
+            const text = await response.text();
+            if (/<!DOCTYPE/iu.test(text))
+                invalid();
+            const doc = new DOMParser().parseFromString(text, 'application/xml');
+            const root = doc.documentElement;
+            if (doc.querySelector('parsererror') || /^html$/iu.test(root.localName) ||
+                root.namespaceURI === 'http://www.w3.org/1999/xhtml')
+                invalid();
+            return select(root);
+        }
+        if (/^(?:text\/html|application\/xhtml\+xml)\s*(?:;|$)/iu.test(type))
+            invalid();
         return select(await response.json());
     }
     catch {

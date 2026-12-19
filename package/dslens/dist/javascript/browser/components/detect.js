@@ -13,11 +13,10 @@ var BLOCKED_HEADERS = /* @__PURE__ */ new Set([
 ]);
 var isArray = Array.isArray;
 function parseDslExpression(source) {
-  const prefix = source.match(/^\$\{\s*(["'])(.*?)\1/u);
+  const prefix = source.match(/^\$\{\s*(["'])(.*?)\1\s*/u);
   if (!prefix) return null;
   const url = prefix[2] ?? "";
   let cursor = prefix[0].length;
-  while (/\s/u.test(source[cursor] ?? "")) cursor += 1;
   let request = null;
   if (source[cursor] === ";") {
     const close = findExpressionClose(source, cursor + 1);
@@ -35,7 +34,7 @@ function parseDslExpression(source) {
   }
   if (source[cursor] !== "}") return null;
   const path = source.slice(cursor + 1);
-  if (!url || !/^https?:\/\//u.test(url) || !isSelectorStart(path))
+  if (!/^https?:\/\//u.test(url) || !/^(?:[.[]|(?:first|all|count|exists)\()/u.test(path))
     return null;
   return { url, path, request };
 }
@@ -72,8 +71,18 @@ function validateRequest(input) {
   const method = input.method ?? "GET";
   if (method !== "GET" && method !== "POST" && method !== "HEAD")
     invalid();
-  const query = validateScalarRecord(input.query ?? {});
-  const headers = validateHeaders(input.headers ?? {});
+  const query = readRecord(input.query ?? {}, (item) => {
+    if (!isScalar(item)) invalid();
+    return item;
+  });
+  const headers = readRecord(input.headers ?? {}, (item, key) => {
+    if (BLOCKED_HEADERS.has(key.toLowerCase())) invalid();
+    if (typeof item === "string") return item;
+    if (isRecord(item) && typeof item.env === "string" && Object.keys(item).length === 1)
+      return { env: item.env };
+    invalid();
+  });
+  const result = { method, query, headers };
   const body = input.body;
   if (body !== void 0) {
     if (method === "GET" || !isRecord(body)) invalid();
@@ -82,16 +91,14 @@ function validateRequest(input) {
     if (!Object.prototype.hasOwnProperty.call(body, "value"))
       invalid();
     return {
-      method,
-      query,
-      headers,
+      ...result,
       body: {
         encoding: body.encoding,
         value: body.value
       }
     };
   }
-  return { method, query, headers };
+  return result;
 }
 function readRecord(value, parse) {
   if (!isRecord(value)) invalid();
@@ -99,26 +106,8 @@ function readRecord(value, parse) {
   for (const [key, item] of Object.entries(value)) result[key] = parse(item, key);
   return result;
 }
-function validateScalarRecord(value) {
-  return readRecord(value, (item) => {
-    if (!isScalar(item)) invalid();
-    return item;
-  });
-}
-function validateHeaders(value) {
-  return readRecord(value, (item, key) => {
-    if (BLOCKED_HEADERS.has(key.toLowerCase())) invalid();
-    if (typeof item === "string") return item;
-    if (isRecord(item) && typeof item.env === "string" && Object.keys(item).length === 1)
-      return { env: item.env };
-    invalid();
-  });
-}
 function hasParserExpression(source) {
   return DSL_EXPRESSION.test(source) || parseDslExpression(source) !== null;
-}
-function isSelectorStart(path) {
-  return /^(?:[.[]|(?:first|all|count|exists)\()/u.test(path);
 }
 export {
   hasParserExpression,

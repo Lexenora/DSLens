@@ -111,6 +111,20 @@ export async function verifyPlugin(frame) {
     );
     plugin.dispose(manual);
     check(manual.textContent === 'fallback', 'dispose');
+    const xml = make(document);
+    xml.dataset.dslensExpression = '${"' + location.origin + '/catalog.xml"}.book.title.text()';
+    manual.after(xml);
+    try {
+      const result = await plugin.process(xml);
+      check(
+        result.state === 'resolved' && result.value === 'Luz & <b>cor</b>' &&
+          xml.textContent === result.value && !xml.querySelector('b'),
+        'XML como texto',
+      );
+    } finally {
+      plugin.dispose(xml);
+      xml.remove();
+    }
     manual.remove();
     const current = Object.getOwnPropertyDescriptor(
       globalThis,

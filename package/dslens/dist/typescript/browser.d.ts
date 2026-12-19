@@ -7,6 +7,6 @@ export interface ResolveSourceOptions {
     readonly fetcher?: typeof fetch;
     readonly env?: Readonly<Record<string, string | undefined>>;
 }
-/** Resolve JSON em GET/POST e somente os metadados observáveis no modo HEAD. */
+/** Resolve JSON em GET/POST e XML via DOMParser. HEAD expõe somente metadados. */
 export declare function resolveParserExpression(source: string, options?: ResolveSourceOptions, callback?: DslCallback): Promise<string | null>;
 //# sourceMappingURL=browser.d.ts.map

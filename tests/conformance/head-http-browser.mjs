@@ -45,6 +45,7 @@ if (frameworks) {
     hostModules.set('/' + client + '-all-example.js', await buildExamples(client, true));
   }
 }
+const xmlCalls = [];
 const observations = [];
 let pageOrigin;
 let report;
@@ -134,6 +135,46 @@ async function browserCases(origin, frameworks) {
         extra.remove();
       }
       if (reads) failures.push(['acessos ao dado', reads]);
+    }
+    // A fachada deve entregar o elemento nativo ao seletor, sem achatar atributos ou texto.
+    const url = location.origin + '/catalog.xml';
+    const get = '${"' + url + '"}';
+    const post = '${"' + url + '";request=' + JSON.stringify({
+      method: 'POST', body: { encoding: 'json', value: { id: 1 } },
+    }) + '}';
+    for (const resolve of [resolveParserExpression, min.resolveParserExpression]) {
+      if (await resolve(get + '.book.title.text()') !== 'Luz & <b>cor</b>') failures.push('GET XML');
+      if (await resolve(post + '.book.@{urn:catalog}id') !== 'b1') failures.push('POST XML');
+      const original = DOMParser.prototype.parseFromString;
+      let parses = 0;
+      DOMParser.prototype.parseFromString = function (...args) {
+        parses++;
+        return original.apply(this, args);
+      };
+      try {
+        for (const [type, data, expectedParses] of [
+          ['application/xml', '<!DOCTYPE r><r>private</r>', 0],
+          ['text/xml', '<!DoCtYpE r><r>private</r>', 0],
+          ['text/html; charset=utf-8', '{"x":"private"}', 0],
+          ['application/xhtml+xml', '{"x":"private"}', 0],
+          ['application/xml', '<r><unclosed>private</r>', 1],
+          ['application/xml', '<HTML><body>private</body></HTML>', 1],
+          ['text/xml', '<body xmlns="http://www.w3.org/1999/xhtml">private</body>', 1],
+        ]) {
+          parses = 0;
+          const errors = [];
+          const fetcher = async () => new Response(data, { headers: { 'Content-Type': type } });
+          const result = await resolve(get + '.text()', { fetcher }, (msg) => errors.push(msg));
+          if (result !== null || parses !== expectedParses || errors.length !== 1 ||
+              errors[0] !== 'Source resolution failed') failures.push(['XML inválido', type, parses]);
+        }
+        parses = 0;
+        const head = '${"' + url + '";{"method":"HEAD"}}.status';
+        const fetcher = async () => new Response('<r/>', { headers: { 'Content-Type': 'application/xml' } });
+        if (await resolve(head, { fetcher }) !== '200' || parses) failures.push('HEAD XML');
+      } finally {
+        DOMParser.prototype.parseFromString = original;
+      }
     }
     values.push(failures);
 
@@ -245,6 +286,13 @@ const site = createServer(async (request, response) => {
     case '/samples.json':
       response.writeHead(200, { 'content-type': 'application/json' }).end(samplePayload);
       break;
+    case '/catalog.xml': {
+      const post = request.method === 'POST';
+      xmlCalls.push([request.method, await readBody(request), request.headers['content-type'] ?? null]);
+      response.writeHead(200, { 'content-type': post ? 'TeXt/XmL; charset=UTF-8' : 'application/xml' })
+        .end('<catalog xmlns:n="urn:catalog"><book n:id="b1"><title>Luz &amp; <![CDATA[<b>cor</b>]]></title></book></catalog>');
+      break;
+    }
     case '/xml.json':
       response.writeHead(200, { 'content-type': 'application/json' }).end(xmlVectors);
       break;
@@ -300,6 +348,10 @@ try {
   assert.deepEqual(observations.map(([method]) => method), ['HEAD', 'HEAD', 'HEAD', 'HEAD', 'HEAD', 'OPTIONS', 'POST']);
   assert.deepEqual(observations.at(-1), ['POST', '/data', 'fixture', '{"id":7}']);
   console.log('BROWSER_HEAD_CORS_OK');
+  const getXml = ['GET', '', null];
+  const postXml = ['POST', '{"id":1}', 'application/json'];
+  assert.deepEqual(xmlCalls, [getXml, postXml, getXml, postXml, getXml]);
+  console.log('BROWSER_XML_HTTP_PLUGIN_OK');
   console.log('BROWSER_XML_DOM_OK');
   console.log('BROWSER_DISCOVERY_OK');
   console.log('BROWSER_PLUGIN_HOST_OK');

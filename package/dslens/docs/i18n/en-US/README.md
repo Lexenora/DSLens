@@ -150,7 +150,7 @@ The compact index is at [manifests/components/index.json](../../../manifests/com
 
 - [detect](../../../docs/components/detect.md) handles parsing and detection.
 - [resolve-data](../../../docs/components/resolve-data.md) selects locally without I/O.
-- [resolve-source](../../../docs/components/resolve-source.md) fetches JSON on the client and resolves it.
+- [resolve-source](../../../docs/components/resolve-source.md) queries JSON and, with `DOMParser`, XML on the client.
 
 Machine and AI usage
 

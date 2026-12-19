@@ -150,7 +150,7 @@ El índice compacto se encuentra en [manifests/components/index.json](../../../m
 
 - [detect](../../../docs/components/detect.md) se encarga del análisis y la detección.
 - [resolve-data](../../../docs/components/resolve-data.md) realiza la selección local sin E/S.
-- [resolve-source](../../../docs/components/resolve-source.md) obtiene JSON en el cliente y lo resuelve.
+- [resolve-source](../../../docs/components/resolve-source.md) consulta JSON y, con `DOMParser`, XML en el cliente.
 
 Uso por máquinas e IA
 
