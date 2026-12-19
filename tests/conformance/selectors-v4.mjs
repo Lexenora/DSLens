@@ -32,6 +32,25 @@ export function verifyMapMemberNames(resolve) {
 
 /** Executa o catálogo pela API pública, incluindo consultas inválidas com resultado distinguível de zero. */
 export async function verifySelectorsV4(resolve) {
+  // O invólucro não deve consumir o delimitador de uma string ou ocultar sufixos.
+  const nested = { rows: [{ k: 'a)b', 'x(y)': 1 }, { k: 'c', 'x(y)': 2 }] };
+  assert.equal(resolve(nested, '  all(.rows[?(@.k="a)b")].["x(y)"])  '), '[1]');
+  for (const path of ['all(.rows).k)', 'count(.rows[?(@.k="a)b")]', 'first(.rows))']) {
+    assert.equal(resolve(nested, path), null, path);
+  }
+  const messages = [];
+  const report = (message, level) => {
+    messages.push([message, level]);
+    throw new Error('observador indisponível');
+  };
+  assert.equal(resolve(nested, '  count(.secret[?)', report), null);
+  assert.deepEqual(messages, [['INVALID_PATH select 16', 'error']]);
+  const repeated = { x: 1 };
+  const mixed = [1, '1', 1, true, 'true', null, null, repeated, repeated, { x: 1 }];
+  assert.equal(resolve(mixed, 'all([*])'), '[1,"1",true,"true",null,{"x":1},{"x":1}]');
+  assert.equal(resolve(Array.from({ length: 1024 }, (_, i) => i), 'count([*])'), '1024');
+  assert.equal(resolve(Array(1025).fill(1), 'all([*])'), null, 'excesso antes da deduplicação');
+
   const vectors = JSON.parse(await readFile(new URL('./selectors-v4.json', import.meta.url), 'utf8'));
   for (const { id, path, expected } of vectors.cases) {
     assert.equal(resolve(vectors.data, path), expected, id);
