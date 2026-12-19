@@ -1,6 +1,7 @@
 /* Origem: https://github.com/Lexenora/DSLens | Autor: JeanCarloEM | MPL-2.0 https://mozilla.org/MPL/2.0/ */
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
+import { measureHome } from './home-assets.mjs';
 import { readFile } from 'node:fs/promises';
 import { resolveEcmascriptPolicy } from '../../scripts/build/ecmascript-target.mjs';
 
@@ -29,4 +30,10 @@ for (const example of examples) {
   if (example.format === 'json') assert.deepEqual(JSON.parse(bytes), example.data);
   if (example.format === 'xml') assert.equal(bytes.trim(), example.data);
 }
-console.log('HOME_OK', examples.length);
+const { cold, total } = await measureHome(site);
+const literals = text => text.match(/<pre>[\s\S]*?<\/pre>/gu);
+assert.deepEqual(literals(html), literals((await readFile('site/src/index.html', 'utf8')).replaceAll('\r\n', '\n')));
+const original = await readFile('demo/shared/demo-core.js');
+const catalog = await import('data:text/javascript;base64,' + original.toString('base64'));
+assert.deepEqual(examples, catalog.DSLENS_DEMO_EXAMPLES);
+console.log('HOME_OK', examples.length, cold, total);

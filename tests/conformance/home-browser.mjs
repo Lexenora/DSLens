@@ -41,6 +41,9 @@ async function exercise() {
     await pause();
     const root = page().documentElement;
     check(root.scrollWidth === root.clientWidth, 'largura ' + width);
+    const docs = find('.hero a[href="./docs/index.html"]');
+    check(docs.getClientRects().length === 1 && docs.clientHeight >= 40, 'link ' + width);
+    check(docs.getBoundingClientRect().right <= root.clientWidth, 'limite ' + width);
   }
   const initial = frame.contentWindow.performance.getEntriesByType('resource');
   check(!initial.some(r => /\/(?:site|demo-core|dslens.browser.min)\.js|api\.github/u.test(r.name)), 'carga inicial');

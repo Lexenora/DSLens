@@ -31,7 +31,7 @@ header { justify-content: space-between; padding-block: 1rem; }
 strong { font-size: 1.3rem; }
 a { color: var(--accent); text-underline-offset: .22em; }
 a:hover { color: var(--focus); }
-nav a, .action { display: inline-flex; align-items: center; min-height: 2.8rem; }
+nav a, .hero a { display: inline-flex; align-items: center; min-height: 2.8rem; }
 :focus-visible { outline: .2rem solid var(--focus); outline-offset: .2rem; }
 .skip { position: absolute; top: -8rem; padding: .5rem; background: var(--panel); }
 .skip:focus { top: .5rem; }
@@ -45,7 +45,7 @@ p, footer { color: var(--muted); }
 .hero .eyebrow { color: var(--accent); font-size: .85rem; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; }
 img { width: 100%; height: auto; border-radius: 1rem; }
 .action, #examples a { margin-block: .25rem; padding: .55rem .9rem; border: 1px solid var(--accent); border-radius: .5rem; text-decoration: none; }
-.action { margin-right: 1rem; }
+.action { margin-inline-end: 1rem; }
 .action, #examples [aria-current], #examples a:hover { background: var(--accent); color: var(--bg); font-weight: 650; }
 .action:hover { background: var(--focus); }
 #examples { gap: .4rem .7rem; }
