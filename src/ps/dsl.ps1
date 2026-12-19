@@ -768,7 +768,6 @@ function _is_selector_start {
 
 function _new_parser {
   param([string]$source)
-  if ($source.Length -gt $script:QUERY_MAX_LENGTH) { throw "query limit" }
   return @{ source = $source.Trim(); cursor = 0; filters = 0 }
 }
 
@@ -785,6 +784,8 @@ function _parser_skip_spaces { param($p) [void](_parser_read_while $p '\s') }
 
 function _parse_selector {
   param([string]$source)
+  # Contar a consulta completa antes de remover espaços e a função externa.
+  if ($source.Length -gt $script:QUERY_MAX_LENGTH) { throw 'INVALID_PATH select 0' }
   $timer = [Diagnostics.Stopwatch]::StartNew()
   $mode = 'default'
   $path = $source.Trim()
@@ -793,15 +794,18 @@ function _parse_selector {
     $mode = $matches[1]
     $open = $matches[0].Length - 1
     $close = _find_selector_close $path $open
-    if ($close -ne ($path.Length - 1)) { throw "invalid function" }
+    if ($close -ne ($path.Length - 1)) { throw "INVALID_PATH select $offset" }
     $offset += $open + 1
     $path = $path.Substring($open + 1, $close - $open - 1)
   }
   $p = _new_parser $path
   $p.offset = $offset + $path.Length - $path.TrimStart().Length
   $p.patterns = [Collections.Hashtable]::new([StringComparer]::Ordinal)
-  $steps = @(_parse_path $p)
-  if ($steps.Count -gt $script:QUERY_MAX_STEPS) { throw "step limit" }
+  try { $steps = @(_parse_path $p) }
+  catch {
+    if ($_.Exception.Message -cmatch '\AINVALID_PATH regex [0-9]+\z') { throw }
+    throw "INVALID_PATH select $($p.offset + $p.cursor)"
+  }
   return @{ mode = $mode; steps = $steps; timer = $timer; regex = $p.patterns.Count -gt 0 }
 }
 
@@ -825,7 +829,10 @@ function _find_selector_close {
 function _parse_path {
   param($p)
   $steps = New-Object System.Collections.ArrayList
-  while ($p.cursor -lt $p.source.Length) { [void]$steps.Add((_parse_step $p)) }
+  while ($p.cursor -lt $p.source.Length) {
+    if ($steps.Count -ge $script:QUERY_MAX_STEPS) { throw 'step limit' }
+    [void]$steps.Add((_parse_step $p))
+  }
   return @($steps)
 }
 
@@ -1524,8 +1531,8 @@ function _report_selector_error {
   # A fachada só informa códigos, operação e posição. A saída do callback é descartada.
   param($failure, $callback)
   $message = $failure.Exception.Message
-  if ($message -cnotmatch '\A(?:(?:INVALID_PATH|TIMEOUT_EXCEEDED) regex [0-9]+|TIMEOUT_EXCEEDED select)\z') {
-    $message = 'invalid path'
+  if ($message -cnotmatch '\A(?:(?:INVALID_PATH|TIMEOUT_EXCEEDED) regex [0-9]+|INVALID_PATH select [0-9]+|TIMEOUT_EXCEEDED select)\z') {
+    $message = 'INVALID_PATH select'
   }
   try { [void](_emit $message 'e' $callback) } catch {}
 }

@@ -70,8 +70,19 @@ export async function verifySelectorsV4(resolve) {
     messages.push([message, level]);
     throw new Error('observador indisponível');
   };
-  assert.equal(resolve(nested, '  count(.secret[?)', report), null);
-  assert.deepEqual(messages, [['INVALID_PATH select 16', 'error']]);
+  const diagnostics = JSON.parse(await readFile(new URL('./selectors-v4-diagnostics.json', import.meta.url), 'utf8'));
+  const boundary = 'count(.items)'.padStart(2048);
+  assert.equal(resolve({ items: [1] }, boundary, report), '1');
+  assert.equal(resolve({}, 'count(.absent)', report), '0');
+  assert.deepEqual(messages, []);
+  for (const path of [boundary + ' ', 'count(.items)'.padEnd(2049), 'count(.items[?(' + ' '.repeat(2030) + '@.id)])']) {
+    diagnostics.push({ path, position: 0 });
+  }
+  for (const { path, position } of diagnostics) {
+    messages.length = 0;
+    assert.equal(resolve(nested, path, report), null);
+    assert.deepEqual(messages, [['INVALID_PATH select ' + position, 'error']]);
+  }
   const repeated = { x: 1 };
   const mixed = [1, '1', 1, true, 'true', null, null, repeated, repeated, { x: 1 }];
   assert.equal(resolve(mixed, 'all([*])'), '[1,"1",true,"true",null,{"x":1},{"x":1}]');

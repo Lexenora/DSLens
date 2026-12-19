@@ -1,0 +1,9 @@
+[
+  {"path":"  count(.secret[?)","position":16},
+  {"path":"all(.items[?(!(@.id))]->value)","position":29},
+  {"path":"all(.items[?(token(@.classe,\"a b\"))])","position":33},
+  {"path":"all(.items[?(@.id)]->bogus)","position":21},
+  {"path":"all(.items[?(@.id)]->name)extra","position":0},
+  {"path":".items[-1]","position":7},
+  {"path":".items[?(@.v=)]","position":13}
+]

@@ -575,8 +575,8 @@ def _is_selector_start(path):
     return bool(re.match(r'^(?:[.\[]|(?:first|all|count|exists)\()', path or ''))
 
 
-class _RegexError(ValueError):
-    """Diagnóstico sem padrão, assunto ou mensagem interna do motor."""
+class _SelectorError(ValueError):
+    """Diagnóstico seguro sem caminho, valor ou mensagem interna do motor."""
 
 
 def _compile_query_regex(pattern, flags, cache):
@@ -612,14 +612,14 @@ def _regex_matches(value, predicate, state):
     positions = len(value) + 1
     state['work'] -= weight * positions * (positions if repeated else 1)
     if state['work'] < 0 or time.monotonic() >= state['deadline']:
-        raise _RegexError(f"REGEX_LIMIT regex {predicate['position']}")
+        raise _SelectorError(f"REGEX_LIMIT regex {predicate['position']}")
     return engine.search(value) is not None
 
 
 class _SelectorParser:
     def __init__(self, source):
         if len(source) > QUERY_MAX_LENGTH:
-            raise ValueError('query limit')
+            raise _SelectorError('INVALID_PATH select 0')
         self.source = source.strip()
         self.offset = len(source) - len(source.lstrip())
         self.patterns = {}
@@ -628,6 +628,15 @@ class _SelectorParser:
         self.filters = 0
 
     def parse(self):
+        """Informa a posição no caminho original sem propagar o texto de entrada."""
+        try:
+            return self._parse_selector()
+        except _SelectorError:
+            raise
+        except (ValueError, RecursionError):
+            raise _SelectorError(f'INVALID_PATH select {self.offset + self.cursor}') from None
+
+    def _parse_selector(self):
         mode = 'default'
         match = re.match(r'^(first|all|count|exists)\(', self.source)
         if match:
@@ -639,13 +648,13 @@ class _SelectorParser:
             self.source = self.source[match.end():close]
             self.cursor = 0
         steps = self._parse_path()
-        if len(steps) > QUERY_MAX_STEPS:
-            raise ValueError('step limit')
         return {'mode': mode, 'steps': steps, 'deadline': self.deadline if self.patterns else None}
 
     def _parse_path(self):
         steps = []
         while self.cursor < len(self.source):
+            if len(steps) >= QUERY_MAX_STEPS:
+                raise ValueError('step limit')
             steps.append(self._parse_step())
         return steps
 
@@ -721,7 +730,7 @@ class _SelectorParser:
             try:
                 predicate = self._parse_text_predicate('regex')
             except (ValueError, re.error, RecursionError, OverflowError):
-                raise _RegexError(f'INVALID_PATH regex {position}') from None
+                raise _SelectorError(f'INVALID_PATH regex {position}') from None
             predicate['position'] = position
             return predicate
         if self._consume('literal('):
@@ -962,7 +971,7 @@ def _evaluate_selector(data, compiled):
         current = _dedupe(current)
     result = _materialize(current, compiled['mode'])
     if state['deadline'] is not None and time.monotonic() >= state['deadline']:
-        raise _RegexError('TIMEOUT_EXCEEDED select')
+        raise _SelectorError('TIMEOUT_EXCEEDED select')
     return result
 
 
@@ -1226,7 +1235,7 @@ def _select_recursive(node, target, state, depth):
 def _visit(state):
     """Interrompe a operação quando esgota o limite de visitas."""
     if state.get('deadline') is not None and time.monotonic() >= state['deadline']:
-        raise _RegexError('TIMEOUT_EXCEEDED select')
+        raise _SelectorError('TIMEOUT_EXCEEDED select')
     state['visited'] += 1
     if state['visited'] > QUERY_MAX_VISITED_NODES:
         raise ValueError('visited limit')
@@ -1281,11 +1290,11 @@ def resolve_dsl_data(data, path, callback=None):
     """Resolve um path canônico sobre dado carregado e retorna texto ou None."""
     try:
         compiled = _SelectorParser(path).parse()
-    except _RegexError as error:
+    except _SelectorError as error:
         _emit(str(error), 'e', callback)
         return None
     except Exception:
-        _emit('invalid path', 'e', callback)
+        _emit('INVALID_PATH select', 'e', callback)
         return None
     return _resolve_compiled(data, compiled, callback)
 
@@ -1294,12 +1303,12 @@ def _resolve_compiled(data, compiled, callback):
     """Preserva o retorno nulo e limita o diagnóstico aos códigos do seletor."""
     try:
         return _evaluate_selector(data, compiled)
-    except _RegexError as error:
+    except _SelectorError as error:
         _emit(str(error), 'e', callback)
         return None
     except Exception:
         # PROTECAO: a fachada fail-safe não propaga exceção de navegação.
-        _emit('invalid path', 'e', callback)
+        _emit('INVALID_PATH select', 'e', callback)
         return None
 
 
@@ -1349,11 +1358,11 @@ def resolve_parser_expression(
 
     try:
         compiled = _SelectorParser(dsl['path']).parse()
-    except _RegexError as error:
+    except _SelectorError as error:
         _emit(str(error), 'e', callback)
         return None
     except (ValueError, RecursionError):
-        _emit('invalid selector', 'e', callback)
+        _emit('INVALID_PATH select', 'e', callback)
         return None
 
     options = dsl.get('request')

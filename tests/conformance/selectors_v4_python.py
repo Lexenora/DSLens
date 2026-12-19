@@ -36,6 +36,23 @@ def verify_formats(module):
 def verify_selectors(resolve):
     """Exercita a API com vetores comuns, limites e dados próprios."""
     folder = Path(__file__).resolve().parent
+    diagnostics = json.loads((folder / 'selectors-v4-diagnostics.json').read_text(encoding='utf-8'))
+    messages = []
+
+    def report(message, level):
+        messages.append((message, level))
+        raise RuntimeError('observador')
+
+    boundary = 'count(.items)'.rjust(2048)
+    assert resolve({'items': [1]}, boundary, report) == '1'
+    assert resolve({}, 'count(.absent)', report) == '0' and not messages
+    for path in (boundary + ' ', 'count(.items)'.ljust(2049), 'count(.items[?(' + ' ' * 2030 + '@.id)])'):
+        diagnostics.append({'path': path, 'position': 0})
+    for case in diagnostics:
+        messages.clear()
+        assert resolve({}, case['path'], report) is None
+        assert messages == [(f"INVALID_PATH select {case['position']}", 'e')], messages
+
     invalid = []
     for filename in ('selectors-v3.json', 'selectors-v4.json', 'selectors-v4-text.json',
                      'selectors-v4-occurrences.json', 'selectors-v4-formats.json'):

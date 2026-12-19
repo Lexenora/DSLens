@@ -58,6 +58,24 @@ if (Get-Command ConvertFrom-Yaml -ErrorAction SilentlyContinue) {
 } elseif ($null -ne $yamlData -or $events.Count -ne 1 -or $events[0] -cne 'w parse failed (YAML_UNAVAILABLE)') {
   $failures.Add("diagnostico YAML incorreto $events")
 }
+$diagnostics = Get-Content -LiteralPath (Join-Path $root 'tests\conformance\selectors-v4-diagnostics.json') -Encoding UTF8 -Raw | ConvertFrom-Json
+$messages = [Collections.Generic.List[string]]::new()
+$report = { param($message, $level) $messages.Add("$level $message"); throw 'observador' }
+$boundary = 'count(.items)'.PadLeft(2048)
+if ((resolveDslData $formats.data $boundary $report) -cne '1' -or
+    (resolveDslData $formats.data 'count(.absent)' $report) -cne '0' -or $messages.Count) {
+  $failures.Add('limite valido ou ausencia com diagnostico')
+}
+foreach ($query in @(($boundary + ' '), 'count(.items)'.PadRight(2049), ('count(.items[?(' + (' ' * 2030) + '@.id)])'))) {
+  $diagnostics += [pscustomobject]@{ path = $query; position = 0 }
+}
+foreach ($case in $diagnostics) {
+  $messages.Clear()
+  $invalid = resolveDslData $formats.data $case.path $report
+  if ($null -ne $invalid -or $messages.Count -ne 1 -or $messages[0] -cne "e INVALID_PATH select $($case.position)") {
+    $failures.Add("diagnostico de selecao incorreto em $($case.position) obtido $messages")
+  }
+}
 $map = @{ items = @(@{ Tag = 'lume' }) }
 if ((resolveDslData $map 'all(.items[*].tag)') -cne '[]' -or
     (resolveDslData $map 'all(.items[*].Tag)') -cne '["lume"]') { $failures.Add('caixa de chave de mapa') }
