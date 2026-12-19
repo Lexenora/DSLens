@@ -196,9 +196,31 @@ export function toDslResult(value, code = 'INVALID_PATH') {
         }
         : { ok: true, value, error: null, metadata: {} };
 }
+/** Discriminantes internos da árvore de seleção, sem alterar a sintaxe pública. */
+var Kind;
+(function (Kind) {
+    Kind[Kind["Property"] = 1] = "Property";
+    Kind[Kind["Legacy"] = 2] = "Legacy";
+    Kind[Kind["Attribute"] = 3] = "Attribute";
+    Kind[Kind["Text"] = 4] = "Text";
+    Kind[Kind["Index"] = 5] = "Index";
+    Kind[Kind["Wildcard"] = 6] = "Wildcard";
+    Kind[Kind["Recursive"] = 7] = "Recursive";
+    Kind[Kind["Filter"] = 8] = "Filter";
+    Kind[Kind["Project"] = 9] = "Project";
+    Kind[Kind["Not"] = 10] = "Not";
+    Kind[Kind["Exists"] = 11] = "Exists";
+    Kind[Kind["Literal"] = 12] = "Literal";
+    Kind[Kind["Token"] = 13] = "Token";
+    Kind[Kind["Compare"] = 14] = "Compare";
+})(Kind || (Kind = {}));
+var Direction;
+(function (Direction) {
+    Direction[Direction["Value"] = 0] = "Value";
+    Direction[Direction["Name"] = 1] = "Name";
+})(Direction || (Direction = {}));
 function isSelectorStart(path) {
-    return (/^[.[]/u.test(path) ||
-        /^(?:first|all|count|exists)\(/u.test(path));
+    return /^(?:[.[]|(?:first|all|count|exists)\()/u.test(path);
 }
 /** Consome a consulta uma vez. O cursor indica o ponto da falha sem revelar o texto. */
 class SelectorParser {
@@ -230,50 +252,49 @@ class SelectorParser {
         return { mode: (wrapper?.[1] ?? 'default'), steps };
     }
     parseStep() {
-        if (this.consume('..'))
-            return { kind: 'recursive', target: this.parseRecursiveTarget() };
-        if (this.consume('.text()'))
-            return { kind: 'text' };
-        if (this.consume('.@'))
-            return { kind: 'attribute', name: this.parseName() };
-        if (this.consume('.['))
-            return { kind: 'property', name: this.parseQuoted(']') };
-        if (this.consume('.'))
-            return { kind: 'property', name: this.parseName() };
+        if (this.consume('.')) {
+            if (this.consume('.'))
+                return { kind: Kind.Recursive, target: this.parseRecursiveTarget() };
+            if (this.consume('text()'))
+                return { kind: Kind.Text };
+            return this.parseRecursiveTarget();
+        }
         if (this.consume('[*]'))
-            return { kind: 'wildcard' };
-        if (this.peek() !== '[')
-            invalid();
+            return { kind: Kind.Wildcard };
         const step = this.consume('[?(') ? this.parseFilter() : this.parseIndexOrLegacyFilter();
-        if (step.kind !== 'filter' || !this.consume('->'))
+        if (step.kind !== Kind.Filter || !this.consume('->'))
             return step;
         if (this.consume('item'))
             return step;
-        const direction = this.consume('name') ? 'name' : 'value';
-        if (direction === 'value')
+        const direction = this.consume('name') ? Direction.Name : Direction.Value;
+        if (direction === Direction.Value)
             this.expect('value');
         const predicate = step.predicate;
-        if (predicate.kind === 'not')
+        if (predicate.kind === Kind.Not)
             invalid();
-        namedMember(predicate.path);
-        return { kind: 'project', predicate, direction };
+        namedMember(predicate.path, direction, byName(predicate));
+        return { kind: Kind.Project, predicate, direction };
     }
+    /** O mesmo alvo pode seguir o ponto simples ou o passo recursivo. */
     parseRecursiveTarget() {
-        if (this.consume('@'))
-            return { kind: 'attribute', name: this.parseName() };
-        if (this.consume('['))
-            return { kind: 'property', name: this.parseQuoted(']') };
-        return { kind: 'property', name: this.parseName() };
+        if (this.consume('@')) {
+            // O nome expandido mantém toda a URI dentro das chaves.
+            const name = this.source.slice(this.cursor).match(/^(?:\{[^{}]+\}[A-Za-z0-9_-]+|[A-Za-z0-9_:$-]+)/u)?.[0];
+            if (!name || name.length > LIMITS.literalLength)
+                invalid();
+            this.cursor += name.length;
+            return { kind: Kind.Attribute, name };
+        }
+        return { kind: Kind.Property, name: this.consume('[') ? this.parseQuoted(']') : this.parseName() };
     }
     /** Compila o filtro inteiro antes de iniciar o percurso dos dados. */
     parseFilter() {
-        this.filters += 1;
-        if (this.filters > LIMITS.filters)
+        if (++this.filters > LIMITS.filters)
             invalid();
         const predicate = this.parsePredicate(0);
         this.skipSpaces();
         this.expect(')]');
-        return { kind: 'filter', predicate };
+        return { kind: Kind.Filter, predicate };
     }
     /** O prefixo nega a comparação ou existência completa, inclusive sem ocorrências. */
     parsePredicate(depth) {
@@ -281,7 +302,7 @@ class SelectorParser {
             invalid();
         this.skipSpaces();
         if (this.consume('!'))
-            return { kind: 'not', inner: this.parsePredicate(depth + 1) };
+            return { kind: Kind.Not, inner: this.parsePredicate(depth + 1) };
         if (this.consume('(')) {
             const inner = this.parsePredicate(depth + 1);
             this.skipSpaces();
@@ -289,15 +310,15 @@ class SelectorParser {
             return inner;
         }
         if (this.consume('literal('))
-            return this.parseTextPredicate('literal');
+            return this.parseTextPredicate(Kind.Literal);
         if (this.consume('token('))
-            return this.parseTextPredicate('token');
+            return this.parseTextPredicate(Kind.Token);
         this.expect('@');
         const path = this.parsePredicatePath();
         const operator = this.parseOperator();
         if (!operator)
-            return { kind: 'exists', path };
-        return { kind: 'compare', path, operator, value: this.parseScalar() };
+            return { kind: Kind.Exists, path };
+        return { kind: Kind.Compare, path, operator, value: this.parseScalar() };
     }
     /** Mantém o cursor e o orçamento de filtros ao ler passos relativos ao candidato. */
     parsePredicatePath() {
@@ -315,11 +336,8 @@ class SelectorParser {
         const operand = this.parseTextOperand();
         this.expect(',');
         this.skipSpaces();
-        const quote = this.peek();
-        if (quote !== '"' && quote !== "'")
-            invalid();
-        const term = this.parseString(quote);
-        if (kind === 'token' && (!term || /[ \t\f\r\n]/u.test(term))) {
+        const term = this.parseQuoted();
+        if (kind === Kind.Token && (!term || /[ \t\f\r\n]/u.test(term))) {
             invalid();
         }
         this.skipSpaces();
@@ -328,8 +346,8 @@ class SelectorParser {
     }
     parseTextOperand() {
         this.skipSpaces();
-        const direction = this.consume('name(') ? 'name' : 'value';
-        const wrapped = direction === 'name' || this.consume('value(');
+        const direction = this.consume('name(') ? Direction.Name : Direction.Value;
+        const wrapped = direction === Direction.Name || this.consume('value(');
         if (wrapped)
             this.skipSpaces();
         this.expect('@');
@@ -338,7 +356,7 @@ class SelectorParser {
             this.expect(')');
             this.skipSpaces();
         }
-        if (direction === 'name')
+        if (direction === Direction.Name)
             namedMember(path);
         return { path, direction };
     }
@@ -350,10 +368,10 @@ class SelectorParser {
             const value = this.parseScalar();
             this.expect(']');
             return {
-                kind: 'filter',
+                kind: Kind.Filter,
                 predicate: {
-                    kind: 'compare',
-                    path: [{ kind: 'property', name }],
+                    kind: Kind.Compare,
+                    path: [{ kind: Kind.Legacy, name }],
                     operator: '=',
                     value,
                 },
@@ -363,7 +381,7 @@ class SelectorParser {
         if (!digits)
             invalid();
         this.expect(']');
-        return { kind: 'index', index: Number(digits) };
+        return { kind: Kind.Index, index: Number(digits) };
     }
     parseScalar() {
         this.skipSpaces();
@@ -401,7 +419,8 @@ class SelectorParser {
         if (quote !== '"' && quote !== "'")
             invalid();
         const value = this.parseString(quote);
-        this.expect(close);
+        if (close)
+            this.expect(close);
         return value;
     }
     parseString(quote) {
@@ -455,7 +474,7 @@ function evaluateSelector(data, selector) {
     for (const step of selector.steps)
         current = applyStep(current, step, state);
     // Cada ocorrência projetada conserva sua posição, mesmo com valor ou nome repetido.
-    if (selector.steps.some((step) => step.kind === 'project'))
+    if (selector.steps.some((step) => step.kind === Kind.Project))
         return current;
     // O Set conserva a primeira ocorrência e compara objetos por identidade.
     return [...new Set(current)];
@@ -464,83 +483,115 @@ function applyStep(nodes, step, state) {
     const result = [];
     for (const node of nodes) {
         visit(state);
-        if (step.kind === 'property')
-            pushAll(result, selectProperty(node, step.name));
-        else if (step.kind === 'attribute')
-            pushDefined(result, selectAttribute(node, step.name));
-        else if (step.kind === 'text')
-            pushDefined(result, selectText(node));
-        else if (step.kind === 'index')
+        if (step.kind === Kind.Index)
             pushDefined(result, isArray(node) ? ownValue(node, step.index) : undefined);
-        else if (step.kind === 'wildcard')
-            pushAll(result, selectChildren(node));
-        else if (step.kind === 'filter' || step.kind === 'project') {
-            const candidates = isArray(node) || isXmlNode(node) ? selectChildren(node) : [node];
-            for (const candidate of candidates) {
-                if (step.kind === 'project')
+        else if (step.kind === Kind.Recursive)
+            pushAll(result, selectRecursive(node, step.target, state, 0));
+        else if (step.kind === Kind.Filter || step.kind === Kind.Project) {
+            // O elemento XML já é o candidato. Apenas as sequências são expandidas.
+            for (const candidate of isArray(node) ? selectChildren(node, state) : [node]) {
+                if (step.kind === Kind.Project)
                     projectMembers(candidate, step.predicate, step.direction, state, result);
-                else if (matchesPredicate(candidate, step.predicate, state))
+                else if (matchesPredicate(candidate, step.predicate, state)) {
                     result.push(candidate);
+                    if (step.predicate.kind === Kind.Compare && step.predicate.path[0]?.kind === Kind.Legacy && isXmlNode(candidate))
+                        return result;
+                }
             }
         }
-        else
-            pushAll(result, selectRecursive(node, step.target, state, 0));
+        else if (step.kind === Kind.Wildcard)
+            pushAll(result, selectChildren(node, state));
+        else if (isXmlNode(node)) {
+            for (const member of xmlMembers(node, step, state))
+                result.push(member.value);
+        }
+        else if (step.kind === Kind.Text) {
+            if (typeof node === 'string' || typeof node === 'number' || typeof node === 'boolean')
+                result.push(String(node));
+        }
+        else if (step.kind !== Kind.Attribute && node && typeof node === 'object' && !isArray(node)) {
+            pushDefined(result, ownValue(node, step.name));
+        }
         if (result.length > LIMITS.results)
             invalid();
     }
     return result;
 }
+function byName(predicate) {
+    return (predicate.kind === Kind.Literal || predicate.kind === Kind.Token) && predicate.direction === Direction.Name;
+}
 function matchesPredicate(node, predicate, state) {
-    if (predicate.kind === 'not')
+    if (predicate.kind === Kind.Not)
         return !matchesPredicate(node, predicate.inner, state);
-    if ((predicate.kind === 'literal' || predicate.kind === 'token') && predicate.direction === 'name') {
+    if (byName(predicate)) {
         return selectMembers(node, predicate.path, state).some(({ name }) => matchesMemberValue(name, predicate, state));
     }
     let values = [node];
     for (const step of predicate.path)
         values = applyStep(values, step, state);
-    if (predicate.kind === 'exists')
+    if (predicate.kind === Kind.Exists)
         return values.length > 0;
-    return values.some((value) => matchesMemberValue(value, predicate, state));
+    return values.some((value) => matchesMemberValue(memberValue(value, state), predicate, state));
+}
+function memberValue(value, state) {
+    return isXmlNode(value) ? xmlText(value, state) : value;
 }
 function matchesMemberValue(value, predicate, state) {
-    if (predicate.kind === 'exists')
+    if (predicate.kind === Kind.Exists)
         return true;
-    if (predicate.kind === 'literal')
+    if (predicate.kind === Kind.Literal)
         return typeof value === 'string' && value.includes(predicate.term);
-    if (predicate.kind === 'token') {
-        return predicate.direction === 'name' ? value === predicate.term : matchesToken(value, predicate.term, state);
+    if (predicate.kind === Kind.Token) {
+        return predicate.direction === Direction.Name ? value === predicate.term : matchesToken(value, predicate.term, state);
     }
     return compareScalar(value, predicate.operator, predicate.value);
 }
 function projectMembers(node, predicate, direction, state, result) {
-    const testName = (predicate.kind === 'literal' || predicate.kind === 'token') && predicate.direction === 'name';
+    const testName = byName(predicate);
     for (const { name, value } of selectMembers(node, predicate.path, state)) {
-        if (!matchesMemberValue(testName ? name : value, predicate, state))
+        // Ler o texto no máximo uma vez, sem descer em membros rejeitados pelo nome.
+        if (testName && !matchesMemberValue(name, predicate, state))
+            continue;
+        const scalar = direction === Direction.Value || (!testName && predicate.kind !== Kind.Exists)
+            ? memberValue(value, state) : value;
+        if (!testName && !matchesMemberValue(scalar, predicate, state))
             continue;
         if (result.length >= LIMITS.results)
             invalid();
-        result.push(direction === 'name' ? name : value);
+        result.push(direction === Direction.Name ? name : scalar);
     }
 }
 /** Exige uma ocorrência identificável em projeções e comparações por nome. */
-function namedMember(path) {
+function namedMember(path, direction = Direction.Name, self = true) {
     const last = path[path.length - 1];
-    if (last?.kind !== 'property' && last?.kind !== 'wildcard')
+    const kind = last?.kind;
+    if ((kind === undefined && self) || (kind === Kind.Text && direction === Direction.Value))
+        return;
+    if (kind !== Kind.Attribute && !mapStep(last))
         invalid();
-    return last;
+}
+function mapStep(step) {
+    return step?.kind === Kind.Property || step?.kind === Kind.Legacy || step?.kind === Kind.Wildcard;
 }
 function selectMembers(node, path, state) {
-    const last = namedMember(path);
+    const last = path[path.length - 1];
     let parents = [node];
     for (const step of path.slice(0, -1))
         parents = applyStep(parents, step, state);
     const members = [];
     for (const parent of new Set(parents)) {
         visit(state);
-        if (!parent || typeof parent !== 'object' || isArray(parent) || isXmlNode(parent))
+        if (!parent || typeof parent !== 'object' || isArray(parent))
             continue;
-        const keys = last.kind === 'property' ? [last.name] : dataKeys(parent);
+        if (isXmlNode(parent)) {
+            members.push(...xmlMembers(parent, last, state));
+            if (members.length > LIMITS.results)
+                invalid();
+            continue;
+        }
+        if (!mapStep(last))
+            continue;
+        const keys = last.kind === Kind.Wildcard ? dataKeys(parent) : [last.name];
         for (const key of keys) {
             visit(state);
             const value = ownValue(parent, key);
@@ -601,34 +652,13 @@ function ownValue(node, key) {
     if (typeof value !== 'function')
         return value;
 }
-function selectProperty(node, name) {
-    if (!node || typeof node !== 'object' || isArray(node))
-        return [];
-    return isXmlNode(node) ? xmlChildrenByName(node, name) : [ownValue(node, name)];
-}
-function selectAttribute(node, name) {
-    if (!isXmlNode(node))
-        return undefined;
-    const element = node;
-    if (name.startsWith('{')) {
-        const close = name.indexOf('}');
-        if (close > 1)
-            return element.getAttributeNS(name.slice(1, close), name.slice(close + 1)) ?? undefined;
-    }
-    return element.getAttribute(name) ?? undefined;
-}
-function selectText(node) {
-    if (isXmlNode(node))
-        return node.textContent ?? '';
-    return typeof node === 'string' || typeof node === 'number' || typeof node === 'boolean' ? String(node) : undefined;
-}
 function dataKeys(node) {
     const keys = Object.keys(node);
     if (keys.length > LIMITS.visitedNodes)
         invalid();
     return keys;
 }
-function selectChildren(node) {
+function selectChildren(node, state) {
     if (isArray(node)) {
         if (node.length > LIMITS.visitedNodes)
             invalid();
@@ -638,7 +668,7 @@ function selectChildren(node) {
         return result;
     }
     if (isXmlNode(node))
-        return Array.from(node.childNodes).filter((child) => child.nodeType === 1);
+        return xmlMembers(node, { kind: Kind.Wildcard }, state).map(member => member.value);
     if (node && typeof node === 'object')
         return dataKeys(node).map((key) => ownValue(node, key)).filter((item) => item !== undefined);
     return [];
@@ -647,7 +677,7 @@ function selectRecursive(node, target, state, depth) {
     if (depth > LIMITS.recursiveDepth)
         invalid();
     const result = [...applyStep([node], target, state)];
-    for (const child of selectChildren(node))
+    for (const child of selectChildren(node, state))
         result.push(...selectRecursive(child, target, state, depth + 1));
     return result;
 }
@@ -663,17 +693,54 @@ function isXmlNode(value) {
         return false;
     }
 }
-function xmlChildrenByName(node, name) {
-    return Array.from(node.childNodes).filter((child) => {
-        const item = child;
-        if (item.nodeType !== 1)
-            return false;
-        if (name.startsWith('{')) {
-            const close = name.indexOf('}');
-            return close > 1 && item.namespaceURI === name.slice(1, close) && item.localName === name.slice(close + 1);
-        }
-        return item.localName === name || item.nodeName === name;
+/** Usa os acessores nativos do DOM mesmo com campos homônimos no dado ou outro frame. */
+function xmlField(node, key) {
+    return Reflect.get(Node.prototype, key, node);
+}
+function xmlText(node, state, depth = 0) {
+    if (depth > LIMITS.recursiveDepth)
+        invalid();
+    let text = '';
+    xmlField(node, 'childNodes').forEach(child => {
+        visit(state);
+        const type = xmlField(child, 'nodeType');
+        if (type === 1)
+            text += xmlText(child, state, depth + 1);
+        if (type === 3 || type === 4)
+            text += xmlField(child, 'nodeValue');
     });
+    return text;
+}
+/** Mantém o elemento até a projeção e distingue o nome local do expandido. */
+function xmlMembers(node, step, state) {
+    if (step?.kind === Kind.Text)
+        return [{ name: undefined, value: xmlText(node, state) }];
+    if (step?.kind === Kind.Attribute || step?.kind === Kind.Legacy) {
+        const { name } = step;
+        const end = name.indexOf('}');
+        const value = Element.prototype.getAttributeNS.call(node, end < 0 ? null : name.slice(1, end), name.slice(end + 1));
+        return value === null ? [] : [{ name, value }];
+    }
+    const members = [];
+    function add(value) {
+        const local = Reflect.get(Element.prototype, 'localName', value);
+        const uri = Reflect.get(Element.prototype, 'namespaceURI', value);
+        const name = uri ? '{' + uri + '}' + local : local;
+        if (step?.kind !== Kind.Property || step.name === local || step.name === name) {
+            if (members.length >= LIMITS.results)
+                invalid();
+            members.push({ name, value });
+        }
+    }
+    if (!step)
+        add(node);
+    else
+        xmlField(node, 'childNodes').forEach(child => {
+            visit(state);
+            if (xmlField(child, 'nodeType') === 1)
+                add(child);
+        });
+    return members;
 }
 function pushAll(target, values) {
     for (const value of values)
@@ -684,8 +751,7 @@ function pushDefined(target, value) {
         target.push(value);
 }
 function visit(state) {
-    state.visited += 1;
-    if (state.visited > LIMITS.visitedNodes)
+    if (++state.visited > LIMITS.visitedNodes)
         invalid();
 }
 function materialize(values, mode) {
@@ -702,7 +768,7 @@ function materialize(values, mode) {
         return selected.length ? stableJson(selected) : null;
     // O retorno legado de um mapa não deve chamar conversores fornecidos pelo dado.
     if (isXmlNode(selected))
-        return selected.textContent ?? '';
+        return xmlText(selected, { visited: 0 });
     return typeof selected === 'object' ? '[object Object]' : String(selected);
 }
 function toJsonValue(value, state, depth) {
@@ -710,7 +776,7 @@ function toJsonValue(value, state, depth) {
         invalid();
     visit(state);
     if (isXmlNode(value))
-        return value.textContent ?? '';
+        return xmlText(value, state);
     if (isArray(value)) {
         if (value.length > LIMITS.visitedNodes)
             invalid();

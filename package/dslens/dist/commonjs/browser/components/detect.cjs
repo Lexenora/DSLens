@@ -146,6 +146,6 @@ function hasParserExpression(source) {
   return DSL_EXPRESSION.test(source) || parseDslExpression(source) !== null;
 }
 function isSelectorStart(path) {
-  return /^[.[]/u.test(path) || /^(?:first|all|count|exists)\(/u.test(path);
+  return /^(?:[.[]|(?:first|all|count|exists)\()/u.test(path);
 }
 //# sourceMappingURL=detect.cjs.map

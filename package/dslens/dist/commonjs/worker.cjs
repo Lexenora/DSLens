@@ -189,7 +189,7 @@ function toDslResult(value, code = "INVALID_PATH") {
   } : { ok: true, value, error: null, metadata: {} };
 }
 function isSelectorStart(path) {
-  return /^[.[]/u.test(path) || /^(?:first|all|count|exists)\(/u.test(path);
+  return /^(?:[.[]|(?:first|all|count|exists)\()/u.test(path);
 }
 var SelectorParser = class {
   constructor(source) {
@@ -216,55 +216,58 @@ var SelectorParser = class {
     return { mode: wrapper?.[1] ?? "default", steps };
   }
   parseStep() {
-    if (this.consume("..")) return { kind: "recursive", target: this.parseRecursiveTarget() };
-    if (this.consume(".text()")) return { kind: "text" };
-    if (this.consume(".@")) return { kind: "attribute", name: this.parseName() };
-    if (this.consume(".[")) return { kind: "property", name: this.parseQuoted("]") };
-    if (this.consume(".")) return { kind: "property", name: this.parseName() };
-    if (this.consume("[*]")) return { kind: "wildcard" };
-    if (this.peek() !== "[") invalid();
+    if (this.consume(".")) {
+      if (this.consume(".")) return { kind: 7 /* Recursive */, target: this.parseRecursiveTarget() };
+      if (this.consume("text()")) return { kind: 4 /* Text */ };
+      return this.parseRecursiveTarget();
+    }
+    if (this.consume("[*]")) return { kind: 6 /* Wildcard */ };
     const step = this.consume("[?(") ? this.parseFilter() : this.parseIndexOrLegacyFilter();
-    if (step.kind !== "filter" || !this.consume("->")) return step;
+    if (step.kind !== 8 /* Filter */ || !this.consume("->")) return step;
     if (this.consume("item")) return step;
-    const direction = this.consume("name") ? "name" : "value";
-    if (direction === "value") this.expect("value");
+    const direction = this.consume("name") ? 1 /* Name */ : 0 /* Value */;
+    if (direction === 0 /* Value */) this.expect("value");
     const predicate = step.predicate;
-    if (predicate.kind === "not") invalid();
-    namedMember(predicate.path);
-    return { kind: "project", predicate, direction };
+    if (predicate.kind === 10 /* Not */) invalid();
+    namedMember(predicate.path, direction, byName(predicate));
+    return { kind: 9 /* Project */, predicate, direction };
   }
+  /** O mesmo alvo pode seguir o ponto simples ou o passo recursivo. */
   parseRecursiveTarget() {
-    if (this.consume("@")) return { kind: "attribute", name: this.parseName() };
-    if (this.consume("[")) return { kind: "property", name: this.parseQuoted("]") };
-    return { kind: "property", name: this.parseName() };
+    if (this.consume("@")) {
+      const name = this.source.slice(this.cursor).match(/^(?:\{[^{}]+\}[A-Za-z0-9_-]+|[A-Za-z0-9_:$-]+)/u)?.[0];
+      if (!name || name.length > LIMITS.literalLength) invalid();
+      this.cursor += name.length;
+      return { kind: 3 /* Attribute */, name };
+    }
+    return { kind: 1 /* Property */, name: this.consume("[") ? this.parseQuoted("]") : this.parseName() };
   }
   /** Compila o filtro inteiro antes de iniciar o percurso dos dados. */
   parseFilter() {
-    this.filters += 1;
-    if (this.filters > LIMITS.filters) invalid();
+    if (++this.filters > LIMITS.filters) invalid();
     const predicate = this.parsePredicate(0);
     this.skipSpaces();
     this.expect(")]");
-    return { kind: "filter", predicate };
+    return { kind: 8 /* Filter */, predicate };
   }
   /** O prefixo nega a comparação ou existência completa, inclusive sem ocorrências. */
   parsePredicate(depth) {
     if (depth > LIMITS.steps) invalid();
     this.skipSpaces();
-    if (this.consume("!")) return { kind: "not", inner: this.parsePredicate(depth + 1) };
+    if (this.consume("!")) return { kind: 10 /* Not */, inner: this.parsePredicate(depth + 1) };
     if (this.consume("(")) {
       const inner = this.parsePredicate(depth + 1);
       this.skipSpaces();
       this.expect(")");
       return inner;
     }
-    if (this.consume("literal(")) return this.parseTextPredicate("literal");
-    if (this.consume("token(")) return this.parseTextPredicate("token");
+    if (this.consume("literal(")) return this.parseTextPredicate(12 /* Literal */);
+    if (this.consume("token(")) return this.parseTextPredicate(13 /* Token */);
     this.expect("@");
     const path = this.parsePredicatePath();
     const operator = this.parseOperator();
-    if (!operator) return { kind: "exists", path };
-    return { kind: "compare", path, operator, value: this.parseScalar() };
+    if (!operator) return { kind: 11 /* Exists */, path };
+    return { kind: 14 /* Compare */, path, operator, value: this.parseScalar() };
   }
   /** Mantém o cursor e o orçamento de filtros ao ler passos relativos ao candidato. */
   parsePredicatePath() {
@@ -281,10 +284,8 @@ var SelectorParser = class {
     const operand = this.parseTextOperand();
     this.expect(",");
     this.skipSpaces();
-    const quote = this.peek();
-    if (quote !== '"' && quote !== "'") invalid();
-    const term = this.parseString(quote);
-    if (kind === "token" && (!term || /[ \t\f\r\n]/u.test(term))) {
+    const term = this.parseQuoted();
+    if (kind === 13 /* Token */ && (!term || /[ \t\f\r\n]/u.test(term))) {
       invalid();
     }
     this.skipSpaces();
@@ -293,8 +294,8 @@ var SelectorParser = class {
   }
   parseTextOperand() {
     this.skipSpaces();
-    const direction = this.consume("name(") ? "name" : "value";
-    const wrapped = direction === "name" || this.consume("value(");
+    const direction = this.consume("name(") ? 1 /* Name */ : 0 /* Value */;
+    const wrapped = direction === 1 /* Name */ || this.consume("value(");
     if (wrapped) this.skipSpaces();
     this.expect("@");
     const path = this.parsePredicatePath();
@@ -302,7 +303,7 @@ var SelectorParser = class {
       this.expect(")");
       this.skipSpaces();
     }
-    if (direction === "name") namedMember(path);
+    if (direction === 1 /* Name */) namedMember(path);
     return { path, direction };
   }
   parseIndexOrLegacyFilter() {
@@ -313,10 +314,10 @@ var SelectorParser = class {
       const value = this.parseScalar();
       this.expect("]");
       return {
-        kind: "filter",
+        kind: 8 /* Filter */,
         predicate: {
-          kind: "compare",
-          path: [{ kind: "property", name }],
+          kind: 14 /* Compare */,
+          path: [{ kind: 2 /* Legacy */, name }],
           operator: "=",
           value
         }
@@ -325,7 +326,7 @@ var SelectorParser = class {
     const digits = this.readWhile(/[0-9]/u);
     if (!digits) invalid();
     this.expect("]");
-    return { kind: "index", index: Number(digits) };
+    return { kind: 5 /* Index */, index: Number(digits) };
   }
   parseScalar() {
     this.skipSpaces();
@@ -354,7 +355,7 @@ var SelectorParser = class {
     const quote = this.peek();
     if (quote !== '"' && quote !== "'") invalid();
     const value = this.parseString(quote);
-    this.expect(close);
+    if (close) this.expect(close);
     return value;
   }
   parseString(quote) {
@@ -399,71 +400,95 @@ function evaluateSelector(data, selector) {
   const state = { visited: 0 };
   let current = [data];
   for (const step of selector.steps) current = applyStep(current, step, state);
-  if (selector.steps.some((step) => step.kind === "project")) return current;
+  if (selector.steps.some((step) => step.kind === 9 /* Project */)) return current;
   return [...new Set(current)];
 }
 function applyStep(nodes, step, state) {
   const result = [];
   for (const node of nodes) {
     visit(state);
-    if (step.kind === "property") pushAll(result, selectProperty(node, step.name));
-    else if (step.kind === "attribute") pushDefined(result, selectAttribute(node, step.name));
-    else if (step.kind === "text") pushDefined(result, selectText(node));
-    else if (step.kind === "index") pushDefined(result, isArray(node) ? ownValue(node, step.index) : void 0);
-    else if (step.kind === "wildcard") pushAll(result, selectChildren(node));
-    else if (step.kind === "filter" || step.kind === "project") {
-      const candidates = isArray(node) || isXmlNode(node) ? selectChildren(node) : [node];
-      for (const candidate of candidates) {
-        if (step.kind === "project") projectMembers(candidate, step.predicate, step.direction, state, result);
-        else if (matchesPredicate(candidate, step.predicate, state)) result.push(candidate);
+    if (step.kind === 5 /* Index */) pushDefined(result, isArray(node) ? ownValue(node, step.index) : void 0);
+    else if (step.kind === 7 /* Recursive */) pushAll(result, selectRecursive(node, step.target, state, 0));
+    else if (step.kind === 8 /* Filter */ || step.kind === 9 /* Project */) {
+      for (const candidate of isArray(node) ? selectChildren(node, state) : [node]) {
+        if (step.kind === 9 /* Project */) projectMembers(candidate, step.predicate, step.direction, state, result);
+        else if (matchesPredicate(candidate, step.predicate, state)) {
+          result.push(candidate);
+          if (step.predicate.kind === 14 /* Compare */ && step.predicate.path[0]?.kind === 2 /* Legacy */ && isXmlNode(candidate)) return result;
+        }
       }
-    } else pushAll(result, selectRecursive(node, step.target, state, 0));
+    } else if (step.kind === 6 /* Wildcard */) pushAll(result, selectChildren(node, state));
+    else if (isXmlNode(node)) {
+      for (const member of xmlMembers(node, step, state)) result.push(member.value);
+    } else if (step.kind === 4 /* Text */) {
+      if (typeof node === "string" || typeof node === "number" || typeof node === "boolean") result.push(String(node));
+    } else if (step.kind !== 3 /* Attribute */ && node && typeof node === "object" && !isArray(node)) {
+      pushDefined(result, ownValue(node, step.name));
+    }
     if (result.length > LIMITS.results) invalid();
   }
   return result;
 }
+function byName(predicate) {
+  return (predicate.kind === 12 /* Literal */ || predicate.kind === 13 /* Token */) && predicate.direction === 1 /* Name */;
+}
 function matchesPredicate(node, predicate, state) {
-  if (predicate.kind === "not") return !matchesPredicate(node, predicate.inner, state);
-  if ((predicate.kind === "literal" || predicate.kind === "token") && predicate.direction === "name") {
+  if (predicate.kind === 10 /* Not */) return !matchesPredicate(node, predicate.inner, state);
+  if (byName(predicate)) {
     return selectMembers(node, predicate.path, state).some(
       ({ name }) => matchesMemberValue(name, predicate, state)
     );
   }
   let values = [node];
   for (const step of predicate.path) values = applyStep(values, step, state);
-  if (predicate.kind === "exists") return values.length > 0;
-  return values.some((value) => matchesMemberValue(value, predicate, state));
+  if (predicate.kind === 11 /* Exists */) return values.length > 0;
+  return values.some((value) => matchesMemberValue(memberValue(value, state), predicate, state));
+}
+function memberValue(value, state) {
+  return isXmlNode(value) ? xmlText(value, state) : value;
 }
 function matchesMemberValue(value, predicate, state) {
-  if (predicate.kind === "exists") return true;
-  if (predicate.kind === "literal") return typeof value === "string" && value.includes(predicate.term);
-  if (predicate.kind === "token") {
-    return predicate.direction === "name" ? value === predicate.term : matchesToken(value, predicate.term, state);
+  if (predicate.kind === 11 /* Exists */) return true;
+  if (predicate.kind === 12 /* Literal */) return typeof value === "string" && value.includes(predicate.term);
+  if (predicate.kind === 13 /* Token */) {
+    return predicate.direction === 1 /* Name */ ? value === predicate.term : matchesToken(value, predicate.term, state);
   }
   return compareScalar(value, predicate.operator, predicate.value);
 }
 function projectMembers(node, predicate, direction, state, result) {
-  const testName = (predicate.kind === "literal" || predicate.kind === "token") && predicate.direction === "name";
+  const testName = byName(predicate);
   for (const { name, value } of selectMembers(node, predicate.path, state)) {
-    if (!matchesMemberValue(testName ? name : value, predicate, state)) continue;
+    if (testName && !matchesMemberValue(name, predicate, state)) continue;
+    const scalar = direction === 0 /* Value */ || !testName && predicate.kind !== 11 /* Exists */ ? memberValue(value, state) : value;
+    if (!testName && !matchesMemberValue(scalar, predicate, state)) continue;
     if (result.length >= LIMITS.results) invalid();
-    result.push(direction === "name" ? name : value);
+    result.push(direction === 1 /* Name */ ? name : scalar);
   }
 }
-function namedMember(path) {
+function namedMember(path, direction = 1 /* Name */, self = true) {
   const last = path[path.length - 1];
-  if (last?.kind !== "property" && last?.kind !== "wildcard") invalid();
-  return last;
+  const kind = last?.kind;
+  if (kind === void 0 && self || kind === 4 /* Text */ && direction === 0 /* Value */) return;
+  if (kind !== 3 /* Attribute */ && !mapStep(last)) invalid();
+}
+function mapStep(step) {
+  return step?.kind === 1 /* Property */ || step?.kind === 2 /* Legacy */ || step?.kind === 6 /* Wildcard */;
 }
 function selectMembers(node, path, state) {
-  const last = namedMember(path);
+  const last = path[path.length - 1];
   let parents = [node];
   for (const step of path.slice(0, -1)) parents = applyStep(parents, step, state);
   const members = [];
   for (const parent of new Set(parents)) {
     visit(state);
-    if (!parent || typeof parent !== "object" || isArray(parent) || isXmlNode(parent)) continue;
-    const keys = last.kind === "property" ? [last.name] : dataKeys(parent);
+    if (!parent || typeof parent !== "object" || isArray(parent)) continue;
+    if (isXmlNode(parent)) {
+      members.push(...xmlMembers(parent, last, state));
+      if (members.length > LIMITS.results) invalid();
+      continue;
+    }
+    if (!mapStep(last)) continue;
+    const keys = last.kind === 6 /* Wildcard */ ? dataKeys(parent) : [last.name];
     for (const key of keys) {
       visit(state);
       const value = ownValue(parent, key);
@@ -509,39 +534,19 @@ function ownValue(node, key) {
   const value = Object.getOwnPropertyDescriptor(node, key)?.value;
   if (typeof value !== "function") return value;
 }
-function selectProperty(node, name) {
-  if (!node || typeof node !== "object" || isArray(node)) return [];
-  return isXmlNode(node) ? xmlChildrenByName(node, name) : [ownValue(node, name)];
-}
-function selectAttribute(node, name) {
-  if (!isXmlNode(node)) return void 0;
-  const element = node;
-  if (name.startsWith("{")) {
-    const close = name.indexOf("}");
-    if (close > 1) return element.getAttributeNS(name.slice(1, close), name.slice(close + 1)) ?? void 0;
-  }
-  return element.getAttribute(name) ?? void 0;
-}
-function selectText(node) {
-  if (isXmlNode(node)) return node.textContent ?? "";
-  return typeof node === "string" || typeof node === "number" || typeof node === "boolean" ? String(node) : void 0;
-}
 function dataKeys(node) {
   const keys = Object.keys(node);
   if (keys.length > LIMITS.visitedNodes) invalid();
   return keys;
 }
-function selectChildren(node) {
+function selectChildren(node, state) {
   if (isArray(node)) {
     if (node.length > LIMITS.visitedNodes) invalid();
     const result = [];
     for (let i = 0; i < node.length; i++) pushDefined(result, ownValue(node, i));
     return result;
   }
-  if (isXmlNode(node))
-    return Array.from(node.childNodes).filter(
-      (child) => child.nodeType === 1
-    );
+  if (isXmlNode(node)) return xmlMembers(node, { kind: 6 /* Wildcard */ }, state).map((member) => member.value);
   if (node && typeof node === "object")
     return dataKeys(node).map((key) => ownValue(node, key)).filter((item) => item !== void 0);
   return [];
@@ -549,7 +554,7 @@ function selectChildren(node) {
 function selectRecursive(node, target, state, depth) {
   if (depth > LIMITS.recursiveDepth) invalid();
   const result = [...applyStep([node], target, state)];
-  for (const child of selectChildren(node))
+  for (const child of selectChildren(node, state))
     result.push(...selectRecursive(child, target, state, depth + 1));
   return result;
 }
@@ -562,16 +567,44 @@ function isXmlNode(value) {
     return false;
   }
 }
-function xmlChildrenByName(node, name) {
-  return Array.from(node.childNodes).filter((child) => {
-    const item = child;
-    if (item.nodeType !== 1) return false;
-    if (name.startsWith("{")) {
-      const close = name.indexOf("}");
-      return close > 1 && item.namespaceURI === name.slice(1, close) && item.localName === name.slice(close + 1);
-    }
-    return item.localName === name || item.nodeName === name;
+function xmlField(node, key) {
+  return Reflect.get(Node.prototype, key, node);
+}
+function xmlText(node, state, depth = 0) {
+  if (depth > LIMITS.recursiveDepth) invalid();
+  let text = "";
+  xmlField(node, "childNodes").forEach((child) => {
+    visit(state);
+    const type = xmlField(child, "nodeType");
+    if (type === 1) text += xmlText(child, state, depth + 1);
+    if (type === 3 || type === 4) text += xmlField(child, "nodeValue");
   });
+  return text;
+}
+function xmlMembers(node, step, state) {
+  if (step?.kind === 4 /* Text */) return [{ name: void 0, value: xmlText(node, state) }];
+  if (step?.kind === 3 /* Attribute */ || step?.kind === 2 /* Legacy */) {
+    const { name } = step;
+    const end = name.indexOf("}");
+    const value = Element.prototype.getAttributeNS.call(node, end < 0 ? null : name.slice(1, end), name.slice(end + 1));
+    return value === null ? [] : [{ name, value }];
+  }
+  const members = [];
+  function add(value) {
+    const local = Reflect.get(Element.prototype, "localName", value);
+    const uri = Reflect.get(Element.prototype, "namespaceURI", value);
+    const name = uri ? "{" + uri + "}" + local : local;
+    if (step?.kind !== 1 /* Property */ || step.name === local || step.name === name) {
+      if (members.length >= LIMITS.results) invalid();
+      members.push({ name, value });
+    }
+  }
+  if (!step) add(node);
+  else xmlField(node, "childNodes").forEach((child) => {
+    visit(state);
+    if (xmlField(child, "nodeType") === 1) add(child);
+  });
+  return members;
 }
 function pushAll(target, values) {
   for (const value of values) pushDefined(target, value);
@@ -580,8 +613,7 @@ function pushDefined(target, value) {
   if (value !== void 0) target.push(value);
 }
 function visit(state) {
-  state.visited += 1;
-  if (state.visited > LIMITS.visitedNodes) invalid();
+  if (++state.visited > LIMITS.visitedNodes) invalid();
 }
 function materialize(values, mode) {
   if (mode === "exists") return values.length > 0 ? "true" : "false";
@@ -590,13 +622,13 @@ function materialize(values, mode) {
   const selected = mode === "first" ? values[0] : values.length === 1 ? values[0] : values;
   if (selected === void 0 || selected === null) return null;
   if (isArray(selected)) return selected.length ? stableJson(selected) : null;
-  if (isXmlNode(selected)) return selected.textContent ?? "";
+  if (isXmlNode(selected)) return xmlText(selected, { visited: 0 });
   return typeof selected === "object" ? "[object Object]" : String(selected);
 }
 function toJsonValue(value, state, depth) {
   if (depth > LIMITS.recursiveDepth) invalid();
   visit(state);
-  if (isXmlNode(value)) return value.textContent ?? "";
+  if (isXmlNode(value)) return xmlText(value, state);
   if (isArray(value)) {
     if (value.length > LIMITS.visitedNodes) invalid();
     return Array.from({ length: value.length }, (_, i) => toJsonValue(ownValue(value, i), state, depth + 1));
