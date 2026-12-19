@@ -500,9 +500,9 @@ autorizacao_codigo=humana|base=8e71824|escopo=implementação e testes locais em
 dependencias=FT-20261214004, FT-20261214006, FT-20261214007
 contexto=.ia.rules/state/contexts/FT-20261214001/FT-20261214008.md
 
-FT-20261214009|nome=Validação, portal e demo (código)|tipo=implementacao_codigo|classe=implementacao_codigo|status=pendente|criado_em=2026-12-14T03:58:46.009Z
+FT-20261214009|nome=Validação, portal e demo (código)|tipo=implementacao_codigo|classe=implementacao_codigo|status=em_andamento|criado_em=2026-12-14T03:58:46.009Z
 autorizacao_codigo=humana|base=8e71824|escopo=implementação e testes locais em dev
-dependencias=FT-20261214005, FT-20261214006, FT-20261214007, FT-20261214008, FT-20260810-003
+dependencias=FT-20261214005, FT-20261214006 para a qualificação inicial da CI. A integração completa também depende de FT-20261214007, FT-20261214008 e FT-20260810-003.
 contexto=.ia.rules/state/contexts/FT-20261214001/FT-20261214009.md
 
 CONTINUIDADE=FT-20261214001 adendos 01 e 02, plano em .ia.rules/state/contexts/FT-20261214001/master.md. LocalWorker obrigatório. Push de incrementos seguros e validados em dev. Release patch por recurso validado e minor final após conclusão integral do DSLens. Encadeamento somente após publicação final comprovada.

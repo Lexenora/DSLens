@@ -1,0 +1,36 @@
+/* Origem: https://github.com/Lexenora/DSLens | JeanCarloEM (https://jeancarloem.com)
+ * Uso, cópia e distribuição sob MPL-2.0 https://mozilla.org/MPL/2.0/ | RCF §14.1 */
+import assert from 'node:assert/strict';
+import { readFile } from 'node:fs/promises';
+import { parse } from 'yaml';
+
+/** Lê os documentos versionados sem executar comandos definidos pelo YAML. */
+async function workflow(name) {
+  return parse(await readFile(`.github/workflows/${name}.yml`, 'utf8'));
+}
+
+const pkg = JSON.parse(await readFile('package.json', 'utf8'));
+const tests = await workflow('tests');
+const release = await workflow('release');
+const pages = await workflow('pages');
+
+// A CI precisa propagar a falha do mesmo executor determinístico usado localmente.
+assert.equal(pkg.scripts.test, 'npm run agent:verify && node scripts/test/run.mjs');
+assert.ok(Object.hasOwn(tests.on, 'push'), 'CI sem gatilho de push');
+assert.ok(Object.hasOwn(tests.on, 'workflow_dispatch'), 'CI sem gatilho manual');
+assert.ok(tests.on.push?.['paths-ignore']?.includes('**/*.md'),
+  'documentação Markdown isolada não deve disparar a CI');
+const job = tests.jobs.test;
+const step = job.steps.find(item => item.run === 'npm test');
+assert.ok(step, 'CI deve executar npm test');
+for (const scope of [tests, job, step]) {
+  assert.ok(!scope['continue-on-error'], 'falha de teste ignorada');
+  assert.notEqual(String(scope.env?.DSLENS_TEST_REAL), '1',
+    'CI determinística não usa APIs reais');
+}
+assert.ok(release.on?.release?.types?.includes('published'),
+  'workflow npm não reage a release publicada');
+assert.deepEqual(Object.keys(pages.on), ['workflow_dispatch'],
+  'publicação Pages deve ser exclusivamente manual');
+assert.equal(pages.permissions?.pages, 'write');
+assert.equal(pages.permissions?.contents, 'read');
