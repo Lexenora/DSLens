@@ -192,6 +192,7 @@ Set-Variable QUERY_MAX_VISITED_NODES    10000 -Option Constant -Scope Script
 Set-Variable QUERY_MAX_RESULTS          1024 -Option Constant -Scope Script
 Set-Variable QUERY_MAX_FILTERS          32   -Option Constant -Scope Script
 Set-Variable QUERY_MAX_LITERAL_LENGTH   512  -Option Constant -Scope Script
+Set-Variable QUERY_REGEX_TIMEOUT_MS     100  -Option Constant -Scope Script
 
 Set-Variable ERROR_HTTP                 'HTTP_ERROR'       -Option Constant -Scope Script
 Set-Variable ERROR_TIMEOUT              'TIMEOUT_EXCEEDED' -Option Constant -Scope Script
@@ -783,19 +784,24 @@ function _parser_skip_spaces { param($p) [void](_parser_read_while $p '\s') }
 
 function _parse_selector {
   param([string]$source)
+  $timer = [Diagnostics.Stopwatch]::StartNew()
   $mode = 'default'
   $path = $source.Trim()
+  $offset = $source.Length - $source.TrimStart().Length
   if ($path -match '^(first|all|count|exists)\(') {
     $mode = $matches[1]
     $open = $matches[0].Length - 1
     $close = _find_selector_close $path $open
     if ($close -ne ($path.Length - 1)) { throw "invalid function" }
-    $path = $path.Substring($matches[0].Length, $close - $matches[0].Length)
+    $offset += $open + 1
+    $path = $path.Substring($open + 1, $close - $open - 1)
   }
   $p = _new_parser $path
-  $steps = _parse_path $p
+  $p.offset = $offset + $path.Length - $path.TrimStart().Length
+  $p.patterns = [Collections.Hashtable]::new([StringComparer]::Ordinal)
+  $steps = @(_parse_path $p)
   if ($steps.Count -gt $script:QUERY_MAX_STEPS) { throw "step limit" }
-  return @{ mode = $mode; steps = $steps }
+  return @{ mode = $mode; steps = $steps; timer = $timer; regex = $p.patterns.Count -gt 0 }
 }
 
 function _find_selector_close {
@@ -871,6 +877,17 @@ function _parse_predicate {
     return $inner
   }
 
+  if (_parser_consume $p 'regex(') {
+    $position = $p.offset + $p.cursor - 6
+    try {
+      $predicate = _parse_text_predicate $p 'regex'
+      $predicate.position = $position
+      return $predicate
+    } catch {
+      # A mensagem do motor pode incluir o padrão completo.
+      throw "INVALID_PATH regex $position"
+    }
+  }
   if (_parser_consume $p 'literal(') { return _parse_text_predicate $p 'literal' }
   if (_parser_consume $p 'token(') { return _parse_text_predicate $p 'token' }
   $path = _parse_relative_operand $p
@@ -910,9 +927,47 @@ function _parse_text_predicate {
   $term = _parse_string $p $quote
   if ($kind -eq 'token' -and (-not $term -or $term -match '[ \t\f\r\n]')) { throw "invalid token term" }
   _parser_skip_spaces $p
+  if ($kind -eq 'regex') {
+    _parser_expect $p ','
+    _parser_skip_spaces $p
+    $quote = _parser_peek $p
+    if ($quote -notin @('"', "'")) { throw 'expected quoted flags' }
+    $flags = _parse_string $p $quote
+    _parser_skip_spaces $p
+  }
   _parser_expect $p ')'
   if ($byName) { _require_member_path $path }
+  if ($kind -eq 'regex') { $term = _compile_query_regex $p $term $flags }
   return @{ kind = $kind; path = $path; term = $term; byName = $byName }
+}
+
+function _compile_query_regex {
+  # Perfil nativo comum a 5.1 e 7. Sem opções internas, referências ou extensões de grupos.
+  param($p, [string]$pattern, [string]$flags)
+  if ($flags -cnotmatch '\A(?:i?m?|mi)\z') { throw 'invalid flags' }
+  $options = [Text.RegularExpressions.RegexOptions]::CultureInvariant
+  if ($flags.Contains('i')) { $options = $options -bor [Text.RegularExpressions.RegexOptions]::IgnoreCase }
+  if ($flags.Contains('m')) { $options = $options -bor [Text.RegularExpressions.RegexOptions]::Multiline }
+  $key = [string][int]$options + ':' + $pattern
+  if (-not $p.patterns.ContainsKey($key)) {
+    # O motor valida a sintaxe. O perfil admite escapes de pontuação e controles comuns.
+    $inClass = $false
+    for ($i = 0; $i -lt $pattern.Length; $i++) {
+      if ($pattern[$i] -eq '\') {
+        $i++
+        if ($i -ge $pattern.Length -or [string]$pattern[$i] -cnotmatch '^[nrtf.\\^$|?*+(){}\[\]-]$') { throw 'unsupported escape' }
+      } elseif ($pattern[$i] -eq '[') { $inClass = $true }
+      elseif ($pattern[$i] -eq ']') { $inClass = $false }
+      elseif (-not $inClass -and $pattern[$i] -eq '(' -and $pattern[$i+1] -eq '?' -and $pattern[$i+2] -ne ':') {
+        throw 'unsupported group'
+      } elseif ($inClass -and $pattern[$i] -eq '-' -and $pattern[$i+1] -eq '[') {
+        throw 'unsupported class subtraction'
+      }
+    }
+    $limit = [TimeSpan]::FromMilliseconds($script:QUERY_REGEX_TIMEOUT_MS)
+    $p.patterns[$key] = [regex]::new($pattern, $options, $limit)
+  }
+  return $p.patterns[$key]
 }
 
 function _require_member_path {
@@ -1016,9 +1071,9 @@ function _parse_scalar {
 }
 
 function _evaluate_selector {
-  param($data, [string]$path)
-  $compiled = _parse_selector $path
+  param($data, $compiled)
   $state = @{ visited = 0; tokensByText = [Collections.Hashtable]::new([StringComparer]::Ordinal) }
+  if ($compiled.regex) { $state.timer = $compiled.timer }
   # Uma sequência continua sendo um único nó até um passo selecionar seus itens.
   $current = ,$data
   $projected = $false
@@ -1027,7 +1082,11 @@ function _evaluate_selector {
     if ($step.projection) { $projected = $true }
   }
   if (-not $projected) { $current = @(_dedupe $current) }
-  return _materialize $current $compiled.mode $state
+  $value = _materialize $current $compiled.mode $state
+  if ($state.timer -and $state.timer.Elapsed.TotalSeconds -ge $script:MAX_DSL_RESOLUTION_TIMEOUT) {
+    throw 'TIMEOUT_EXCEEDED select'
+  }
+  return $value
 }
 
 function _apply_step {
@@ -1083,6 +1142,15 @@ function _matches_predicate {
 function _member_matches {
   param($value, $predicate, $state)
   if ($value -is [Xml.XmlElement]) { $value = _select_text $value $state }
+  if ($predicate.kind -eq 'regex') {
+    if ($value -isnot [string]) { return $false }
+    # Reservar o timeout completo de uma chamada dentro do orçamento da consulta.
+    if ($state.timer.Elapsed.TotalMilliseconds + $script:QUERY_REGEX_TIMEOUT_MS -ge 1000 * $script:MAX_DSL_RESOLUTION_TIMEOUT) {
+      throw "TIMEOUT_EXCEEDED regex $($predicate.position)"
+    }
+    try { return $predicate.term.IsMatch($value) }
+    catch [Text.RegularExpressions.RegexMatchTimeoutException] { throw "TIMEOUT_EXCEEDED regex $($predicate.position)" }
+  }
   if ($predicate.kind -eq 'literal') { return ($value -is [string] -and $value.Contains($predicate.term)) }
   if ($predicate.kind -eq 'token') {
     if ($predicate.byName) { return [StringComparer]::Ordinal.Equals($value, $predicate.term) }
@@ -1330,6 +1398,9 @@ function _select_recursive {
 
 function _visit {
   param($state)
+  if ($state.timer -and $state.timer.Elapsed.TotalSeconds -ge $script:MAX_DSL_RESOLUTION_TIMEOUT) {
+    throw 'TIMEOUT_EXCEEDED select'
+  }
   $state.visited++
   if ($state.visited -gt $script:QUERY_MAX_VISITED_NODES) { throw "visited limit" }
 }
@@ -1428,14 +1499,21 @@ function resolve_dsl_data {
     [ScriptBlock]$callback
   )
 
-  try {
-    return _evaluate_selector -data $data -path $path
-  }
+  try { return _evaluate_selector $data (_parse_selector $path) }
   catch {
-    # PROTECAO: a fachada fail-safe não propaga exceção de navegação.
-    _emit "invalid path" "e" $callback
+    _report_selector_error $_ $callback
     return $null
   }
+}
+
+function _report_selector_error {
+  # A fachada só informa códigos, operação e posição. A saída do callback é descartada.
+  param($failure, $callback)
+  $message = $failure.Exception.Message
+  if ($message -cnotmatch '\A(?:(?:INVALID_PATH|TIMEOUT_EXCEEDED) regex [0-9]+|TIMEOUT_EXCEEDED select)\z') {
+    $message = 'invalid path'
+  }
+  try { [void](_emit $message 'e' $callback) } catch {}
 }
 
 # =========================
@@ -1509,12 +1587,15 @@ function resolve_parser_expression {
     return $null
   }
 
+  # Validar antes do transporte e usar a mesma árvore compilada na seleção.
+  try { $compiled = _parse_selector $dsl.path }
+  catch { _report_selector_error $_ $callback; return $null }
   if ($dsl.request.method -ceq 'HEAD') {
     try {
-      [void](_parse_selector $dsl.path)
       $metadata = _fetch_raw -url $dsl.url -callback $callback -requestOptions $dsl.request -envValues $envValues
       if ($null -eq $metadata) { return $null }
-      $value = resolve_dsl_data -data $metadata -path $dsl.path -callback $callback
+      try { $value = _evaluate_selector $metadata $compiled }
+      catch { _report_selector_error $_ $callback; return $null }
       if ($null -eq $value -or (has_parser_expression $value)) { return $null }
       return $value
     } catch {
@@ -1544,7 +1625,8 @@ function resolve_parser_expression {
     return $null
   }
 
-  $value = resolve_dsl_data -data $parsed -path $dsl.path -callback $callback
+  try { $value = _evaluate_selector $parsed $compiled }
+  catch { _report_selector_error $_ $callback; return $null }
   if ($null -eq $value) {
     _cache_set $key $null
     return $null
