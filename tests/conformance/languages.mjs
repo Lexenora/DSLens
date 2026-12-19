@@ -4,10 +4,16 @@ import { readFileSync } from 'node:fs';
 import { posix } from 'node:path';
 import { checkLanguages } from '../../scripts/site/check-languages.mjs';
 import { edition, languages, reviewFile, switcher, verifyLanguages } from '../../scripts/site/languages.mjs';
-import { render } from '../../scripts/site/portal.mjs';
+import { loadHistory, portalFiles, render } from '../../scripts/site/portal.mjs';
 
 const files = checkLanguages();
 const reviewed = JSON.parse(readFileSync(reviewFile));
+// O portal usa o snapshot de HEAD, enquanto checkLanguages cobre a árvore de trabalho.
+const preview = loadHistory(false);
+assert.equal(preview.states[0].entry, 'docs/i18n/en-US/README.md');
+const home = new Map(portalFiles(preview)).get('index.html');
+assert.ok(home.includes('<html lang="en-US">'));
+assert.ok(home.includes('href="states/' + preview.latest + '/docs/i18n/en-US/RCF.md.html"'));
 const state = { files, label: 'v1', revision: 'a'.repeat(40), digest: 'a'.repeat(64), entry: 'docs/i18n/en-US/README.md' };
 const legacy = { ...state, label: 'v0', digest: 'b'.repeat(64), entry: 'README.md',
   files: new Map([['README.md', '# DSLens'], ['RCF.md', '# RCF']]) };
@@ -44,6 +50,10 @@ assert.throws(() => verifyLanguages(changed, reviewed), /IDIOMA_REVISAO/u);
 changed.set(en, files.get(en).toString().replace('rcf/python.md', 'rcf/rust.md'));
 assert.throws(() => verifyLanguages(changed, reviewed, true), /IDIOMA_ESTRUTURA/u);
 changed.set(en, files.get(en).toString().replace('`./AGENTS.md`', '`./other.md`'));
+assert.throws(() => verifyLanguages(changed, reviewed, true), /IDIOMA_ESTRUTURA/u);
+// Os mesmos caminhos, mas associados a requisitos diferentes.
+changed.set(en, files.get(en).toString().replace('`./AGENTS.md`', '`./README.md`')
+  .replace('→ `./README.md`', '→ `./AGENTS.md`'));
 assert.throws(() => verifyLanguages(changed, reviewed, true), /IDIOMA_ESTRUTURA/u);
 changed.set(en, files.get(en));
 changed.set(name, files.get(name).toString().replace('autoridade', 'referência'));

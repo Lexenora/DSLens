@@ -49,9 +49,11 @@ function requirements(body, lang) {
 // Compara a estrutura sem impor a mesma ordem de palavras às traduções.
 function signature(body, file, lang) {
   const { html, links } = markdown.documentPage(body);
-  const structure = html.match(/<(?:h[1-6]|p|li|ul|ol|table|tr|td|th|blockquote|pre)\b/gu);
+  const block = /<(?:h[1-6]|p|li|ul|ol|table|tr|td|th|blockquote|pre)\b/gu;
+  const structure = html.match(block);
   const examples = html.match(/<pre>[\s\S]*?<\/pre>/gu);
-  const code = html.match(/<code>[^<]*<\/code>/gu)?.sort();
+  // A tradução pode reordenar termos no bloco, sem transferi-los para outra instrução.
+  const code = html.split(block).map(part => part.match(/<code>[^<]*<\/code>/gu)?.sort());
   const targets = links.map(({ href, image }) => {
     const target = markdown.localLink(file, href);
     if (!target) return [image, href];
