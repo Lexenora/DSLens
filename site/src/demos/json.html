@@ -27,12 +27,16 @@
       <section>
         <h1>Consultar usuários</h1>
         <p>O plugin consulta o <a id="source" href="../fixtures/users.json">arquivo local users.json</a>.
-          Edite o seletor e pressione Enter para executar.</p>
+          Edite o seletor e pressione Enter.</p>
         <form>
           <label for="selector">Seletor DSLens</label>
           <input id="selector" required maxlength="512" spellcheck="false"
-            value=".users[0].name" aria-describedby="hint" />
-          <p id="hint">Para consultar o segundo registro, experimente <code>.users[1].name</code>.</p>
+            value=".users[0].name" list="filters" aria-describedby="hint" />
+          <datalist id="filters">
+            <option value='all(.users[?(literal(@.name,"a"))]->value)' label='Contém a letra a'></option>
+            <option value='all(.users[?(!token(@.name,"Ana"))].name)' label='Sem o termo Ana'></option>
+          </datalist>
+          <p id="hint">Limpe o campo para escolher um filtro ou use <code>.users[1].name</code>.</p>
           <button type="submit" disabled>Executar</button>
           <button type="button" disabled>Cancelar</button>
         </form>

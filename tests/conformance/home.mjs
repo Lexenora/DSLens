@@ -67,6 +67,13 @@ assert.ok(html.includes('href="#demo"') && html.includes('href="./docs/index.htm
 assert.ok(html.includes('href="https://jeancarloem.com"') && html.includes('href="https://github.com/Lexenora/DSLens"'));
 assert.ok(html.includes('href="./demos/json.html"'));
 assert.ok(html.includes('href="./demos/pipeline.html"'));
+const json = await read('demos/json.html');
+assert.match(json, /<input id="selector"[^>]* list="filters"/u);
+assert.ok(json.includes('<datalist id="filters">'));
+assert.deepEqual([...json.matchAll(/<option value='([^']+)'/gu)].map(match => match[1]), [
+  'all(.users[?(literal(@.name,"a"))]->value)',
+  'all(.users[?(!token(@.name,"Ana"))].name)',
+]);
 const pipeline = await read('demos/pipeline.html');
 assert.ok(pipeline.includes("connect-src 'self';") && pipeline.includes('href="../fixtures/users.json"'));
 const query = await read('assets/query.js');

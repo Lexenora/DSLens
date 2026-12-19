@@ -128,6 +128,19 @@ async function exercise() {
   find('summary').click();
   check(!details().open && output() === 'Carla', 'recolher preserva resultado');
   check(output() === 'Carla' && !find('#output').hasAttribute('aria-busy'), 'resultado vigente');
+  const filters = [...input.list.options];
+  check(filters.length === 2 && filters.every(option => option.label), 'filtros identificados');
+  for (const [i, expected] of ['["Ana","Carla"]', '["Bruno","Carla"]'].entries()) {
+    input.value = filters[i].value;
+    submit();
+    await wait(done, 'filtro JSON ' + i);
+    const current = find('#output [data-dslens-plugin]');
+    const html = new DOMParser().parseFromString(find('#markup').textContent, 'text/html');
+    check(output() === expected && plugin.getState(current) === 'resolved', 'projeção JSON ' + i);
+    check(current.dataset.dslensExpression === '$' + '{' + JSON.stringify(source.href) + '}' + input.value &&
+      html.querySelector('span').dataset.dslensExpression === current.dataset.dslensExpression,
+      'HTML do filtro ' + i);
+  }
   const navigate = async path => {
     const before = page();
     frame.src = '/DSLens/' + path;
@@ -596,7 +609,7 @@ try {
   ], { timeout: 30000, windowsHide: true });
   assert.equal(report, 'HOME_BROWSER_OK');
   assert.equal(requests, 2);
-  assert.equal(reads, 8);
+  assert.equal(reads, 10);
   assert.deepEqual(heads, [...Array(3).fill('/DSLens/fixtures/users.json'), '/DSLens/demo/offline/fixtures/users.json']);
   assert.equal(localReads, 5);
   assert.equal(xmlReads, 6);
