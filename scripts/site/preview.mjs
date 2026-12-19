@@ -1,36 +1,79 @@
 /* Origem: https://github.com/jcempro/DSLens | Autor: JeanCarloEM | MPL-2.0 https://mozilla.org/MPL/2.0/ */
 import { createServer } from 'node:http';
-import { readFile, stat } from 'node:fs/promises';
-import { extname, join, normalize } from 'node:path';
+import { readFile, lstat, realpath } from 'node:fs/promises';
+import { extname, resolve, sep } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import boundary from '../../.ia.rules/core/runtime/scripts/repository-boundary.js';
 
-const root = normalize('site/dist');
-const port = Number(process.env.PORT ?? 4000);
+const root = boundary.resolveRepositoryBoundary(fileURLToPath(new URL('../../', import.meta.url)));
+const entry = '/demo/offline/index.html';
+const offlineFiles = [
+  entry, '/demo/offline/main.js', '/demo/offline/style.css', '/demo/shared/demo-core.js',
+  '/demo/offline/fixtures/users.json', '/demo/offline/fixtures/catalog.xml', '/demo/offline/fixtures/users.yaml',
+  '/package/dslens/dist/javascript/browser.js', '/package/dslens/dist/javascript/plugin.js',
+  '/package/dslens/dist/css/dslens-plugin.css',
+];
 const types = new Map([
   ['.html', 'text/html; charset=utf-8'],
   ['.js', 'text/javascript; charset=utf-8'],
   ['.css', 'text/css; charset=utf-8'],
   ['.json', 'application/json; charset=utf-8'],
   ['.svg', 'image/svg+xml'],
+  ['.xml', 'application/xml; charset=utf-8'],
+  ['.yaml', 'application/yaml; charset=utf-8'],
 ]);
 
-createServer(async (request, response) => {
-  const url = new URL(request.url ?? '/', `http://127.0.0.1:${port}`);
-  const relative = url.pathname === '/' ? 'index.html' : url.pathname.slice(1);
-  const path = normalize(join(root, relative));
-  if (!path.startsWith(root)) {
-    response.writeHead(403).end();
-    return;
-  }
-  try {
-    if (!(await stat(path)).isFile()) throw new Error('not file');
-    response.writeHead(200, {
-      'content-type': types.get(extname(path)) ?? 'application/octet-stream',
-    });
-    response.end(await readFile(path));
-  } catch {
-    response.writeHead(404).end('not found');
-  }
-}).listen(port, '127.0.0.1', () => {
-  console.log(`site preview http://127.0.0.1:${port}`);
-});
+async function readAsset(relative) {
+  const file = boundary.assertRepositoryTarget(root, relative);
+  const info = await lstat(file);
+  if (!info.isFile() || info.nlink !== 1 || await realpath(file) !== file) throw Error('PREVIEW_FILE');
+  return readFile(file);
+}
 
+/** A demo tem uma lista fechada. Nunca publicar o checkout como raiz HTTP. */
+export async function createPreview(offline) {
+  const assets = new Map();
+  if (offline) {
+    for (const path of offlineFiles) assets.set(path, await readAsset(path.slice(1)));
+  }
+  const site = boundary.assertRepositoryTarget(root, 'site/dist');
+  return createServer(async (request, response) => {
+    if (!['GET', 'HEAD'].includes(request.method)) {
+      response.writeHead(405, { allow: 'GET, HEAD' }).end();
+      return;
+    }
+    try {
+      const url = new URL(request.url, 'http://127.0.0.1');
+      if (offline && url.pathname === '/') {
+        response.writeHead(307, { location: entry }).end();
+        return;
+      }
+      const path = url.pathname === '/' ? '/index.html' : url.pathname;
+      let data;
+      if (offline) data = assets.get(path);
+      else {
+        const file = resolve(site, '.' + path);
+        if (file.startsWith(site + sep)) data = await readAsset(file);
+      }
+      if (!data) throw Error('PREVIEW_MISSING');
+      response.writeHead(200, {
+        'content-type': types.get(extname(path)) ?? 'application/octet-stream',
+        'content-length': data.length,
+        'x-content-type-options': 'nosniff',
+        'cache-control': 'no-store',
+      });
+      response.end(request.method === 'HEAD' ? undefined : data);
+    } catch {
+      response.writeHead(404).end('not found');
+    }
+  });
+}
+
+if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
+  const args = process.argv.slice(2);
+  if (args.length && (args.length !== 1 || args[0] !== '--offline')) throw Error('PREVIEW_MODE');
+  const server = await createPreview(args[0] === '--offline');
+  server.listen(Number(process.env.PORT ?? 4000), '127.0.0.1', () => {
+    console.log('site preview http://127.0.0.1:' + server.address().port);
+  });
+}

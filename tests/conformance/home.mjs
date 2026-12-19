@@ -1,5 +1,7 @@
 /* Origem: https://github.com/Lexenora/DSLens | Autor: JeanCarloEM | MPL-2.0 https://mozilla.org/MPL/2.0/ */
 import assert from 'node:assert/strict';
+import { once } from 'node:events';
+import { createPreview } from '../../scripts/site/preview.mjs';
 import { execFileSync } from 'node:child_process';
 import { compileStyles } from '../../site/styles.mjs';
 import { compactHtml } from '../../scripts/site/home-assets.mjs';
@@ -86,6 +88,52 @@ assert.deepEqual(literals(html), literals((await readFile('site/src/index.html',
 const local = await readFile('demo/offline/main.js', 'utf8');
 assert.doesNotMatch(local, /innerHTML|insertAdjacentHTML|resolveParserExpression/u);
 assert.match(local, /await processHost\(host\)/u);
+// Os arquivos .js da demo são módulos do navegador, embora a raiz npm seja CommonJS.
+assert.match(await readFile('demo/offline/index.html', 'utf8'), /<script type="module" src="\.\/main\.js">/u);
+for (const name of ['demo/offline/main.js', 'demo/shared/demo-core.js']) {
+  execFileSync(process.execPath, ['--input-type=module', '--check'], {
+    input: await readFile(name), windowsHide: true,
+  });
+}
+
+for (const offline of [false, true]) {
+  const server = await createPreview(offline);
+  try {
+    server.listen(0, '127.0.0.1');
+    await once(server, 'listening');
+    const origin = 'http://127.0.0.1:' + server.address().port;
+    const request = (path, method = 'GET') => fetch(origin + path, {
+      method, redirect: 'manual', signal: AbortSignal.timeout(5000),
+    });
+    const start = await request('/');
+    assert.equal(start.status, offline ? 307 : 200);
+    if (offline) assert.equal(start.headers.get('location'), '/demo/offline/index.html');
+    const paths = offline ? [
+      'demo/offline/index.html', 'demo/offline/main.js', 'demo/offline/style.css', 'demo/shared/demo-core.js',
+      'demo/offline/fixtures/users.json', 'demo/offline/fixtures/users.yaml', 'demo/offline/fixtures/catalog.xml',
+      'package/dslens/dist/javascript/plugin.js', 'package/dslens/dist/javascript/browser.js',
+      'package/dslens/dist/css/dslens-plugin.css',
+    ] : ['index.html', 'assets/home.js', 'demos/json.html', 'docs/index.html'];
+    for (const path of paths) {
+      const response = await request('/' + path + '?test=1');
+      assert.equal(response.status, 200, path);
+      const bytes = await readFile((offline ? '' : 'site/dist/') + path);
+      assert.deepEqual(Buffer.from(await response.arrayBuffer()), bytes);
+      if (path.endsWith('.js')) assert.match(response.headers.get('content-type'), /^text\/javascript/u);
+      const head = await request('/' + path, 'HEAD');
+      assert.equal(head.status, 200);
+      assert.equal(head.headers.get('content-length'), String(bytes.length));
+      assert.equal(await head.text(), '');
+    }
+    for (const path of ['/README.md', '/package.json', offline ? '/index.html' : '/demo/offline/index.html'])
+      assert.equal((await request(path)).status, 404);
+    assert.equal((await request('/', 'POST')).status, 405);
+  } finally {
+    server.closeAllConnections();
+    server.close();
+  }
+}
+
 const original = await readFile('demo/shared/demo-core.js');
 const catalog = await import('data:text/javascript;base64,' + original.toString('base64'));
 assert.deepEqual(examples, catalog.DSLENS_DEMO_EXAMPLES);

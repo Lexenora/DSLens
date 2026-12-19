@@ -392,15 +392,15 @@ Los artefactos incluyen ESM y CommonJS para núcleo, navegador, worker y servido
 
 ## Demo, sitio y ejemplos
 
-La [demo local](../../../demo/offline/index.html) reutiliza el núcleo común [demo/shared/demo-core.js](../../../demo/shared/demo-core.js). El comando `npm run site:build` copia el mismo código al sitio de Pages.
+Para usar la [demo local](../../../demo/offline/index.html), ejecuta `npm run build:dslens` y luego `npm run site:preview -- --offline` desde la raíz del proyecto. Abre la dirección que aparece en la terminal. La vista previa escucha en `127.0.0.1` y sirve solo la demo, sus fuentes de datos y los archivos necesarios de la biblioteca. Reinicia la vista previa después de modificar esos archivos.
 
-Categorías de ejemplos
+Al abrir la demo, el plugin ESM consulta el JSON local para obtener los usuarios activos. El catálogo [demo/shared/demo-core.js](../../../demo/shared/demo-core.js) también alimenta el sitio generado por `npm run site:build`. En ese sitio, usa `demos/json.html` para editar un selector o `demos/github.html` para consultar la licencia.
 
-- `live` hace una solicitud real en el cliente, como `https://api.github.com/repos/jcempro/DSLens`.
-- `offline` usa datos de prueba locales versionados, como el JSON y XML de [demo/offline/fixtures](../../../demo/offline/fixtures).
-- `documental` describe una limitación sin simular resultados, como YAML en el navegador sin un analizador obligatorio.
+- `live` consulta `https://api.github.com/repos/Lexenora/DSLens` solo tras una acción del visitante. Abrir el enlace antiguo de la licencia no inicia la solicitud.
+- `offline` usa datos versionados en [demo/offline/fixtures](../../../demo/offline/fixtures). El plugin lee `users.json` por HTTP local. El ejemplo XML todavía ejecuta el selector directamente sobre el DOM.
+- `documental` explica la limitación de YAML en el navegador sin simular una respuesta.
 
-Cada ejemplo muestra un enlace a la fuente, el formato, el comando exacto, el estado, la duración y el resultado obtenido. La demo informa de problemas de CORS, tiempos de espera agotados, respuestas inválidas y fuentes incompatibles sin inventar resultados.
+Las consultas del plugin muestran la fuente, el HTML ejecutado y el resultado o diagnóstico. Selecciona otro ejemplo en la demo local para cancelar una consulta en curso.
 
 Antes de ejecutar `npm test` o generar el sitio, instala el compilador SCSS con `npm ci --prefix site --ignore-scripts --no-audit --no-fund` desde la raíz del repositorio. Repite el paso cuando cambie `site/package-lock.json`.
 

@@ -392,15 +392,15 @@ Artifacts include ESM and CommonJS for core, browser, worker and server, declara
 
 ## Demo, site and examples
 
-The [local demo](../../../demo/offline/index.html) reuses the shared [demo/shared/demo-core.js](../../../demo/shared/demo-core.js) core. The `npm run site:build` command copies the same code to the Pages site.
+To use the [local demo](../../../demo/offline/index.html), run `npm run build:dslens` and then `npm run site:preview -- --offline` from the repository root. Open the address printed in the terminal. The preview listens on `127.0.0.1` and serves only the demo, its data sources and the required library files. Restart the preview after changing those files.
 
-Example categories
+On startup, the ESM plugin queries the local JSON file for active users. The [demo/shared/demo-core.js](../../../demo/shared/demo-core.js) catalog also supplies the site built by `npm run site:build`. On that site, use `demos/json.html` to edit a selector or `demos/github.html` to look up the license.
 
-- `live` makes a real client-side request, such as `https://api.github.com/repos/jcempro/DSLens`.
-- `offline` uses a versioned local fixture, such as the JSON and XML in [demo/offline/fixtures](../../../demo/offline/fixtures).
-- `documental` describes a limitation without simulating results, such as YAML in the browser without a required parser.
+- `live` queries `https://api.github.com/repos/Lexenora/DSLens` only after a visitor takes action. Opening the old license link does not start a request.
+- `offline` uses versioned data in [demo/offline/fixtures](../../../demo/offline/fixtures). The plugin reads `users.json` over local HTTP. The XML example still runs the selector directly on the DOM.
+- `documental` explains the browser's YAML limitation without simulating a response.
 
-Each example shows a source link, format, exact command, status, duration and actual result. The demo reports CORS issues, timeouts, invalid responses and incompatible sources as states and never fabricates results.
+Plugin queries display the source, the actual HTML and the result or diagnostic. Select another example in the local demo to cancel a pending query.
 
 Before running `npm test` or building the site, install the SCSS compiler with `npm ci --prefix site --ignore-scripts --no-audit --no-fund` from the repository root. Repeat after changes to `site/package-lock.json`.
 
