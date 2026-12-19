@@ -3,8 +3,8 @@ import { spawnSync } from 'node:child_process';
 import { readFile, stat } from 'node:fs/promises';
 import process from 'node:process';
 
-const command = process.argv[2] ?? 'pages';
-const dryRun = process.argv.includes('--dry-run');
+const [command, ...args] = process.argv.slice(2);
+const dryRun = command === 'pages' && args.length === 1 && args[0] === '--dry-run';
 const repository = {
   owner: 'Lexenora',
   name: 'DSLens',
@@ -19,7 +19,9 @@ const tasks = {
 };
 
 try {
-  if (!tasks[command]) throw new Error(`comando publish desconhecido: ${command}`);
+  // Os aliases públicos também chegam aqui sem passar pelo hook de publicação.
+  if (!Object.hasOwn(tasks, command) || (args.length && !dryRun))
+    throw new Error('PAGES_ARGUMENTO_INVALIDO');
   await tasks[command]();
 } catch (error) {
   console.error(`FAIL ${error instanceof Error ? error.message : String(error)}`);
@@ -54,8 +56,8 @@ async function publishDryRun() {
 
 async function publishPages() {
   if (dryRun) return publishDryRun();
-  const publisher = await resolvePublisher();
   await publishVerify();
+  const publisher = await resolvePublisher();
   await publisher.dispatch();
   console.log(
     `publish pages dispatched workflow=pages.yml ref=dev via=${publisher.via}`,
@@ -110,7 +112,9 @@ async function resolvePublisher() {
       );
     return {
       via: 'gh',
-      dispatch: () => run('gh', ['workflow', 'run', 'pages.yml', '--ref', 'dev']),
+      dispatch: () => run('gh', [
+        'workflow', 'run', 'pages.yml', '--repo', repository.owner + '/' + repository.name, '--ref', 'dev',
+      ]),
     };
   }
   throw new Error(
@@ -123,6 +127,8 @@ async function dispatchWithGitHubApi(token) {
     `https://api.github.com/repos/${repository.owner}/${repository.name}/actions/workflows/pages.yml/dispatches`,
     {
       method: 'POST',
+      redirect: 'error',
+      signal: AbortSignal.timeout(30_000),
       headers: {
         accept: 'application/vnd.github+json',
         authorization: `Bearer ${token}`,
