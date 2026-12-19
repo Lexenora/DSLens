@@ -11,7 +11,9 @@ const files = new Map();
 const types = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript',
   '.css': 'text/css', '.svg': 'image/svg+xml', '.json': 'application/json' };
 for (const file of ['index.html', 'assets/home.js', 'assets/site.js', 'assets/demo-core.js',
-  'assets/dslens.browser.min.js', 'assets/site.css', 'assets/signal.svg', 'fixtures/users.json'])
+  'demos/json.html', 'assets/query.js', 'assets/query.css',
+  'assets/plugin/dslens.browser.min.js', 'assets/plugin/dslens-plugin.browser.min.js',
+  'assets/plugin/dslens-plugin.css', 'assets/dslens.browser.min.js', 'assets/site.css', 'assets/signal.svg', 'fixtures/users.json'])
   files.set('/DSLens/' + file, await readFile('site/dist/' + file));
 
 // O iframe usa a página real e sua CSP. O teste só interage com os controles publicados.
@@ -69,12 +71,61 @@ async function exercise() {
   check(find('#panel pre:first-of-type code').textContent === result().command, 'expressão XML');
   check(find('#panel a').pathname === '/DSLens/fixtures/catalog.xml', 'fonte XML');
   check(page().querySelectorAll('[aria-current]').length === 1, 'seleção');
+  check(!frame.contentWindow.performance.getEntriesByType('resource')
+    .some(r => r.name.includes('/assets/plugin/')), 'plugin antecipado');
+  const opened = new Promise(done => frame.addEventListener('load', done, { once: true }));
+  find('a[href="./demos/json.html"]').click();
+  await opened;
+  check(page().location.pathname === '/DSLens/demos/json.html', 'subpath');
+  const input = find('#selector');
+  const submit = () => find('button[type="submit"]').click();
+  const output = () => find('#output').textContent;
+  const state = value => find('#status').textContent === value;
+  const done = () => state('Consulta concluída.');
+  check(state('Aguardando consulta.') && !output(), 'inicial');
+  submit();
+  await wait(done, 'resolução');
+  const host = find('#output [data-dslens-plugin]');
+  const plugin = frame.contentWindow.DSLens.browserPlugin;
+  check(plugin.getState(host) === 'resolved' && output() === 'Ana', 'slot');
+  check((await plugin.process(host)).value === 'Ana', 'idempotência');
+  const source = find('#source');
+  check(source.pathname === '/DSLens/fixtures/users.json', 'origem');
+  check(host.dataset.dslensExpression === '$' + '{' + JSON.stringify(source.href) + '}.users[0].name', 'expressão');
+  const copy = new DOMParser().parseFromString(find('#markup').textContent, 'text/html');
+  check(copy.querySelector('span').dataset.dslensExpression === host.dataset.dslensExpression &&
+    find('#markup em') && find('#markup b'), 'HTML destacado');
+  for (const width of [320, 390, 1280]) {
+    frame.width = width;
+    await pause();
+    check(page().documentElement.scrollWidth === page().documentElement.clientWidth, 'demo ' + width);
+  }
+  input.value = '<img src=x onerror=alert(1)>';
+  submit();
+  await wait(() => output().startsWith('DSLENS_PLUGIN_'), 'diagnóstico');
+  check(!find('#markup img') && !find('#output img') && !find('#output [data-dslens-plugin]'), 'texto literal');
+  input.value = '.users[1].name';
+  submit();
+  await fetch('/waiting', { signal: AbortSignal.timeout(5000) });
+  check(find('#output').getAttribute('aria-busy') === 'true', 'carregamento');
+  find('button[type="button"]').click();
+  check(state('Consulta cancelada.') && !output() && page().activeElement === input, 'cancelamento');
+  input.value = '.users[2].name';
+  submit();
+  await wait(done, 'recuperação JSON');
+  await fetch('/release');
+  await pause();
+  check(output() === 'Carla' && !find('#output').hasAttribute('aria-busy'), 'resultado vigente');
   return 'HOME_BROWSER_OK';
 }
 
 let report;
 let pending;
 let requests = 0;
+let reads = 0;
+let delayed;
+let arrived;
+const waiting = new Promise(done => { arrived = done; });
 const server = createServer(async (req, res) => {
   if (req.url === '/') {
     res.writeHead(200, { 'content-type': 'text/html; charset=utf-8' }).end(
@@ -89,7 +140,16 @@ const server = createServer(async (req, res) => {
     res.end();
     pending?.end();
   } else if (req.url === '/DSLens/assets/site.js' && ++requests === 1) res.writeHead(503).end();
-  else if (files.has(req.url)) res.writeHead(200, {
+  else if (req.url === '/waiting') {
+    await waiting;
+    res.end();
+  } else if (req.url === '/release') {
+    delayed?.end(files.get('/DSLens/fixtures/users.json'));
+    res.end();
+  } else if (req.url === '/DSLens/fixtures/users.json' && req.method === 'GET' && ++reads === 2) {
+    delayed = res;
+    arrived();
+  } else if (files.has(req.url)) res.writeHead(200, {
     'content-type': types[extname(req.url)], 'cache-control': 'no-store',
   }).end(files.get(req.url));
   else res.writeHead(404).end();
@@ -108,6 +168,7 @@ try {
   ], { timeout: 30000, windowsHide: true });
   assert.equal(report, 'HOME_BROWSER_OK');
   assert.equal(requests, 2);
+  assert.equal(reads, 3);
   console.log(report);
 } finally {
   server.closeAllConnections();

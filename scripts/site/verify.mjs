@@ -1,4 +1,5 @@
 /* Origem: https://github.com/Lexenora/DSLens | Autor: JeanCarloEM | MPL-2.0 https://mozilla.org/MPL/2.0/ */
+import { createHash } from 'node:crypto';
 import { lstat, readFile, readdir, realpath } from 'node:fs/promises';
 import { join, resolve } from 'node:path';
 import { portalFiles } from './portal.mjs';
@@ -6,8 +7,21 @@ import { sourceBytes } from './home-assets.mjs';
 
 export { sourceBytes };
 
+// O núcleo global tem nome parecido com o módulo ESM da Home, mas bytes e contrato distintos.
+const plugin = [
+  ['plugin-global-core-min', 'javascript/dslens.browser.min.js'],
+  ['plugin-global-plugin-min', 'javascript/dslens-plugin.browser.min.js'],
+  ['plugin-css', 'css/dslens-plugin.css'],
+].map(([id, path]) => ({
+  id, source: 'package/dslens/dist/' + path, name: 'assets/plugin/' + path.split('/')[1],
+}));
+
 // Lista fechada para impedir a cópia de configurações, caches e arquivos temporários.
 export const sources = [
+  ['site/src/demos/json.html', 'demos/json.html'],
+  ['site/src/assets/query.ts', 'assets/query.js'],
+  ['site/src/assets/query.scss', 'assets/query.css'],
+  ...plugin.map(({ source, name }) => [source, name]),
   ['site/src/index.html', 'index.html'],
   ['site/src/assets/home.ts', 'assets/home.js'],
   ...['users.json', 'catalog.xml', 'users.yaml'].map(name => ['demo/offline/fixtures/' + name, 'fixtures/' + name]),
@@ -34,6 +48,18 @@ async function inventory(path, names, prefix = '') {
   }
 }
 
+/** Mesmo que a origem e a cópia coincidam, recusar bytes não identificados pelo manifesto. */
+export async function verifyPlugin(root, manifest) {
+  if (!Array.isArray(manifest?.artifacts)) throw Error('SITE_PLUGIN');
+  for (const { id, source, name } of plugin) {
+    const entries = manifest.artifacts.filter(item => item?.id === id);
+    const bytes = await readFile(join(root, name));
+    if (entries.length !== 1 || entries[0].entryPoint !== source || entries[0].bytes !== bytes.length ||
+        entries[0].sha256 !== createHash('sha256').update(bytes).digest('hex'))
+      throw Error('SITE_PLUGIN');
+  }
+}
+
 /** Confere o produto, a demo, os manifestos e cada página contra o mesmo estado Git da geração. */
 export async function verifySite(output, data) {
   const root = resolve(output);
@@ -46,6 +72,8 @@ export async function verifySite(output, data) {
     if (!bytes.length || !bytes.equals(Buffer.from(expected))) throw Error('SITE_DIVERGENTE');
   };
   for (const [source, name] of sources) await check(name, await sourceBytes(source));
+  const manifest = JSON.parse(await readFile(join(root, 'manifests/plugin.json'), 'utf8'));
+  await verifyPlugin(root, manifest);
   for (const [name, bytes] of portalFiles(data)) await check('docs/' + name, bytes);
   if (names.size) throw Error('SITE_EXCEDENTE');
 }

@@ -2,18 +2,29 @@
 import assert from 'node:assert/strict';
 import { cp, mkdtemp, readFile, realpath, rm, unlink, writeFile } from 'node:fs/promises';
 import { join, resolve } from 'node:path';
-import { verifySite } from '../../scripts/site/verify.mjs';
+import { verifyPlugin, verifySite } from '../../scripts/site/verify.mjs';
 import { loadHistory } from '../../scripts/site/portal.mjs';
 
 const data = loadHistory(false);
 await verifySite('site/dist', data);
+const manifest = JSON.parse(await readFile('site/dist/manifests/plugin.json', 'utf8'));
+for (const id of ['plugin-global-core-min', 'plugin-global-plugin-min', 'plugin-css']) {
+  const item = manifest.artifacts.find(entry => entry.id === id);
+  const rest = manifest.artifacts.filter(entry => entry.id !== id);
+  for (const changed of [[], [item, item], [{ ...item, bytes: item.bytes + 1 }],
+    [{ ...item, sha256: '0'.repeat(64) }], [{ ...item, entryPoint: 'other.js' }]]) {
+    await assert.rejects(verifyPlugin('site/dist', { artifacts: [...rest, ...changed] }), /SITE_PLUGIN/u);
+  }
+}
 const cache = resolve('.runtime');
 assert.equal(await realpath(cache), cache);
 const root = await mkdtemp(join(cache, 'site-integrity-'));
 try {
   await cp('site/dist', root, { recursive: true });
   for (const name of ['index.html', 'assets/home.js', 'assets/site.js', 'fixtures/users.json',
-    'assets/dslens.browser.min.js', 'assets/demo-core.js',
+    'demos/json.html', 'assets/query.js', 'assets/query.css',
+    'assets/plugin/dslens.browser.min.js', 'assets/plugin/dslens-plugin.browser.min.js',
+    'assets/plugin/dslens-plugin.css', 'assets/dslens.browser.min.js', 'assets/demo-core.js',
     'assets/portal.css', 'manifests/plugin.json', 'docs/history.json', 'docs/index.html',
     'docs/states/' + data.latest + '/README.md.html']) {
     const file = join(root, name);

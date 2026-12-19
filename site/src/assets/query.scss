@@ -1,0 +1,26 @@
+/* Origem: https://github.com/Lexenora/DSLens | Autor: JeanCarloEM | MPL-2.0 https://mozilla.org/MPL/2.0/ */
+body { max-width: 58rem; }
+h1 { font-size: clamp(2rem, 6vw, 4rem); }
+section { padding-block: 1.8rem; }
+label { display: block; font-weight: 650; }
+input, button {
+  min-height: 2.8rem;
+  padding: .55rem .9rem;
+  border: 1px solid var(--accent);
+  border-radius: .5rem;
+  color: var(--text);
+  background: var(--panel);
+  font: inherit;
+}
+input { width: 100%; margin-top: .5rem; font-family: monospace; }
+button {
+  cursor: pointer;
+  font-weight: 650;
+  &:first-of-type { color: var(--bg); background: var(--accent); margin-right: .5rem; }
+  &:disabled { opacity: .6; cursor: default; }
+  &:enabled:hover { border-color: var(--focus); }
+}
+#hint { margin-top: .4rem; }
+#output { min-height: 4rem; font-size: 1.1rem; }
+#markup b { color: var(--accent); }
+#markup em { color: var(--focus); font-style: normal; }

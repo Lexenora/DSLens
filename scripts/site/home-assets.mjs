@@ -6,6 +6,8 @@ import { resolveEcmascriptPolicy } from '../build/ecmascript-target.mjs';
 
 // Só os arquivos textuais da Home passam pela transformação. Preservar o produto e as fixtures.
 const client = new Map([
+  ['site/src/assets/query.ts', 'ts'],
+  ['site/src/assets/query.scss', 'css'],
   ['site/src/assets/home.ts', 'ts'],
   ['site/src/assets/site.tsx', 'tsx'],
   ['demo/shared/demo-core.js', 'js'],

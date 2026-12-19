@@ -11,7 +11,7 @@ const { target, module } = resolveEcmascriptPolicy(new Date().getUTCFullYear());
 execFileSync(process.execPath, ['node_modules/typescript/bin/tsc', '--target', target, '--module', module,
   '--lib', target + ',DOM', '--moduleResolution', 'Bundler', '--allowJs', '--noEmit', '--strict',
   '--isolatedModules', '--noImplicitOverride', '--noUncheckedIndexedAccess', '--exactOptionalPropertyTypes',
-  '--jsx', 'react', 'site/src/assets/home.ts'], { stdio: 'inherit', windowsHide: true });
+  '--jsx', 'react', 'site/src/assets/home.ts', 'site/src/assets/query.ts'], { stdio: 'inherit', windowsHide: true });
 for (const tag of ['pre', 'textarea', 'script', 'style', 'template']) {
   const literal = '<' + tag + ' class="sample">\n  x = 1;\n</' + tag + '>';
   assert.equal(compactHtml('  ' + literal), literal);
@@ -39,6 +39,10 @@ assert.match(main, /import\("\.\/site\.js"\)/u);
 assert.ok(!main.includes('resolveDslData') && !main.includes('resolveParserExpression'));
 assert.ok(html.includes('href="#demo"') && html.includes('href="./docs/index.html"'));
 assert.ok(html.includes('href="https://jeancarloem.com"') && html.includes('href="https://github.com/Lexenora/DSLens"'));
+assert.ok(html.includes('href="./demos/json.html"'));
+const query = await read('assets/query.js');
+assert.doesNotMatch(query, /resolveDslData|resolveParserExpression|innerHTML|eval\(|new Function|fetch\(/u);
+assert.match(query, /\.process\(/u);
 const panel = await read('assets/site.js');
 assert.deepEqual([...panel.matchAll(/from\s*"([^"]+)"/gu)].map(match => match[1]).sort(),
   ['./demo-core.js', './dslens.browser.min.js']);
