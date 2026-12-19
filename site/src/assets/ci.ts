@@ -6,6 +6,12 @@ const profiles = [
   ...['ubuntu-latest', 'ubuntu-24.04-arm', 'windows-latest', 'windows-11-arm', 'macos-latest', 'macos-26-intel']
     .map(os => 'Rust / ' + os),
 ];
+const nodeChecks = ['Test', 'Verify installed npm package'];
+const rustChecks = [
+  'Test local profile', 'Test HTTP on loopback', 'Verify native artifacts', 'Test Python consumer',
+  'Test Node consumer', 'Compile and exercise C and C++ consumers', 'Test static process adapter',
+  'Test C and C++ process consumers', 'Verify staged native distribution',
+];
 const running = ['requested', 'waiting', 'queued', 'pending', 'in_progress'];
 const ended = ['success', 'failure', 'cancelled', 'timed_out', 'skipped', 'neutral', 'action_required', 'stale', 'startup_failure'];
 type Data = Record<string, unknown>;
@@ -96,6 +102,8 @@ export async function matrix(signal: AbortSignal, runId = '', attemptId = '', re
       Array.isArray(steps) && steps.length <= 64);
     ids.add(key);
     const outcome = state(job);
+    const required = name.startsWith('Node ') ? nodeChecks : rustChecks;
+    let matched = 0;
     let previous = 0;
     const items = steps.map(item => {
       const step = record(item);
@@ -103,14 +111,17 @@ export async function matrix(signal: AbortSignal, runId = '', attemptId = '', re
       verify(order > previous && typeof step.name === 'string' && /^[\x20-\x7e]{1,160}$/u.test(step.name));
       previous = order;
       const label = state(step);
-      if (outcome === 'success') verify(label === 'success' || label === 'skipped');
+      if (outcome === 'success') {
+        verify(label === 'success' || label === 'skipped');
+        // Não contar duas vezes uma etapa nem aceitar um teste omitido como aprovado.
+        if (required.includes(step.name)) {
+          verify(step.name === required[matched] && label === 'success');
+          matched++;
+        }
+      }
       return step.name + ' · ' + label;
     });
-    if (outcome === 'success') {
-      const required = name.startsWith('Node ') ? ['Test', 'Verify installed npm package']
-        : ['Test local profile', 'Test HTTP on loopback', 'Verify staged native distribution'];
-      verify(required.every(title => items.includes(title + ' · success')));
-    }
+    if (outcome === 'success') verify(matched === required.length);
     jobs.set(name, { id: key, status: outcome, steps: items });
   }
   const rows = profiles.map(name => ({ name, job: jobs.get(name) }));

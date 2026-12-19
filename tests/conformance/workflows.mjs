@@ -65,6 +65,12 @@ assert.equal(step.env?.DSLENS_FRAMEWORKS, '1');
 const installCheck = job.steps.find(item => item.run === 'npm run npm:verify');
 assert.ok(installCheck && job.steps.indexOf(installCheck) > job.steps.indexOf(step),
   'CI deve verificar a instalação do pacote após os testes');
+assert.equal(step.name, 'Test');
+assert.equal(installCheck.name, 'Verify installed npm package');
+for (const command of [step, installCheck]) {
+  assert.equal(job.steps.filter(candidate => candidate.run === command.run).length, 1);
+  assert.equal(job.steps.filter(candidate => candidate.name === command.name).length, 1);
+}
 // Mesmo um booleano false no YAML desativa a execução da etapa.
 for (const scope of [job, clients, compiler, step, installCheck]) {
   assert.ok(!Object.hasOwn(scope, 'if'), 'a matriz, os testes e a instalação devem ser incondicionais');
@@ -192,8 +198,16 @@ assert.equal(rust.env.npm_config_cache, '${{ github.workspace }}/.runtime/rust-n
 assert.equal(rust.env.DSLENS_EXPECTED_TARGET, '${{ matrix.target }}');
 assert.equal(rust.env.RUSTUP_TOOLCHAIN, '1.100.1-${{ matrix.target }}');
 for (const scope of [rust, ...rust.steps]) {
-  assert.ok(!scope.if && !scope['continue-on-error'], 'verificação nativa opcional');
+  assert.ok(!Object.hasOwn(scope, 'if') && !scope['continue-on-error'], 'verificação nativa opcional');
 }
+// Os nomes ligam o retorno do Actions aos comandos conferidos na sequência abaixo.
+assert.deepEqual(rust.steps.filter(s => s.run).map(s => s.name), [
+  'Install pinned Rust', 'Identify host', 'Test local profile', 'Test HTTP on loopback',
+  'Build native CLI and library', 'Verify native artifacts', 'Test Python consumer',
+  'Install locked FFI without scripts', 'Test Node consumer', 'Compile and exercise C and C++ consumers',
+  'Test static process adapter', 'Build static process adapter', 'Test C and C++ process consumers',
+  'Build optimized Rust artifacts', 'Build optimized process adapter', 'Verify staged native distribution',
+]);
 assert.deepEqual(rust.steps.map(s => s.run).filter(Boolean), [
   'rustup toolchain install ${{ env.RUSTUP_TOOLCHAIN }} --profile minimal',
   'rustc -vV',

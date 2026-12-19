@@ -287,7 +287,11 @@ async function exercise() {
   const sampleJob = {
     id: 123, run_id: 12345, run_attempt: 2, name: 'Rust / ubuntu-latest', head_sha: sampleRun.head_sha,
     status: 'completed', conclusion: 'success',
-    steps: ['Test local profile', 'Test HTTP on loopback', 'Verify staged native distribution', '<img src=x>']
+    steps: [
+      'Test local profile', 'Test HTTP on loopback', 'Verify native artifacts', 'Test Python consumer',
+      'Test Node consumer', 'Compile and exercise C and C++ consumers', 'Test static process adapter',
+      'Test C and C++ process consumers', 'Verify staged native distribution', '<img src=x>',
+    ]
       .map((name, i) => ({ name, number: i + 1, status: 'completed', conclusion: 'success' })),
   };
   const mock = () => {
@@ -318,6 +322,13 @@ async function exercise() {
   await wait(() => message().includes('1 de 10'), 'atualização do perfil');
   check(find('li details').open && page().activeElement === summary &&
     !find('ol').hasAttribute('aria-busy'), 'preservar detalhes e foco');
+  const missing = sampleJob.steps.find(step => step.name === 'Test static process adapter');
+  missing.conclusion = 'skipped';
+  mock();
+  read();
+  await wait(() => message().includes('resposta inválida'), 'sucesso com adaptador ignorado');
+  check(!find('li') && find('#compare').hidden, 'sem aprovação indevida');
+  missing.conclusion = 'success';
   frame.contentWindow.fetch = async () => new Response('private', { status: 429 });
   read();
   await wait(() => message().includes('HTTP 429'), 'limite de acesso');
