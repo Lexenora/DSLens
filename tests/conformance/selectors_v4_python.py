@@ -2,6 +2,7 @@
 """Verifica os seletores estruturais e textuais na API pública do binding Python."""
 
 import json
+import xml.etree.ElementTree as ET
 from pathlib import Path
 
 
@@ -57,6 +58,7 @@ def verify_selectors(resolve):
     assert resolve(maps, 'all(.items[?(@.props[*]="sol")]->value)') == '["sol"]'
     assert reads == []
     verify_own_data(resolve)
+    verify_xml(resolve)
     props = {f'x{i}': i for i in range(513)}
     assert resolve({'items': [{'props': props}, {'props': props}]},
                    'count(.items[?(@.props[*])]->name)') is None
@@ -116,6 +118,23 @@ def verify_own_data(resolve):
     assert resolve({'v': cycle}, 'first(.v)') is None
     assert resolve({'v': [1] * 10001}, 'all(.v)') is None
     assert not calls, calls
+
+
+def verify_xml(resolve):
+    """Compara o elemento filtrado e as ocorrências XML com o catálogo compartilhado."""
+    fixture = Path(__file__).with_name('selectors-v4-xml.json')
+    vectors = json.loads(fixture.read_text(encoding='utf-8'))
+    root = ET.fromstring(vectors['xml'])
+    for case in vectors['cases']:
+        actual = resolve(root, case['path'])
+        assert actual == case['expected'], (case['id'], actual, case['expected'])
+    for path in vectors['invalid']:
+        assert resolve(root, path) is None, path
+    dense = ET.fromstring('<r><row>' + '<k>x</k>' * 1025 + '</row></r>')
+    assert resolve(dense, 'count(.row[?(@.k)]->value)') is None
+    dense[0].remove(dense[0][-1])
+    assert resolve(dense, 'count(.row[?(@.k)]->value)') == '1024'
+    assert resolve(dense, 'count(.row[?(@.k)]->item)') == '1'
 
 
 if __name__ == '__main__':

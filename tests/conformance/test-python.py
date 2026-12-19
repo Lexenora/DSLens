@@ -77,7 +77,9 @@ xml = module._parse_content(
     None,
 )
 xml_cases = [
-    ('.book.@id', 'b1'),
+    ('first(.book.@id)', 'b1'),
+    ('.book.@id', '["b1","b2"]'),
+    ('all(.book.@id)', '["b1","b2"]'),
     ('.book.title.text()', 'Ana'),
     ('.["{urn:test}book"].text()', 'Bruno'),
 ]
