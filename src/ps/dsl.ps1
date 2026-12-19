@@ -999,13 +999,14 @@ function _evaluate_selector {
   param($data, [string]$path)
   $compiled = _parse_selector $path
   $state = @{ visited = 0; tokensByText = [Collections.Hashtable]::new([StringComparer]::Ordinal) }
-  $current = @($data)
+  # Uma sequência continua sendo um único nó até um passo selecionar seus itens.
+  $current = ,$data
   $projected = $false
   foreach ($step in $compiled.steps) {
     $current = @(_apply_step $current $step $state)
     if ($step.projection) { $projected = $true }
   }
-  if (-not $projected) { $current = @(_dedupe $current | Select-Object -First $script:QUERY_MAX_RESULTS) }
+  if (-not $projected) { $current = @(_dedupe $current) }
   return _materialize $current $compiled.mode $state
 }
 
@@ -1216,7 +1217,9 @@ function _select_children {
   if ($null -eq $node -or $node -is [string] -or $node -is [ValueType] -or (_is_dsl_null $node)) { return @() }
   if ($node -is [Collections.IDictionary]) {
     foreach ($entry in $node.psbase.GetEnumerator()) {
-      if ($entry.Key -notin @('__proto__', 'prototype', 'constructor')) { Write-Output -NoEnumerate $entry.Value }
+      if ($entry.Key -notin @('__proto__', 'prototype', 'constructor')) {
+        if ($null -eq $entry.Value) { $script:__DSL_NULL } else { ,$entry.Value }
+      }
     }
     return
   }
@@ -1226,7 +1229,7 @@ function _select_children {
   try {
     foreach ($prop in @($node.PSObject.Properties)) {
       if ((_is_own_data_property $prop) -and $prop.Name -notin @('__proto__', 'prototype', 'constructor')) {
-        $items += $prop.Value
+        if ($null -eq $prop.Value) { $items += $script:__DSL_NULL } else { $items += ,$prop.Value }
       }
     }
   } catch {}
@@ -1236,7 +1239,7 @@ function _select_children {
 function _select_recursive {
   param($node, $target, $state, [int]$depth)
   if ($depth -gt $script:QUERY_MAX_RECURSIVE_DEPTH) { throw "recursive limit" }
-  $items = @(_apply_step @($node) $target $state)
+  $items = @(_apply_step (,$node) $target $state)
   foreach ($child in @(_select_children $node)) { $items += @(_select_recursive $child $target $state ($depth + 1)) }
   return $items
 }
@@ -1251,8 +1254,8 @@ function _dedupe {
   param($values)
   $seen = @{}; $result = @()
   foreach ($value in @($values)) {
-    $key = if ($null -eq $value -or $value -is [string] -or $value -is [ValueType]) { "$($value.GetType().FullName):$value" } else { [Runtime.CompilerServices.RuntimeHelpers]::GetHashCode($value) }
-    if (-not $seen.ContainsKey($key)) { $seen[$key] = $true; $result += $value }
+    $key = if ($null -eq $value -or (_is_dsl_null $value)) { "null" } elseif ($value -is [string] -or $value -is [ValueType]) { "$($value.GetType().FullName):$value" } else { [Runtime.CompilerServices.RuntimeHelpers]::GetHashCode($value) }
+    if (-not $seen.ContainsKey($key)) { $seen[$key] = $true; $result += ,$value }
   }
   return $result
 }
@@ -1279,7 +1282,7 @@ function _copy_result_value {
   if ($depth -gt $script:QUERY_MAX_RECURSIVE_DEPTH) { throw 'result depth limit' }
   if ($null -eq $value -or (_is_dsl_null $value)) { return $null }
   if ($value -is [System.Xml.XmlNode]) { return $value.psbase.InnerText }
-  if ($value -is [string] -or $value -is [decimal] -or $value -is [datetime] -or ($value -is [ValueType] -and $value.psobject.BaseObject.GetType().IsPrimitive)) {
+  if ($value -is [string] -or $value -is [decimal] -or $value -is [System.Numerics.BigInteger] -or $value -is [datetime] -or ($value -is [ValueType] -and $value.psobject.BaseObject.GetType().IsPrimitive)) {
     return $value.psobject.BaseObject
   }
   if ($value -is [array] -or $value -is [Collections.ArrayList]) {
