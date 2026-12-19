@@ -22,10 +22,19 @@ function invalid(): never {
   throw Error('SUITE_LOG');
 }
 
+/** O log bruto do Actions acrescenta uma data UTC por linha. Não remover prefixos arbitrários. */
+function withoutTime(line: string) {
+  const prefix = /^(\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d\.\d{3})\d{4}Z /u.exec(line) ?? invalid();
+  const utc = prefix[1] + 'Z';
+  if (!Number.isFinite(Date.parse(utc)) || new Date(utc).toISOString() !== utc) invalid();
+  return line.slice(prefix[0].length);
+}
+
 /** Interpretar apenas um bloco do executor. O arquivo fornecido não atesta a origem da execução. */
 export function readRun(text: string) {
   if (text.length > 65536) invalid();
-  const lines = text.replace(/\r?\n$/u, '').split(/\r?\n/u);
+  const raw = text.replace(/\r?\n$/u, '').split(/\r?\n/u);
+  const lines = raw[0]?.startsWith('RUN ') ? raw : raw.map(withoutTime);
   const match = header.exec(lines.shift() ?? '') ?? invalid();
   const [, id, date, revision, tree, browser, api] = match;
   if (!date || !Number.isFinite(Date.parse(date)) || new Date(date).toISOString() !== date ||
@@ -83,6 +92,17 @@ export function readRun(text: string) {
   return { id, date, revision, tree, browser, api, stages, passed, result };
 }
 
+/** Uma revisão na URL é referência de comparação, sem autenticar o texto colado. */
+export function compareRevision(search: string, run: ReturnType<typeof readRun>) {
+  if (!search) return '';
+  const expected = /^\?revision=([a-f0-9]{40})$/u.exec(search)?.[1];
+  if (!expected) return 'Referência inválida. Comparação indisponível.';
+  if (run.revision === 'unknown') return 'Revisão do registro desconhecida.';
+  if (run.revision !== expected) return 'Revisão divergente. Esperada ' + expected;
+  if (run.tree !== 'clean') return 'Mesmo SHA, mas o registro indica alterações locais.';
+  return 'Mesmo SHA e árvore limpa segundo o registro. Origem e tentativa não verificadas.';
+}
+
 function mount() {
   const field = document.querySelector<HTMLTextAreaElement>('#log')!;
   const message = document.querySelector('#message')!;
@@ -113,6 +133,8 @@ function mount() {
     message.textContent = (result ? (result.exit ? 'Falha registrada' : 'Saída zero registrada') +
       ' · ' + result.environment + ' · saída ' + result.exit : 'Registro incompleto, sem RESULT') +
       ' · etapas aprovadas ' + passed + ' de ' + run.stages.size;
+    const comparison = compareRevision(window.location.search, run);
+    if (comparison) message.append(' · ' + comparison);
     context.textContent = [
       'Execução ' + run.id, 'Início ' + run.date, 'Revisão ' + run.revision,
       'Árvore ' + run.tree, 'Navegador ' + run.browser, 'API ' + run.api,

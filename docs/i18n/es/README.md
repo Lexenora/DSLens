@@ -481,6 +481,8 @@ Antes de la primera etapa, la línea `RUN` registra el identificador, la hora UT
 
 En el sitio, elige **Ler um registro de testes** para abrir `suite.html`. Pega la salida sin colores de `npm test` desde `RUN` hasta `RESULT`. Si falta el final, el lector muestra las etapas disponibles e indica que el registro está incompleto. El navegador procesa el texto localmente. La página no inicia la ejecución, no autentica el registro ni verifica los perfiles de Rust.
 
+En la matriz, elige **Comparar a revisão** para abrir el lector con el SHA seleccionado. Pega el bloque de `RUN` a `RESULT`, sin prefijos o con la marca de tiempo UTC del registro original de GitHub Actions en cada línea. El lector compara el SHA e indica cambios locales. La coincidencia no identifica el intento ni autentica el registro.
+
 En `ci.html`, elige **Consultar GitHub** para ver la última ejecución de Tests en `dev`. Cada consulta usa la API pública de GitHub sin credenciales. Comprueba la revisión y el intento. Una repetición puede incluir solo algunos perfiles. La página muestra los pasos del flujo y no inicia pruebas.
 
 Para seguir una ejecución concreta, introduce el número después de `/runs/` en la URL de GitHub y el intento (inicialmente 1). Si dejas ambos campos vacíos, se selecciona la última ejecución. La página conserva el intento y la revisión hasta que cambies la selección. El seguimiento opcional se actualiza cada 75 segundos, hasta 20 veces, y se detiene al finalizar o ante un error. Cancelar la consulta no interrumpe las pruebas. Para iniciar una ejecución con permisos de escritura, abre Tests en GitHub, comprueba que no haya una ejecución activa y usa **Run workflow** en `dev`. Otra ejecución puede cancelar la anterior.

@@ -481,6 +481,8 @@ Before the first stage, the `RUN` line records the ID, UTC time, Git revision, i
 
 On the site, choose **Ler um registro de testes** to open `suite.html`. Paste the uncolored output of `npm test` from `RUN` through `RESULT`. If the end is missing, the viewer lists available stages and marks the record as incomplete. The browser processes the text locally. This page does not start the suite, authenticate the record or verify Rust profiles.
 
+In the matrix, select **Comparar a revisão** to open the viewer with the selected SHA. Paste the block from `RUN` through `RESULT`, either without prefixes or with the UTC timestamp from the raw GitHub Actions log on every line. The viewer compares the SHA and flags local changes. A match does not identify the attempt or authenticate the record.
+
 On `ci.html`, choose **Consultar GitHub** to see the latest Tests run on `dev`. Each request uses the public GitHub API without credentials. Check the revision and attempt. A rerun may include only some profiles. The page shows workflow steps and does not start tests.
 
 To follow a specific run, enter the number after `/runs/` in the GitHub URL and the attempt (initially 1). Leaving both fields empty selects the latest run. The page keeps the attempt and revision until you change the selection. Optional tracking refreshes every 75 seconds, up to 20 times, and stops on completion or error. Cancelling a query leaves the tests running. To start a run with write access, open Tests on GitHub, check that no run is active and use **Run workflow** on `dev`. A new run may cancel the previous one.

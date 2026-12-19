@@ -123,6 +123,7 @@ function mount() {
   const info = document.querySelector('#message')!;
   const context = document.querySelector('#context')!;
   const list = document.querySelector('ol')!;
+  const compare = document.querySelector<HTMLAnchorElement>('#compare')!;
   const runId = document.querySelector<HTMLInputElement>('#run')!;
   const attemptId = document.querySelector<HTMLInputElement>('#attempt')!;
   const follow = document.querySelector<HTMLInputElement>('#follow')!;
@@ -131,7 +132,10 @@ function mount() {
   let selection: { id: string; attempt: string; sha: string } | undefined;
   let remaining = 0;
   const discard = () => {
-    const focused = list.contains(document.activeElement) || context.contains(document.activeElement);
+    const focused = list.contains(document.activeElement) || context.contains(document.activeElement) ||
+      document.activeElement === compare;
+    compare.hidden = true;
+    compare.removeAttribute('href');
     list.removeAttribute('aria-busy');
     context.replaceChildren();
     list.replaceChildren();
@@ -195,6 +199,8 @@ function mount() {
       runId.value = String(id);
       attemptId.value = String(attempt);
       selection = { id: runId.value, attempt: attemptId.value, sha };
+      compare.href = './suite.html?revision=' + sha;
+      compare.hidden = false;
       const url = 'https://github.com/' + project + '/actions/runs/' + id;
       const link = context.querySelector('a') ?? document.createElement('a');
       link.href = url + '/attempts/' + attempt;

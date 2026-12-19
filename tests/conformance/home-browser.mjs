@@ -135,7 +135,7 @@ async function exercise() {
       : path === 'index.html#offline-xml-dom' ? 'demos/xml.html#titulo'
       : path === 'index.html#github-license-live' ? 'demos/github.html' : path;
     await wait(() => page() !== before && page()?.readyState === 'complete' &&
-      page().location.pathname + page().location.hash === '/DSLens/' + destination, path);
+      page().location.pathname + page().location.search + page().location.hash === '/DSLens/' + destination, path);
   };
   const follow = async selector => {
     const loaded = new Promise(resolve => frame.addEventListener('load', resolve, { once: true }));
@@ -261,8 +261,23 @@ async function exercise() {
     'rejeição sem resultado anterior');
   find('#clear').click();
   check(!log.value && page().activeElement === log, 'limpar registro');
+  const sha = 'a'.repeat(40);
+  await navigate('suite.html?revision=' + sha);
+  const stamped = (header.replace('revision=unknown tree=unknown', 'revision=' + sha + ' tree=clean') +
+    'START runner-progress profile=node\nFAIL runner-progress durationMs=42 profile=node exitCode=17 cause=CHILD_EXIT\n' +
+    'RESULT status=failed stages=0 environment=ci exitCode=17').split('\n')
+    .map(line => '2026-12-19T19:07:17.8820627Z ' + line).join('\n');
+  find('#log').value = stamped;
+  read();
+  check(message().includes('saída 17') && message().includes('Mesmo SHA e árvore limpa') &&
+    message().includes('não verificadas'), 'comparação sem atestado');
+  find('#log').value = stamped.replace(sha, 'b'.repeat(40));
+  read();
+  check(message().includes('divergente') && message().includes(sha) && !external().length, 'outra revisão');
+  check(page().documentElement.scrollWidth === page().documentElement.clientWidth, 'comparação responsiva');
   await navigate('index.html');
   await follow('a[href="./ci.html"]');
+  check(find('#compare').hidden && !find('#compare').hasAttribute('href'), 'comparação sem dados');
   check(!external().length && !find('li'), 'matriz sob demanda');
   const sampleRun = {
     id: 12345, run_attempt: 2, repository: { full_name: 'Lexenora/DSLens' }, name: 'Tests',
@@ -284,6 +299,8 @@ async function exercise() {
   await wait(() => message().includes('1 de 10'), 'perfis parciais');
   check(message().includes('sucesso global não confirmado') && page().querySelectorAll('li').length === 10 &&
     find('#context').textContent.includes(sampleRun.head_sha), 'tentativa parcial');
+  check(!find('#compare').hidden && find('#compare').getAttribute('href') === './suite.html?revision=' + sha &&
+    find('#compare').rel.includes('noreferrer'), 'somente o SHA para o leitor');
   check(find('#run').value === '12345' && find('#attempt').value === '2', 'fixar tentativa');
   find('li summary').click();
   check(find('li details pre').textContent.includes('<img src=x>') && !find('img') &&
@@ -305,6 +322,7 @@ async function exercise() {
   read();
   await wait(() => message().includes('HTTP 429'), 'limite de acesso');
   check(!find('li') && !find('#context').textContent && !message().includes('private'), 'limpar erro');
+  check(find('#compare').hidden && !find('#compare').hasAttribute('href'), 'não reter comparação anterior');
   let release;
   frame.contentWindow.fetch = () => new Promise(done => { release = done; });
   read();
@@ -483,6 +501,8 @@ const server = createServer(async (req, res) => {
     const data = count === (online ? 3 : 2) ? variable
       : online && count === 4 ? '<!DOCTYPE catalog><catalog/>' : files.get(req.url);
     res.writeHead(200, { 'content-type': 'application/xml; charset=utf-8', 'cache-control': 'no-store' }).end(data);
+  } else if (req.method === 'GET' && /^\/DSLens\/suite\.html\?revision=[a-f0-9]{40}$/u.test(req.url)) {
+    res.writeHead(200, { 'content-type': types['.html'], 'cache-control': 'no-store' }).end(files.get('/DSLens/suite.html'));
   } else if (files.has(req.url)) res.writeHead(200, {
     'content-type': types[extname(req.url)], 'cache-control': 'no-store',
   }).end(files.get(req.url));

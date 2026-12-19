@@ -4,7 +4,7 @@ import { describeRun, progress } from '../../scripts/test/progress.mjs';
 
 /** Usar a emissão do executor, inclusive a propagação do primeiro erro em etapas aninhadas. */
 export async function checkViewer(bytes, html) {
-  const { readRun } = await import('data:text/javascript;base64,' + bytes.toString('base64'));
+  const { readRun, compareRevision } = await import('data:text/javascript;base64,' + bytes.toString('base64'));
   assert.ok(bytes.length < 8192);
   assert.doesNotMatch(bytes.toString(), /fetch\(|innerHTML|eval\(|localStorage|sessionStorage|XMLHttpRequest|sendBeacon/u);
   assert.ok(html.includes("connect-src 'none'") && html.includes("form-action 'none'"));
@@ -26,6 +26,28 @@ export async function checkViewer(bytes, html) {
     assert.equal(lines.length, 6);
     const text = lines.join('\n');
     const report = readRun(text);
+    const prefix = '2026-12-19T19:07:17.8820627Z ';
+    const stamped = lines.map(line => prefix + line);
+    assert.deepEqual(readRun(stamped.join('\n')), report);
+    assert.deepEqual(readRun(stamped.join('\r\n') + '\r\n'), report);
+    assert.equal(readRun(stamped.slice(0, -1).join('\n')).result, undefined);
+    for (const bad of ['2026-02-30T19:07:17.8820627Z ', '2026-12-19T24:07:17.8820627Z ',
+      '2026-12-19T19:07:17.8820627Z private ', '12:00 ', 'private ', '']) {
+      const broken = stamped.slice();
+      broken[1] = bad + lines[1];
+      assert.throws(() => readRun(broken.join('\n')), /SUITE_LOG/u);
+    }
+    assert.throws(() => readRun(prefix + text), /SUITE_LOG/u);
+    const sha = 'a'.repeat(40);
+    const search = '?revision=' + sha;
+    assert.equal(compareRevision('', report), '');
+    assert.match(compareRevision(search, report), /desconhecida/u);
+    const clean = readRun(text.replace('revision=unknown tree=unknown', 'revision=' + sha + ' tree=clean'));
+    assert.match(compareRevision(search, clean), /Origem e tentativa não verificadas/u);
+    assert.match(compareRevision(search, { ...clean, tree: 'dirty' }), /alterações locais/u);
+    assert.match(compareRevision('?revision=' + 'b'.repeat(40), clean), /divergente/u);
+    for (const bad of ['?revision=unknown', '?revision=<img>', search + '&revision=' + sha, search + '0'])
+      assert.match(compareRevision(bad, clean), /inválida/u);
     assert.equal(report.result.exit, code);
     assert.equal(report.stages.size, 2);
     assert.equal(report.passed, code ? 0 : 2);
