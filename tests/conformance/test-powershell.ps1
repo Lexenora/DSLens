@@ -140,5 +140,35 @@ foreach ($case in $xmlCases) {
   if ($actual -ne $case.Expected) { $failures.Add("xml $($case.Path): esperado=$($case.Expected) obtido=$actual") }
 }
 if ($null -ne (_parse_content '<!DOCTYPE x [<!ENTITY e SYSTEM "file:///etc/passwd">]><x/>' $null)) { $failures.Add('xml doctype aceito') }
+$xmlVectors = Get-Content -LiteralPath (Join-Path $root 'tests\conformance\selectors-v4-xml.json') -Encoding UTF8 -Raw | ConvertFrom-Json
+$catalogRoot = (_parse_content $xmlVectors.xml $null).psbase.DocumentElement
+foreach ($case in $xmlVectors.cases) {
+  $actual = resolveDslData $catalogRoot $case.path
+  if (-not [StringComparer]::Ordinal.Equals($actual, $case.expected)) {
+    $failures.Add("xml $($case.id): esperado=$($case.expected) obtido=$actual")
+  }
+}
+foreach ($path in $xmlVectors.invalid) {
+  if ($null -ne (resolveDslData $catalogRoot $path)) { $failures.Add("xml invalido aceito: $path") }
+}
+$shadowXml = [xml]'<r><i id="A" name="fake"><InnerText>ok</InnerText><ChildNodes>!</ChildNodes></i><i id="a"/></r>'
+if ((resolveDslData $shadowXml.DocumentElement 'all(.i.@id)') -cne '["A","a"]') { $failures.Add('xml ordinal') }
+if ((resolve_dsl_data $shadowXml.DocumentElement 'count(.i[?(@.@id="A")])') -cne '1') { $failures.Add('xml igualdade ordinal') }
+if ((resolveDslData $shadowXml.DocumentElement 'first(.i.text())') -cne 'ok!') { $failures.Add('xml InnerText') }
+if ((resolveDslData $shadowXml.DocumentElement 'first(.i.InnerText.text())') -cne 'ok') { $failures.Add('xml ChildNodes') }
+$mixedXml = [xml]'<r><i>a<!--omitir--><![CDATA[b]]><k>c</k>d</i>fora</r>'
+if ((resolve_dsl_data $mixedXml.DocumentElement '.i.text()') -cne 'abcd') { $failures.Add('xml texto misto') }
+if ((resolve_dsl_data $mixedXml.DocumentElement '.i') -cne 'abcd') { $failures.Add('xml valor misto') }
+$deepXml = [xml]('<r>' + ('<i>' * 33) + 'x' + ('</i>' * 33) + '</r>')
+if ($null -ne (resolveDslData $deepXml.DocumentElement '.text()')) { $failures.Add('xml profundidade 33') }
+if ((resolveDslData $deepXml.DocumentElement '.i.text()') -cne 'x') { $failures.Add('xml profundidade 32') }
+$wideXml = [xml]('<r>' + ('<i/>' * 10000) + '</r>')
+if ($null -ne (resolveDslData $wideXml.DocumentElement 'count(.ausente)')) { $failures.Add('xml visitas') }
+$xmlDense = [xml]('<r><row>' + ('<k>x</k>' * 1025) + '</row></r>')
+if ($null -ne (resolveDslData $xmlDense.DocumentElement 'count(.row[?(@.k)]->value)')) { $failures.Add('xml 1025') }
+$rowNode = $xmlDense.DocumentElement.psbase.FirstChild
+[void]$rowNode.RemoveChild($rowNode.psbase.LastChild)
+if ((resolveDslData $xmlDense.DocumentElement 'count(.row[?(@.k)]->value)') -cne '1024') { $failures.Add('xml 1024') }
+if ((resolveDslData $xmlDense.DocumentElement 'count(.row[?(@.k)]->item)') -cne '1') { $failures.Add('xml item unico') }
 if ($failures.Count -gt 0) { throw ($failures -join [Environment]::NewLine) }
-Write-Output "PASS powershell conformance ($($vectors.cases.Count + $vectors.detection.Count + $requestVectors.cases.Count + $requestVectors.invalid.Count + $selectorVectors.cases.Count + $selectorVectors.invalid.Count + $xmlCases.Count) casos; seletores v4 e limites verificados)"
+Write-Output "PASS powershell conformance ($($vectors.cases.Count + $vectors.detection.Count + $requestVectors.cases.Count + $requestVectors.invalid.Count + $selectorVectors.cases.Count + $selectorVectors.invalid.Count + $xmlCases.Count) casos; seletores v4 incluindo $($xmlVectors.cases.Count + $xmlVectors.invalid.Count) vetores XML e limites verificados)"
