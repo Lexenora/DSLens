@@ -1,5 +1,6 @@
 /* Origem: https://github.com/jcempro/DSLens | Autor: JeanCarloEM | MPL-2.0 https://mozilla.org/MPL/2.0/ */
 import assert from 'node:assert/strict';
+import { checkArchive, packageFilename } from './npm-archive.mjs';
 import { spawnSync } from 'node:child_process';
 import {
   copyFile,
@@ -65,23 +66,16 @@ async function releaseBuild() {
   console.log('release build ok');
 }
 
+/** Guarda somente o tarball que passou na instalação limpa, sem apagar outras versões. */
 async function releasePack() {
-  await runNpm('build:dslens');
-  await rm('.ia.rules/cache/package', { recursive: true, force: true });
-  await mkdir('.ia.rules/cache/package', { recursive: true });
-  const result = runNpmRaw(
-    ['pack', './package/dslens', '--pack-destination', '.ia.rules/cache/package', '--json'],
-    true,
-  );
-  const parsed = JSON.parse(result.stdout);
-  const files = parsed[0]?.files?.map((item) => item.path) ?? [];
-  for (const blocked of ['.github/', '.ia.rules/', 'scripts/', 'tests/'])
-    if (files.some((file) => file.startsWith(blocked)))
-      throw new Error(`tarball contem item interno: ${blocked}`);
-  const filename = parsed[0]?.filename;
-  if (!filename) throw new Error('npm pack nao retornou filename');
-  console.log(`release pack ok files=${files.length} tarball=.ia.rules/cache/package/${filename}`);
-  return resolve('.ia.rules/cache/package', filename);
+  const { archive, bytes } = await npmVerify();
+  const boundary = boundaryApi.resolveRepositoryBoundary(process.cwd());
+  const path = '.ia.rules/cache/package/' + archive.filename;
+  const file = boundaryApi.assertRepositoryTarget(boundary, path);
+  boundaryApi.replaceRepositoryFile(boundary, path, bytes);
+  assert.ok(bytes.equals(await readFile(file)), 'tarball divergente no cache');
+  console.log('release pack ok files=' + archive.files.length + ' tarball=' + path);
+  return file;
 }
 
 async function releaseTest() {
@@ -93,8 +87,8 @@ async function releaseTest() {
 async function releaseDryRun() {
   await releasePrepare();
   await releaseBuild();
+  await runNpm('test');
   await releasePack();
-  await releaseTest();
   console.log('release dry-run ok published=false');
 }
 
@@ -136,20 +130,12 @@ async function npmVerify() {
   try {
     const pkg = JSON.parse(await readFile('package.json', 'utf8'));
     const pack = ['pack', './package/dslens', '--offline', '--ignore-scripts', '--json'];
-    const [preview] = JSON.parse(runNpmRaw([...pack, '--dry-run'], true).stdout);
-    const [archive] = JSON.parse(runNpmRaw([...pack, '--pack-destination', relative(process.cwd(), directory)], true).stdout);
-    assert.equal(pkg.name, '@jeancarloem/dslens');
-    assert.match(pkg.version, /^(?:0|[1-9]\d*)\.(?:0|[1-9]\d*)\.(?:0|[1-9]\d*)$/u);
-    assert.equal(archive.name, '@jeancarloem/dslens');
-    assert.equal(archive.version, pkg.version);
-    assert.equal(archive.filename, 'jeancarloem-dslens-' + pkg.version + '.tgz');
-    assert.deepEqual(archive.files, preview.files);
-    const readmes = new Set(['README.md', 'docs/i18n/en-US/README.md', 'docs/i18n/es/README.md']);
-    for (const { path } of archive.files) {
-      if (!readmes.delete(path)) assert.match(path, /^(?:dist\/|src\/|LICENSE$|package\.json$)/u);
-      assert.doesNotMatch(path, /(?:^|\/)(?:\.\.?|\.git|\.ia\.rules|node_modules)(?:\/|$)/u);
-    }
-    assert.equal(readmes.size, 0, 'README ausente no pacote');
+    const filename = packageFilename(pkg);
+    const checked = () => assertRepositoryTarget(boundary, join(directory, filename));
+    const preview = JSON.parse(runNpmRaw([...pack, '--dry-run'], true).stdout);
+    const packed = JSON.parse(runNpmRaw([...pack, '--pack-destination', relative(process.cwd(), directory)], true).stdout);
+    const bytes = await readFile(checked());
+    const archive = checkArchive(pkg, preview, packed, bytes);
     await writeFile(join(directory, 'package.json'), '{"type":"module","private":true}\n');
     for (const file of ['npm-installed.mjs', 'head-http.mjs']) {
       await copyFile('tests/conformance/' + file, join(directory, file));
@@ -162,7 +148,9 @@ async function npmVerify() {
     }
     run(process.execPath, [resolve('node_modules/typescript/bin/tsc'), '--noEmit', '--strict',
       '--target', 'ES2021', '--module', 'NodeNext', 'consumer.mts'], false, directory);
+    assert.ok(bytes.equals(await readFile(checked())), 'tarball alterado após a instalação');
     console.log('npm verify ok', archive.filename, archive.files.length, archive.integrity);
+    return { archive, bytes };
   } finally {
     await rm(assertRepositoryTarget(boundary, directory), { recursive: true, force: true });
   }
