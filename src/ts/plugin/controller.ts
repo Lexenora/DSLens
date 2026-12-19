@@ -80,6 +80,25 @@ function input(value: unknown) {
   return copy;
 }
 
+/** Permite montar a árvore intacta no documento de origem uma única vez. */
+export function trackRoot(element: Element) {
+  const owner = element.ownerDocument;
+  let root = element.getRootNode();
+  return () => {
+    if (element.ownerDocument !== owner) return false;
+    const current = element.getRootNode();
+    if (current === root) return true;
+    if (
+      root.nodeType !== 1 ||
+      current !== owner ||
+      !root.contains(element)
+    )
+      return false;
+    root = current;
+    return true;
+  };
+}
+
 /** A entrada do plugin fornece somente o resolvedor público do DSLens. */
 export function createController(resolve: Resolver) {
   const active = new WeakMap<Element, Execution>();
@@ -127,7 +146,7 @@ export function createController(resolve: Resolver) {
     element: Element,
     current: Execution,
     host: Valid,
-    root: Node,
+    attached: () => boolean,
     factory?: LoaderFactory,
   ): Promise<RenderResult> {
     const { view, abort, token } = current;
@@ -136,8 +155,7 @@ export function createController(resolve: Resolver) {
     const outdated = () =>
       failure(active.has(element) ? 'SUPERSEDED' : 'DISPOSED');
     const detached = () =>
-      element.getRootNode() !== root ||
-      slot.parentElement !== element;
+      !attached() || slot.parentElement !== element;
     if (!owns()) return outdated();
     if (detached()) {
       dispose(element);
@@ -261,7 +279,7 @@ export function createController(resolve: Resolver) {
       if (same && !force && old.identity === identity)
         return old.result;
       const view = same ? old.view : new SlotView(element, host.slot);
-      const root = element.getRootNode();
+      const attached = trackRoot(element);
       const factory = loaders.get(host.options.loader);
       const owner = element;
       const current: Execution = {
@@ -271,7 +289,7 @@ export function createController(resolve: Resolver) {
         abort: new AbortController(),
         state: 'queued',
         result: Promise.resolve().then(() =>
-          execute(owner, current, host, root, factory),
+          execute(owner, current, host, attached, factory),
         ),
       };
       active.set(owner, current);

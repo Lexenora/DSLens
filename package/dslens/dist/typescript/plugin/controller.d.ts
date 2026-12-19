@@ -22,6 +22,8 @@ export type RenderResult = {
     readonly state: 'error' | 'disposed';
     readonly code: Issue;
 };
+/** Permite montar a árvore intacta no documento de origem uma única vez. */
+export declare function trackRoot(element: Element): () => boolean;
 /** A entrada do plugin fornece somente o resolvedor público do DSLens. */
 export declare function createController(resolve: Resolver): Readonly<{
     configure: (options: Partial<PluginOptions>) => boolean;

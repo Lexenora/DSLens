@@ -38,3 +38,13 @@ O job 3332bc51-a545-45ae-925f-478c730665d5 integrou o controlador por elemento e
 O job 534e20fd-52e2-47fb-bcb4-5012c873f301 corrigiu o verificador para recusar condições na matriz, nos testes e na instalação. O Git determinístico dos dois jobs coincidiu nos mesmos quatro arquivos modificados e sete novos. Conferidos 33 hashes e patch reverso. O verificador recusou 16 variantes e aceitou quatro controles. A revisão confirmou também expressões falsas, valores zero, nulos e tolerância a erros como texto. Passaram as 25 etapas locais em modo CI com Chrome e a instalação de 131 arquivos em Node, navegador e worker. Q8S 10/10.
 
 Na CI 50485574531 de 1add873 passaram nove perfis e o macOS Intel foi cancelado na instalação do Rust. Prosseguir com a observação do DOM, ciclo de vida, CSS, medição visual e integração pública. A execução de pipelines depende da procedência e dos contratos do provedor.
+
+## Observação, montagem e remoção em 19 de dezembro de 2026
+
+A CI 50486607530 de ea157a8 e a CI 50488077825 de 06da18b passaram nos dez perfis, incluindo seis alvos nativos de Rust. A segunda habilitou o Chrome na matriz Node e Python.
+
+O job 3e8cc6bb-43d9-46de-95b9-ea62385d6578 integrou varredura, observação por raiz, precedência da chamada manual e desconexão. O Git determinístico conferiu nos nove arquivos. Passaram 25 etapas locais e a instalação nos três perfis. A revisão adicional encontrou 192 de 256 requisições ainda ativas após a retirada da raiz ou de seu ancestral. Q8S 8/10.
+
+O job d2b828de-2ed5-4bbc-920a-629d77c68a9f corrigiu a montagem no documento de origem e a remoção de raízes explícitas. A verificação anterior ao build ainda esperava controller.ts sem alteração e interrompeu a segunda etapa. O Git determinístico registrou dez arquivos. Conferidos 40 hashes, o patch reverso, tipos e sintaxe. Q8S 8/10.
+
+O job c9571275-4d1a-464c-9866-2b2cc66e0ab4 retomou apenas a geração e validação. O Git determinístico conferiu em oito arquivos modificados e sete novos. Conferidos 30 hashes, o patch reverso e dez derivados reproduzíveis. No Chrome, as 256 remoções cancelaram todas as requisições sem deixar indicadores. A montagem preservou a resposta sem duplicar a solicitação. A suíte cobriu 385 elementos, inserção manual, DOMContentLoaded, iframe e Shadow DOM fechado e aninhado. Passaram as 25 etapas locais e a instalação de 136 arquivos em três perfis. Q8S 10/10. Seguir com a entrada pública, CSS, medição visual e distribuição. A avaliação pelo FormulaKit permanece condicionada à validação de procedência e contratos.

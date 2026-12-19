@@ -13,6 +13,8 @@ const minified = await readFile('package/dslens/dist/javascript/browser.min.js')
 const xmlVectors = await readFile('tests/conformance/selectors-v4-xml.json');
 const discovery = await readFile('package/dslens/dist/typescript/provenance/discovery.js');
 const hostModules = new Map([
+  ['/plugin/lifecycle.js', await readFile('package/dslens/dist/typescript/plugin/lifecycle.js')],
+  ['/plugin/lifecycle-check.mjs', await readFile('tests/conformance/plugin-lifecycle-browser.mjs')],
   ['/plugin/controller.js', await readFile('package/dslens/dist/typescript/plugin/controller.js')],
   ['/plugin/controller-check.mjs', await readFile('tests/conformance/plugin-controller-browser.mjs')],
   ['/plugin/view.js', await readFile('package/dslens/dist/typescript/plugin/view.js')],
@@ -127,6 +129,8 @@ async function browserCases(origin) {
     values.push(verifyRendering(frame.contentWindow));
     const { verifyController } = await import('/plugin/controller-check.mjs');
     values.push(await verifyController(frame.contentWindow, resolveParserExpression));
+    const { verifyLifecycle } = await import('/plugin/lifecycle-check.mjs');
+    values.push(await verifyLifecycle(frame.contentWindow, resolveParserExpression));
     let calls = 0;
     const fake = {
       nodeType: 1, tagName: 'campo',
@@ -217,7 +221,7 @@ try {
     { state: 'discovered-unvalidated', code: 'TRUST_ANCHOR_REQUIRED' },
     { state: 'unavailable', code: 'CANCELLED' },
     [['https://example.invalid/history', 'omit', 'error', 'no-store']],
-    'HOSTS_OK', 'RENDERING_OK', 'CONTROLLER_OK', 'campo', null, 0,
+    'HOSTS_OK', 'RENDERING_OK', 'CONTROLLER_OK', 'LIFECYCLE_OK', 'campo', null, 0,
   ]);
   assert.deepEqual(observations.map(([method]) => method), ['HEAD', 'HEAD', 'HEAD', 'HEAD', 'HEAD', 'OPTIONS', 'POST']);
   assert.deepEqual(observations.at(-1), ['POST', '/data', 'fixture', '{"id":7}']);
@@ -227,6 +231,7 @@ try {
   console.log('BROWSER_PLUGIN_HOST_OK');
   console.log('BROWSER_PLUGIN_RENDERING_OK');
   console.log('BROWSER_PLUGIN_CONTROLLER_OK');
+  console.log('BROWSER_PLUGIN_LIFECYCLE_OK');
 } finally {
   for (const server of [site, endpoint]) {
     server.closeAllConnections();

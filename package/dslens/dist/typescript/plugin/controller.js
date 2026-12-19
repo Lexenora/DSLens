@@ -29,6 +29,24 @@ function input(value) {
     }
     return copy;
 }
+/** Permite montar a árvore intacta no documento de origem uma única vez. */
+export function trackRoot(element) {
+    const owner = element.ownerDocument;
+    let root = element.getRootNode();
+    return () => {
+        if (element.ownerDocument !== owner)
+            return false;
+        const current = element.getRootNode();
+        if (current === root)
+            return true;
+        if (root.nodeType !== 1 ||
+            current !== owner ||
+            !root.contains(element))
+            return false;
+        root = current;
+        return true;
+    };
+}
 /** A entrada do plugin fornece somente o resolvedor público do DSLens. */
 export function createController(resolve) {
     const active = new WeakMap();
@@ -65,13 +83,12 @@ export function createController(resolve) {
         current.view.dispose();
         current.abort.abort();
     }
-    async function execute(element, current, host, root, factory) {
+    async function execute(element, current, host, attached, factory) {
         const { view, abort, token } = current;
         const { options, expression, slot } = host;
         const owns = () => active.get(element)?.token === token;
         const outdated = () => failure(active.has(element) ? 'SUPERSEDED' : 'DISPOSED');
-        const detached = () => element.getRootNode() !== root ||
-            slot.parentElement !== element;
+        const detached = () => !attached() || slot.parentElement !== element;
         if (!owns())
             return outdated();
         if (detached()) {
@@ -186,7 +203,7 @@ export function createController(resolve) {
             if (same && !force && old.identity === identity)
                 return old.result;
             const view = same ? old.view : new SlotView(element, host.slot);
-            const root = element.getRootNode();
+            const attached = trackRoot(element);
             const factory = loaders.get(host.options.loader);
             const owner = element;
             const current = {
@@ -195,7 +212,7 @@ export function createController(resolve) {
                 token: ++sequence,
                 abort: new AbortController(),
                 state: 'queued',
-                result: Promise.resolve().then(() => execute(owner, current, host, root, factory)),
+                result: Promise.resolve().then(() => execute(owner, current, host, attached, factory)),
             };
             active.set(owner, current);
             disposed.delete(owner);
