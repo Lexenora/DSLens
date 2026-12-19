@@ -13,6 +13,7 @@ from head_http_python import verify_head
 from selectors_v4_python import verify_selectors
 from http.server import BaseHTTPRequestHandler, HTTPServer
 from pathlib import Path
+from unittest.mock import patch
 
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -140,4 +141,23 @@ if failures:
 
 verify_head(module)
 verify_selectors(module.resolveDslData)
+
+# O padrão é compilado uma vez por consulta, mesmo após o transporte.
+for method, transport in [('GET', '_fetch_raw'), ('HEAD', '_fetch_metadata')]:
+    source = '${"https://example.invalid/preflight";request={"method":"' + method + '"}}'
+    data = {'items': [{'n': 'lume'}]}
+    payload = data if method == 'HEAD' else json.dumps(data)
+    with patch.object(module, transport, return_value=payload) as fetch:
+        messages = []
+        assert module.resolveParserExpression(
+            source + 'count(.items[?(regex(@.n,"segredo[",""))])', {},
+            lambda msg, level: messages.append((msg, level)),
+        ) is None
+        assert messages == [('INVALID_PATH regex 15', 'e')]
+        fetch.assert_not_called()
+        query = 'count(.items[?(regex(@.n,"lume","im"))][?(regex(@.n,"lume","mi"))])'
+        with patch.object(module.re, 'compile', wraps=module.re.compile) as compile_pattern:
+            assert module.resolveParserExpression(source + query) == '1'
+            assert sum(call.args[0] == 'lume' for call in compile_pattern.call_args_list) == 1
+        fetch.assert_called_once()
 print(f"PASS python conformance ({len(vectors['cases']) + len(vectors['detection'])} casos)")

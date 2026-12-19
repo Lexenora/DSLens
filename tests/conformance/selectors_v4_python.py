@@ -59,6 +59,7 @@ def verify_selectors(resolve):
     assert reads == []
     verify_own_data(resolve)
     verify_xml(resolve)
+    verify_regex(resolve)
     props = {f'x{i}': i for i in range(513)}
     assert resolve({'items': [{'props': props}, {'props': props}]},
                    'count(.items[?(@.props[*])]->name)') is None
@@ -135,6 +136,36 @@ def verify_xml(resolve):
     dense[0].remove(dense[0][-1])
     assert resolve(dense, 'count(.row[?(@.k)]->value)') == '1024'
     assert resolve(dense, 'count(.row[?(@.k)]->item)') == '1'
+
+
+def verify_regex(resolve):
+    """Verifica nomes, valores, recusas prévias e o orçamento cumulativo de regex."""
+    vectors = json.loads(Path(__file__).with_name('selectors-v4-regex.json').read_text(encoding='utf-8'))
+    for case in vectors['cases']:
+        actual = resolve(vectors['data'], case['path'])
+        assert actual == case['expected'], (case['id'], actual)
+    for path in vectors['invalid']:
+        messages = []
+        assert resolve({}, path, lambda msg, level: messages.append((msg, level))) is None
+        assert messages == [(f"INVALID_PATH regex {path.index('regex(')}", 'e')], (path, messages)
+
+    root = ET.fromstring('<r><i id="a"><k>Sol</k><k>sol</k></i><i id="b"/></r>')
+    assert resolve(root, 'all(.i[?(regex(@.k.text(),"^sol$","i"))].@id)') == '["a"]'
+    assert resolve(root, 'all(.i[?(!regex(@.k.text(),"sol",""))].@id)') == '["b"]'
+    assert resolve(root, 'all(.i[?(regex(name(@.k),"^K$","i"))]->value)') == '["Sol","sol"]'
+    assert resolve(root, 'all(.i[?(regex(@.@id,"^[ab]$",""))]->value)') == '["a","b"]'
+    assert resolve(['a', 'aaa', 'x'], 'all([?(regex(@,"^a+$",""))])') == '["a","aaa"]'
+
+    for term in ['(a+)+$', 'x*y*', 'a{10000}', 'a?' * 7, '(?i)x', 'segredo[']:
+        messages = []
+        path = f'  count([?(regex(@,"{term}",""))])'
+        assert resolve([], path, lambda msg, level: messages.append(msg)) is None
+        assert messages == [f"INVALID_PATH regex {path.index('regex(')}"], messages
+    path = 'all([?(regex(@,"^a+$",""))])'
+    for data in [['a', 'a' * 10000], ['a' * 600] * 10]:
+        messages = []
+        assert resolve(data, path, lambda msg, level: messages.append(msg)) is None
+        assert messages == [f"REGEX_LIMIT regex {path.index('regex(')}"], messages
 
 
 if __name__ == '__main__':
