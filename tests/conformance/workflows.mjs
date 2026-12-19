@@ -16,8 +16,25 @@ const pages = await workflow('pages');
 
 // A CI precisa propagar a falha do mesmo executor determinístico usado localmente.
 assert.equal(pkg.scripts.test, 'npm run agent:verify && node scripts/test/run.mjs');
-assert.ok(Object.hasOwn(tests.on, 'push'), 'CI sem gatilho de push');
-assert.ok(Object.hasOwn(tests.on, 'workflow_dispatch'), 'CI sem gatilho manual');
+// O operador inicia a mesma suíte sem parametrizar comandos nem interromper a CI de push.
+assert.deepEqual(Object.keys(tests.on).sort(), ['push', 'workflow_dispatch']);
+assert.equal(tests.on.workflow_dispatch, null);
+assert.deepEqual(tests.permissions, { contents: 'read' });
+assert.deepEqual(tests.concurrency, {
+  group: 'tests-${{ github.event_name }}-${{ github.ref }}',
+  'cancel-in-progress': "${{ github.event_name == 'push' }}",
+});
+assert.deepEqual(Object.keys(tests.jobs).sort(), ['rust', 'test']);
+for (const [id, minutes] of [['test', 10], ['rust', 25]]) {
+  const profile = tests.jobs[id];
+  assert.ok(!Object.hasOwn(profile, 'permissions') && !Object.hasOwn(profile, 'concurrency'));
+  assert.equal(profile['timeout-minutes'], minutes);
+  assert.equal(profile.strategy['fail-fast'], false);
+  const checkouts = profile.steps.filter(step => step.uses?.startsWith('actions/checkout@'));
+  assert.deepEqual(checkouts, [{ uses: 'actions/checkout@v6', with: { 'persist-credentials': false } }]);
+}
+assert.equal(tests.jobs.test['runs-on'], 'ubuntu-latest');
+assert.deepEqual(tests.jobs.test.strategy.matrix, { node: ['20.19.0', '22'], python: ['3.11', '3.14'] });
 assert.ok(tests.on.push?.['paths-ignore']?.includes('**/*.md'),
   'documentação Markdown isolada não deve disparar a CI');
 const readme = await readFile('README.md', 'utf8');
@@ -100,7 +117,6 @@ assert.equal(rust.env.CARGO_TARGET_DIR, '${{ github.workspace }}/.runtime/rust-c
 assert.equal(rust.env.npm_config_cache, '${{ github.workspace }}/.runtime/rust-npm-cache');
 assert.equal(rust.env.DSLENS_EXPECTED_TARGET, '${{ matrix.target }}');
 assert.equal(rust.env.RUSTUP_TOOLCHAIN, '1.100.1-${{ matrix.target }}');
-assert.equal(tests.permissions.contents, 'read');
 for (const scope of [rust, ...rust.steps]) {
   assert.ok(!scope.if && !scope['continue-on-error'], 'verificação nativa opcional');
 }
