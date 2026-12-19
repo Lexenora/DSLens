@@ -6,6 +6,7 @@ export async function checkMatrix(bytes, html) {
   assert.doesNotMatch(bytes.toString(), /innerHTML|eval\(|localStorage|sessionStorage|XMLHttpRequest|sendBeacon|Authorization/iu);
   assert.ok(html.includes("connect-src https://api.github.com;") && html.includes("form-action 'none'"));
   assert.ok(html.includes('./assets/ci.js') && html.includes('./assets/suite.css'));
+  assert.ok(html.includes('casos Cargo') && html.includes('resultado pode ser parcial'));
   assert.ok(html.includes('<code>npm run test:operator</code>') && html.includes('Consultar etapas'));
   assert.doesNotMatch(html + bytes.toString(), /x-dslens-session|workflows\/tests\.yml\/dispatches|src="[^"]*start\.js"/iu);
   const { matrix } = await import('data:text/javascript;base64,' + bytes.toString('base64'));

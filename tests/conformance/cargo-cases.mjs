@@ -1,6 +1,6 @@
 /* Origem: https://github.com/Lexenora/DSLens | Autor: JeanCarloEM | MPL-2.0 https://mozilla.org/MPL/2.0/ */
 import assert from 'node:assert/strict';
-import { cargoCases } from '../../scripts/test/cargo-cases.mjs';
+import { cargoCases, integrationCases } from '../../scripts/test/cargo-cases.mjs';
 import { readCases } from '../../scripts/test/cases.mjs';
 
 const steps = ['Test local profile', 'Test HTTP on loopback', 'Test static process adapter']
@@ -35,6 +35,36 @@ for (const sample of [null, 'private', failed, log + log, log.replace(stamp, '')
 for (const invalid of [[], failure, [...steps, steps[0]], [{ ...steps[0], status: 'queued' }, ...steps.slice(1)]])
   assert.throws(() => cargoCases(log, invalid), /CARGO_LOG/u);
 
+const consumers = [
+  'Verify native artifacts', 'Test Python consumer', 'Test Node consumer',
+  'Compile and exercise C and C++ consumers', 'Test C and C++ process consumers', 'Verify staged native distribution',
+].map(name => ({ name, status: 'completed', conclusion: 'success',
+  started_at: '2026-12-19T00:00:01Z', completed_at: '2026-12-19T00:00:04Z' }));
+const skipped = step => ({ name: step.name, status: 'completed', conclusion: 'skipped' });
+const stopped = [...steps.slice(0, 2), ...consumers.slice(0, 3), { ...consumers[3], conclusion: 'failure' },
+  skipped(steps[2]), ...consumers.slice(4).map(skipped)];
+const beforeAdapter = log.split(stamp + '##[group]Run ' + commands[2])[0];
+assert.deepEqual(cargoCases(beforeAdapter, stopped), output.slice(0, 4));
+assert.deepEqual(integrationCases(stopped).map(item => item.result), ['PASS', 'PASS', 'PASS', 'FAIL', 'SKIP', 'SKIP']);
+assert.equal(integrationCases(stopped)[3].duration, 3000);
+assert.equal(integrationCases(stopped)[4].duration, undefined);
+assert.deepEqual(cargoCases(failed, [...failure, ...steps.slice(1).map(skipped)]), cargoCases(failed, failure));
+for (const [input, sequence] of [[log, stopped], [failed, [...failure, ...steps.slice(1)]],
+  [beforeAdapter, [...steps.slice(0, 2), skipped(steps[2])]], [log, [steps[1], steps[0], steps[2]]],
+  [failed + '\n' + stamp + '##[group]Run ' + commands[1], failure]])
+  assert.throws(() => cargoCases(input, sequence), /CARGO_LOG/u);
+for (const change of [{ started_at: null }, { started_at: '2026-02-31T00:00:00Z' },
+  { completed_at: '2026-12-19T00:00:00Z' }, { completed_at: '2026-12-19T03:00:00Z' },
+  { name: 'private' }, { conclusion: 'private' }, { status: 'queued' }])
+  assert.throws(() => integrationCases([{ ...consumers[0], ...change }, ...consumers.slice(1)]), /CARGO_LOG/u);
+for (const group of [[], consumers.toReversed(), consumers.concat(consumers[1])])
+  assert.throws(() => integrationCases(group), /CARGO_LOG/u);
+for (const [conclusion, result] of [['cancelled', 'CANCEL'], ['timed_out', 'TIMEOUT']]) {
+  const interrupted = stopped.with(5, { ...stopped[5], conclusion });
+  assert.equal(integrationCases(interrupted)[3].result, result);
+  assert.equal(cargoCases(beforeAdapter, interrupted).length, 4);
+}
+
 const revision = 'a'.repeat(40);
 const names = ['20.19.0', '22'].flatMap(node => ['3.11', '3.14'].map(py => 'Node ' + node + ' / Python ' + py));
 const jobs = names.map((name, id) => ({
@@ -42,17 +72,20 @@ const jobs = names.map((name, id) => ({
 }));
 const targets = ['ubuntu-latest', 'ubuntu-24.04-arm', 'windows-latest', 'windows-11-arm', 'macos-latest', 'macos-26-intel'];
 const all = jobs.concat(targets.map((target, index) => ({
-  ...jobs[0], name: 'Rust / ' + target, id: 5 + index, steps, status: index ? 'completed' : 'in_progress',
+  ...jobs[0], name: 'Rust / ' + target, id: 5 + index, steps: index === 3 ? stopped : [...steps, ...consumers], status: index ? 'completed' : 'in_progress',
 })));
 const reads = [];
 const reports = await readCases({ total_count: 10, jobs: all }, 19, revision, id => {
   reads.push(id);
-  return id === 7 ? 'private' : log;
+  return id === 7 ? 'private' : id === 8 ? beforeAdapter : log;
 });
 assert.deepEqual(reads, [6, 7, 8, 9, 10]);
 assert.equal(reports.length, 9);
 assert.deepEqual(reports[4].cargo, output);
 assert.equal(reports[5].cargo, undefined);
+assert.deepEqual(reports[5].integrations, integrationCases(consumers));
+assert.deepEqual(reports[6].cargo, output.slice(0, 4));
+assert.deepEqual(reports[6].integrations, integrationCases(stopped));
 assert.ok(!JSON.stringify(reports).includes('private'));
 for (const fields of [{ run_attempt: 2 }, { name: 'Rust / other' }, { head_sha: 'b'.repeat(40) },
   { id: 5 }, { name: all[4].name }]) {

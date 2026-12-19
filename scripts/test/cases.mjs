@@ -1,7 +1,7 @@
 /* Origem: https://github.com/Lexenora/DSLens | Autor: JeanCarloEM | MPL-2.0 https://mozilla.org/MPL/2.0/ */
 import { sourceBytes } from '../site/home-assets.mjs';
 
-import { cargoCases } from './cargo-cases.mjs';
+import { cargoCases, integrationCases } from './cargo-cases.mjs';
 
 const rust = ['ubuntu-latest', 'ubuntu-24.04-arm', 'windows-latest', 'windows-11-arm', 'macos-latest', 'macos-26-intel']
   .map(os => 'Rust / ' + os);
@@ -58,11 +58,18 @@ export async function readCases(page, id, revision, read) {
     const ready = rust.slice(i, i + 3).filter(name => jobs.get(name)?.status === 'completed');
     reports.push(...await Promise.all(ready.map(async name => {
       const job = jobs.get(name);
+      const report = { id: job.id, name };
       try {
-        return { id: job.id, name, cargo: cargoCases(await read(job.id), job.steps) };
+        report.integrations = integrationCases(job.steps);
       } catch {
-        return { id: job.id, name };
+        // A ausência de tempos válidos não invalida a saída do libtest.
       }
+      try {
+        report.cargo = cargoCases(await read(job.id), job.steps);
+      } catch {
+        // Manter as etapas verificadas mesmo sem acesso ao registro.
+      }
+      return report;
     })));
   }
   return reports;

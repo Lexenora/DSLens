@@ -57,7 +57,12 @@ async function exercise() {
   find('#cases').click();
   await wait(() => find('#results pre'));
   check(find('#results pre').textContent.includes('CHILD_EXIT') && find('#results details').textContent.includes('1 ms'), 'saída');
-  check(find('#results details:last-child pre').textContent === 'FAIL · Test local profile · tests::case', 'cargo');
+  const native = find('#results details:last-child');
+  check(native.querySelector('pre').textContent.includes('PASS · Test local profile · tests::case'), 'cargo');
+  check(native.querySelector('summary').textContent.includes('execução interrompida'), 'interrupção');
+  check(native.querySelector('summary').textContent.includes('falha ou interrupção em C e C++'), 'falha');
+  check(native.querySelector('pre').textContent.includes('FAIL · C e C++ · 3 s'), 'duração');
+  check(native.querySelector('pre').textContent.endsWith('SKIP · Distribuição instalada'), 'etapa não executada');
   find('#refresh').click();
   await wait(() => find('#status').textContent.includes('divergentes'));
   check(!find('li') && !find('#results pre') && count === 3, 'revisão');
@@ -79,8 +84,10 @@ const { server, url } = await startOperator({ revision, start() {
     .map((name, i) => ({ name, id: 1234 + i, execution: 'example', exit: 1, stages: [{
       name: 'build', result: 'FAIL', exit: 1, duration: 1, cause: 'CHILD_EXIT', profile: 'node',
     }] })).concat([{ name: 'Rust / ubuntu-latest', id: 1238, cargo: [
-      { result: 'FAIL', profile: 'Test local profile', name: 'tests::case' },
-    ] }]);
+      { result: 'PASS', profile: 'Test local profile', name: 'tests::case' },
+      { result: 'PASS', profile: 'Test HTTP on loopback', name: 'tests::case' },
+    ], integrations: ['CLI e biblioteca', 'Python', 'Node', 'C e C++', 'Processo', 'Distribuição instalada']
+      .map((title, i) => i < 4 ? { title, result: i === 3 ? 'FAIL' : 'PASS', duration: 3000 } : { title, result: 'SKIP' }) }]);
 } });
 try {
   // Apenas no teste, carregar o simulador antes do módulo real sob a mesma política do operador.

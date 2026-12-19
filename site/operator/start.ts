@@ -21,6 +21,7 @@ const explanations = new Map([
 
 type Report = {
   id: number; name: string; execution?: string; exit?: number;
+  integrations?: { title: string; result: string; duration?: number }[];
   cargo?: { profile: string; name: string; result: 'PASS' | 'FAIL' }[];
   stages?: { name: string; profile: string; result: string; exit: number; duration: number; cause: string }[];
 };
@@ -57,17 +58,36 @@ cases.addEventListener('click', async () => {
       pending.delete(item.name);
       const details = document.createElement('details');
       const title = document.createElement('summary');
-      if (item.cargo) {
-        if (!native.has(item.name) || !item.cargo.length) throw Error('CARGO');
-        available++;
-        const failures = item.cargo.filter(test => test.result === 'FAIL').length;
-        title.textContent = item.name + ' · ' + item.cargo.length + ' casos Cargo · falhas ' + failures;
+      if (native.has(item.name)) {
+        if (item.stages) throw Error('CARGO');
+        const { cargo, integrations } = item;
+        const lines: string[] = [];
+        let label = 'registro Cargo indisponível';
+        if (cargo) {
+          if (!cargo.length) throw Error('CARGO');
+          const failures = cargo.filter(test => test.result === 'FAIL').length;
+          const partial = new Set(cargo.map(test => test.profile)).size < 3 || failures > 0;
+          label = cargo.length + ' casos Cargo · falhas ' + failures + (partial ? ' · execução interrompida' : '');
+          lines.push(...cargo.map(test => test.result + ' · ' + test.profile + ' · ' + test.name));
+        }
+        if (integrations) {
+          if (integrations.length !== 6) throw Error('INTEGRATIONS');
+          const failed = integrations.filter(step => ['FAIL', 'TIMEOUT', 'CANCEL'].includes(step.result));
+          if (failed.length) label += ' · falha ou interrupção em ' + failed.map(step => step.title).join(', ');
+          lines.push('Integrações', ...integrations.map(step => step.result + ' · ' + step.title +
+            (step.duration === undefined ? '' : ' · ' + step.duration / 1000 + ' s')));
+        } else {
+          lines.push('Integrações indisponíveis.');
+        }
+        if (cargo || integrations) available++;
+        title.textContent = item.name + ' · ' + label;
         const body = document.createElement('pre');
-        body.textContent = item.cargo.map(test => test.result + ' · ' + test.profile + ' · ' + test.name).join('\n');
+        body.textContent = lines.join('\n');
         details.append(title, body);
         fragment.append(details);
         continue;
       }
+      if (item.cargo || item.integrations) throw Error('CASES');
       title.textContent = item.name + ' · ' + (item.stages ? 'saída ' + item.exit : 'registro indisponível');
       details.append(title);
       if (item.stages) {
