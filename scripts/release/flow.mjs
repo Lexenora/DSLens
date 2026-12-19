@@ -1,6 +1,8 @@
 /* Origem: https://github.com/jcempro/DSLens | Autor: JeanCarloEM | MPL-2.0 https://mozilla.org/MPL/2.0/ */
+import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
 import {
+  copyFile,
   mkdir,
   mkdtemp,
   readdir,
@@ -10,8 +12,8 @@ import {
   writeFile,
 } from 'node:fs/promises';
 import { createHash } from 'node:crypto';
-import { join, resolve } from 'node:path';
-import { tmpdir } from 'node:os';
+import { join, relative, resolve } from 'node:path';
+import boundaryApi from '../../.ia.rules/core/runtime/scripts/repository-boundary.js';
 import process from 'node:process';
 
 const command = process.argv[2] ?? 'check';
@@ -122,29 +124,46 @@ async function npmPublish() {
 }
 
 async function npmVerify() {
-  const tarball = await releasePack();
-  const directory = await mkdtemp(join(tmpdir(), 'dslens-install-'));
-  try {
-    await writeFile(
-      join(directory, 'package.json'),
-      '{"type":"module","private":true}\n',
-      'utf8',
-    );
-    runNpmRaw(['install', tarball, '--ignore-scripts', '--no-audit', '--no-fund'], false, directory);
-    const check = [
-      'import { createRequire } from "node:module";',
-      'const require=createRequire(import.meta.url);',
-      'const root=await import("@jeancarloem/dslens");',
-      'const data=await import("@jeancarloem/dslens/components/resolve-data");',
-      'const b=await import("@jeancarloem/dslens/browser/components/resolve-data");',
-      'const manifests=require("@jeancarloem/dslens/manifests/components");',
-      'if(data.resolveDslData({a:1},".a")!=="1"||b.resolveDslData({a:2},".a")!=="2"||typeof root.resolveDslData!=="function"||!Array.isArray(manifests.components)) process.exit(1);',
-    ].join('');
-    run(process.execPath, ['--input-type=module', '-e', check], false, directory);
-  } finally {
-    await rm(directory, { recursive: true, force: true });
+  const { resolveRepositoryBoundary, assertRepositoryTarget } = boundaryApi;
+  const boundary = resolveRepositoryBoundary(process.cwd());
+  const runtime = assertRepositoryTarget(boundary, '.runtime');
+  for (const path of ['package/dslens', 'package/dslens/dist', 'package/dslens/src']) {
+    assertRepositoryTarget(boundary, path);
   }
-  console.log('npm verify ok');
+  await runNpm('build:dslens');
+  await mkdir(runtime, { recursive: true });
+  const directory = await mkdtemp(join(runtime, 'dslens-install-'));
+  try {
+    const pkg = JSON.parse(await readFile('package.json', 'utf8'));
+    const pack = ['pack', './package/dslens', '--offline', '--ignore-scripts', '--json'];
+    const [preview] = JSON.parse(runNpmRaw([...pack, '--dry-run'], true).stdout);
+    const [archive] = JSON.parse(runNpmRaw([...pack, '--pack-destination', relative(process.cwd(), directory)], true).stdout);
+    assert.equal(pkg.name, '@jeancarloem/dslens');
+    assert.match(pkg.version, /^(?:0|[1-9]\d*)\.(?:0|[1-9]\d*)\.(?:0|[1-9]\d*)$/u);
+    assert.equal(archive.name, '@jeancarloem/dslens');
+    assert.equal(archive.version, pkg.version);
+    assert.equal(archive.filename, 'jeancarloem-dslens-' + pkg.version + '.tgz');
+    assert.deepEqual(archive.files, preview.files);
+    for (const { path } of archive.files) {
+      assert.match(path, /^(?:dist\/|src\/|README\.md$|LICENSE$|package\.json$)/u);
+      assert.doesNotMatch(path, /(?:^|\/)(?:\.\.?|\.git|\.ia\.rules|node_modules)(?:\/|$)/u);
+    }
+    await writeFile(join(directory, 'package.json'), '{"type":"module","private":true}\n');
+    for (const file of ['npm-installed.mjs', 'head-http.mjs']) {
+      await copyFile('tests/conformance/' + file, join(directory, file));
+    }
+    runNpmRaw(['install', './' + archive.filename, '--offline', '--ignore-scripts',
+      '--no-audit', '--no-fund', '--no-package-lock'], false, directory);
+    for (const condition of ['node', 'browser', 'worker']) {
+      run(process.execPath, ['--conditions=' + condition, 'npm-installed.mjs', pkg.version, condition],
+        false, directory);
+    }
+    run(process.execPath, [resolve('node_modules/typescript/bin/tsc'), '--noEmit', '--strict',
+      '--target', 'ES2021', '--module', 'NodeNext', 'consumer.mts'], false, directory);
+    console.log('npm verify ok', archive.filename, archive.files.length, archive.integrity);
+  } finally {
+    await rm(assertRepositoryTarget(boundary, directory), { recursive: true, force: true });
+  }
 }
 
 async function distributionMap() {
