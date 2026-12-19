@@ -1,0 +1,84 @@
+{
+  "events": [
+    {
+      "id": "us6000jllz",
+      "coordinates": [
+        37.0143,
+        37.2256,
+        10
+      ],
+      "measure": {
+        "time": 1675646254342,
+        "mag": 7.8,
+        "magType": "mww",
+        "type": "earthquake",
+        "net": "us",
+        "status": "reviewed"
+      }
+    },
+    {
+      "id": "us6000jlm1",
+      "coordinates": [
+        36.8929,
+        37.1893,
+        9.797
+      ],
+      "measure": {
+        "time": 1675646895784,
+        "mag": 6.7,
+        "magType": "mww",
+        "type": "earthquake",
+        "net": "us",
+        "status": "reviewed"
+      }
+    },
+    {
+      "id": "us6000jlqa",
+      "coordinates": [
+        37.1962,
+        38.0106,
+        7.432
+      ],
+      "measure": {
+        "time": 1675679088811,
+        "mag": 7.5,
+        "magType": "mww",
+        "type": "earthquake",
+        "net": "us",
+        "status": "reviewed"
+      }
+    },
+    {
+      "id": "us6000jm1y",
+      "coordinates": [
+        38.0984,
+        38.0315,
+        10
+      ],
+      "measure": {
+        "time": 1675679206742,
+        "mag": 6,
+        "magType": "mb",
+        "type": "earthquake",
+        "net": "us",
+        "status": "reviewed"
+      }
+    },
+    {
+      "id": "us6000jlrc",
+      "coordinates": [
+        36.5114,
+        38.0582,
+        8.516
+      ],
+      "measure": {
+        "time": 1675684931275,
+        "mag": 6,
+        "magType": "mb",
+        "type": "earthquake",
+        "net": "us",
+        "status": "reviewed"
+      }
+    }
+  ]
+}

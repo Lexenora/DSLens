@@ -1,0 +1,172 @@
+{
+  "digest": "rawSha256 identifica os bytes recebidos, sujeitos a revisão e metadados dinâmicos. sha256 verifica cada arquivo local em UTF-8 com finais LF. A suíte usa somente estes arquivos.",
+  "sources": {
+    "usgs": {
+      "url": "https://earthquake.usgs.gov/fdsnws/event/1/query?format=geojson&starttime=2023-02-06&endtime=2023-02-07&minmagnitude=6&orderby=time-asc&catalog=us",
+      "retrieved": "2026-12-19",
+      "rawSha256": "1e7b05a501e9606b0a8869e17d9871be10127691163ff1a43b117689de77268c",
+      "origin": "U.S. Geological Survey, catálogo USGS (us)",
+      "license": "Domínio público nos EUA para dados produzidos pelo USGS. Somente parâmetros da rede us, sem material de terceiros.",
+      "terms": "https://www.usgs.gov/information-policies-and-instructions/copyrights-and-credits",
+      "purpose": "Filtros numéricos e textuais, coordenadas aninhadas, ordem temporal e milissegundos.",
+      "transform": "Dos features em ordem de tempo, manter properties.net igual a us. Formar events com id, geometry.coordinates como coordinates e properties.{time,mag,magType,type,net,status} como measure. JSON com recuo de dois espaços."
+    },
+    "wikidata": {
+      "url": "https://www.wikidata.org/wiki/Special:EntityData/Q111.json",
+      "retrieved": "2026-12-19",
+      "rawSha256": "541d11d53d706e6e5a3942722181d01a304591dcf6fbc2a10d4ad1b7c5964e10",
+      "revision": 2582092552,
+      "origin": "Wikidata, Q111 (Marte)",
+      "license": "CC0 1.0, dados estruturados",
+      "terms": "https://www.wikidata.org/wiki/Wikidata:Licensing",
+      "purpose": "Atributos e texto XML, sequências YAML, Unicode e rótulos iguais em idiomas distintos.",
+      "transform": "Ler entities.Q111.labels[lang].value na ordem pt, de, en, fr, it, es, pl, ja, zh, ru, uk, el, ar, ko, hi, he, fa, cs, tr, vi, nl, sv. Preservar texto e duplicatas. Em XML usar entity com id Q111, filhos label com atributo lang e valor textual. Em YAML usar labels com pares lang e value entre aspas duplas. Recuo de dois espaços."
+    }
+  },
+  "samples": [
+    {
+      "format": "json",
+      "source": "usgs",
+      "file": "tests/real-data-sample-json/usgs.json",
+      "sha256": "63c2e91abb1eb65a3a4b81761f0db48ba5f85dfbdf1d0bc5f49e95abe2f0bc4e",
+      "cases": [
+        {
+          "id": "json-size",
+          "path": "count(.events[*])",
+          "expected": "5"
+        },
+        {
+          "id": "json-second",
+          "path": ".events[1].id",
+          "expected": "us6000jlm1"
+        },
+        {
+          "id": "json-strong",
+          "path": "all(.events[?(@.measure.mag >= 7)].id)",
+          "expected": "[\"us6000jllz\",\"us6000jlqa\"]"
+        },
+        {
+          "id": "json-method",
+          "path": "all(.events[?(@.measure.magType=\"mb\")].id)",
+          "expected": "[\"us6000jm1y\",\"us6000jlrc\"]"
+        },
+        {
+          "id": "json-absent",
+          "path": "exists(.events[?(@.measure.mag >= 9)].id)",
+          "expected": "false"
+        },
+        {
+          "id": "json-depth",
+          "path": ".events[0].coordinates[2]",
+          "expected": "10"
+        },
+        {
+          "id": "json-epoch",
+          "path": ".events[3].measure.time",
+          "expected": "1675679206742"
+        },
+        {
+          "id": "json-index",
+          "path": ".events[42].id",
+          "expected": null
+        }
+      ]
+    },
+    {
+      "format": "xml",
+      "source": "wikidata",
+      "file": "tests/real-data-sample-xml/mars.xml",
+      "sha256": "7c6cdd69209cf86bbfc849fafc93075d29cd3c526ba27e276be03fe3180ede49",
+      "cases": [
+        {
+          "id": "xml-size",
+          "path": "count(.label.@lang)",
+          "expected": "22"
+        },
+        {
+          "id": "xml-vi",
+          "path": ".label[@lang=\"vi\"].text()",
+          "expected": "Sao Hỏa"
+        },
+        {
+          "id": "xml-ar",
+          "path": ".label[@lang=\"ar\"].text()",
+          "expected": "المريخ"
+        },
+        {
+          "id": "xml-hi",
+          "path": ".label[@lang=\"hi\"].text()",
+          "expected": "मंगल ग्रह"
+        },
+        {
+          "id": "xml-zz",
+          "path": ".label[@lang=\"zz\"].text()",
+          "expected": null
+        },
+        {
+          "id": "xml-latin",
+          "path": "all(.label[?(@.text()=\"Marte\")].@lang)",
+          "expected": "[\"pt\",\"it\",\"es\"]"
+        },
+        {
+          "id": "xml-han",
+          "path": "all(.label[?(@.text()=\"火星\")].@lang)",
+          "expected": "[\"ja\",\"zh\"]"
+        },
+        {
+          "id": "xml-cyrillic",
+          "path": "all(.label[?(@.text()=\"Марс\")].@lang)",
+          "expected": "[\"ru\",\"uk\"]"
+        }
+      ]
+    },
+    {
+      "format": "yaml",
+      "source": "wikidata",
+      "file": "tests/real-data-sample-yaml/mars.yaml",
+      "sha256": "c4ee5bf58a486fb527f3de47f743a6aba6b3a585c73ac6c211dfcb0105bb3d00",
+      "cases": [
+        {
+          "id": "yaml-size",
+          "path": "count(.labels[*])",
+          "expected": "22"
+        },
+        {
+          "id": "yaml-vi",
+          "path": ".labels[?(@.lang=\"vi\")].value",
+          "expected": "Sao Hỏa"
+        },
+        {
+          "id": "yaml-ar",
+          "path": ".labels[?(@.lang=\"ar\")].value",
+          "expected": "المريخ"
+        },
+        {
+          "id": "yaml-hi",
+          "path": ".labels[?(@.lang=\"hi\")].value",
+          "expected": "मंगल ग्रह"
+        },
+        {
+          "id": "yaml-zz",
+          "path": ".labels[?(@.lang=\"zz\")].value",
+          "expected": null
+        },
+        {
+          "id": "yaml-latin",
+          "path": "all(.labels[?(@.value=\"Marte\")].lang)",
+          "expected": "[\"pt\",\"it\",\"es\"]"
+        },
+        {
+          "id": "yaml-han",
+          "path": "all(.labels[?(@.value=\"火星\")].lang)",
+          "expected": "[\"ja\",\"zh\"]"
+        },
+        {
+          "id": "yaml-cyrillic",
+          "path": "all(.labels[?(@.value=\"Марс\")].lang)",
+          "expected": "[\"ru\",\"uk\"]"
+        }
+      ]
+    }
+  ]
+}

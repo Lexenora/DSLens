@@ -58,6 +58,21 @@ if (Get-Command ConvertFrom-Yaml -ErrorAction SilentlyContinue) {
 } elseif ($null -ne $yamlData -or $events.Count -ne 1 -or $events[0] -cne 'w parse failed (YAML_UNAVAILABLE)') {
   $failures.Add("diagnostico YAML incorreto $events")
 }
+$publicData = Get-Content -LiteralPath (Join-Path $root 'tests/conformance/public-data.json') -Encoding UTF8 -Raw | ConvertFrom-Json
+$sampleFiles = @('tests/real-data-sample-json/usgs.json', 'tests/real-data-sample-xml/mars.xml', 'tests/real-data-sample-yaml/mars.yaml')
+if ($publicData.samples.Count -ne $sampleFiles.Count) { throw 'catalogo publico incompleto' }
+foreach ($sample in $publicData.samples) {
+  if ($sample.file -cnotin $sampleFiles) { throw 'amostra desconhecida' }
+  if ($sample.format -ceq 'yaml' -and -not (Get-Command ConvertFrom-Yaml -ErrorAction SilentlyContinue)) { continue }
+  $rawSample = Get-Content -LiteralPath (Join-Path $root $sample.file) -Encoding UTF8 -Raw
+  $sampleData = _parse_content $rawSample $null
+  if ($null -eq $sampleData) { throw "parse $($sample.format)" }
+  if ($sample.format -ceq 'xml') { $sampleData = $sampleData.psbase.DocumentElement }
+  foreach ($case in $sample.cases) {
+    $actual = resolveDslData $sampleData $case.path
+    if (-not [StringComparer]::Ordinal.Equals($actual, $case.expected)) { $failures.Add("public-data $($case.id)") }
+  }
+}
 $diagnostics = Get-Content -LiteralPath (Join-Path $root 'tests\conformance\selectors-v4-diagnostics.json') -Encoding UTF8 -Raw | ConvertFrom-Json
 $messages = [Collections.Generic.List[string]]::new()
 $report = { param($message, $level) $messages.Add("$level $message"); throw 'observador' }

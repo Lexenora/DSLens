@@ -6,6 +6,9 @@ import { mkdir, mkdtemp, readFile, rm } from 'node:fs/promises';
 import { dirname, join, resolve } from 'node:path';
 import { promisify } from 'node:util';
 
+import { publicSamples } from './public-data.mjs';
+
+const samplePayload = Buffer.from(JSON.stringify(await publicSamples()));
 const browser = process.env.DSLENS_BROWSER_EXECUTABLE;
 if (!browser) throw new Error('Configure DSLENS_BROWSER_EXECUTABLE com um navegador Chromium.');
 const bundle = await readFile('package/dslens/dist/javascript/browser.js');
@@ -77,6 +80,7 @@ async function browserCases(origin, frameworks) {
   const frame = document.body.appendChild(document.createElement('iframe'));
   try {
     const vectors = await (await fetch('/xml.json')).json();
+    const samples = await (await fetch('/samples.json')).json();
     const min = await import('/browser.min.js');
     const failures = [];
     for (const realm of [window, frame.contentWindow]) {
@@ -105,6 +109,10 @@ async function browserCases(origin, frameworks) {
             resolve === resolveDslData ? 'esm' : 'min', path, expected, actual]);
         }
         for (const { path, expected } of vectors.cases) check(catalog, path, expected);
+        for (const { format, data, cases } of samples) {
+          const input = format === 'xml' ? parse(data) : data;
+          for (const { path, expected } of cases) check(input, path, expected);
+        }
         for (const path of vectors.invalid) check(catalog, path, null);
         check(mixed, '.i.text()', 'abcd');
         check(mixed, '.i', 'abcd');
@@ -233,6 +241,9 @@ const site = createServer(async (request, response) => {
       break;
     case '/controller.json':
       response.writeHead(200, { 'content-type': 'application/json' }).end('{"item":"<b>texto</b>"}');
+      break;
+    case '/samples.json':
+      response.writeHead(200, { 'content-type': 'application/json' }).end(samplePayload);
       break;
     case '/xml.json':
       response.writeHead(200, { 'content-type': 'application/json' }).end(xmlVectors);

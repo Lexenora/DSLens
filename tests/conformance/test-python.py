@@ -143,6 +143,21 @@ verify_head(module)
 verify_selectors(module.resolveDslData)
 verify_formats(module)
 
+# Os mesmos casos do navegador usam aqui os parsers do binding.
+public_data = json.loads((ROOT / 'tests/conformance/public-data.json').read_text(encoding='utf-8'))
+for sample, filename in zip(public_data['samples'], (
+    'tests/real-data-sample-json/usgs.json',
+    'tests/real-data-sample-xml/mars.xml',
+    'tests/real-data-sample-yaml/mars.yaml',
+), strict=True):
+    assert sample['file'] == filename
+    if sample['format'] == 'yaml' and not module._YAML_AVAILABLE:
+        continue
+    data = module._parse_content((ROOT / filename).read_text(encoding='utf-8'), None)
+    assert data is not None, filename
+    for case in sample['cases']:
+        assert module.resolveDslData(data, case['path']) == case['expected'], case['id']
+
 # O padrão é compilado uma vez por consulta, mesmo após o transporte.
 for method, transport in [('GET', '_fetch_raw'), ('HEAD', '_fetch_metadata')]:
     source = '${"https://example.invalid/preflight";request={"method":"' + method + '"}}'

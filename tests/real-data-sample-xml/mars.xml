@@ -1,0 +1,24 @@
+<entity id="Q111">
+  <label lang="pt">Marte</label>
+  <label lang="de">Mars</label>
+  <label lang="en">Mars</label>
+  <label lang="fr">Mars</label>
+  <label lang="it">Marte</label>
+  <label lang="es">Marte</label>
+  <label lang="pl">Mars</label>
+  <label lang="ja">火星</label>
+  <label lang="zh">火星</label>
+  <label lang="ru">Марс</label>
+  <label lang="uk">Марс</label>
+  <label lang="el">Άρης</label>
+  <label lang="ar">المريخ</label>
+  <label lang="ko">화성</label>
+  <label lang="hi">मंगल ग्रह</label>
+  <label lang="he">מאדים</label>
+  <label lang="fa">مریخ</label>
+  <label lang="cs">Mars</label>
+  <label lang="tr">Mars</label>
+  <label lang="vi">Sao Hỏa</label>
+  <label lang="nl">Mars</label>
+  <label lang="sv">Mars</label>
+</entity>

@@ -50,6 +50,11 @@ try {
     const { resolveParserExpression } = await import('../../package/dslens/dist/javascript/server.js');
     await verifyPublicFixtures(resolveParserExpression);
   });
+  await stage('public-data', async () => {
+    const { verifyPublicData } = await import('../../tests/conformance/public-data.mjs');
+    const { resolveDslData } = await import('../../package/dslens/dist/javascript/browser.js');
+    await verifyPublicData(resolveDslData);
+  });
   run('powershell-conformance', 'pwsh', [
     '-NoProfile',
     '-File',
