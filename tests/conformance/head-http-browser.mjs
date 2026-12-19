@@ -13,6 +13,8 @@ const minified = await readFile('package/dslens/dist/javascript/browser.min.js')
 const xmlVectors = await readFile('tests/conformance/selectors-v4-xml.json');
 const discovery = await readFile('package/dslens/dist/typescript/provenance/discovery.js');
 const hostModules = new Map([
+  ['/plugin/controller.js', await readFile('package/dslens/dist/typescript/plugin/controller.js')],
+  ['/plugin/controller-check.mjs', await readFile('tests/conformance/plugin-controller-browser.mjs')],
   ['/plugin/view.js', await readFile('package/dslens/dist/typescript/plugin/view.js')],
   ['/plugin/view-check.mjs', await readFile('tests/conformance/plugin-view-browser.mjs')],
   ['/plugin/host.js', await readFile('package/dslens/dist/typescript/plugin/host.js')],
@@ -123,6 +125,8 @@ async function browserCases(origin) {
     values.push(verifyHosts(frame.contentWindow));
     const { verifyRendering } = await import('/plugin/view-check.mjs');
     values.push(verifyRendering(frame.contentWindow));
+    const { verifyController } = await import('/plugin/controller-check.mjs');
+    values.push(await verifyController(frame.contentWindow, resolveParserExpression));
     let calls = 0;
     const fake = {
       nodeType: 1, tagName: 'campo',
@@ -160,6 +164,9 @@ const site = createServer(async (request, response) => {
   switch (request.url) {
     case '/discovery.js':
       response.writeHead(200, { 'content-type': 'text/javascript' }).end(discovery);
+      break;
+    case '/controller.json':
+      response.writeHead(200, { 'content-type': 'application/json' }).end('{"item":"<b>texto</b>"}');
       break;
     case '/xml.json':
       response.writeHead(200, { 'content-type': 'application/json' }).end(xmlVectors);
@@ -210,7 +217,7 @@ try {
     { state: 'discovered-unvalidated', code: 'TRUST_ANCHOR_REQUIRED' },
     { state: 'unavailable', code: 'CANCELLED' },
     [['https://example.invalid/history', 'omit', 'error', 'no-store']],
-    'HOSTS_OK', 'RENDERING_OK', 'campo', null, 0,
+    'HOSTS_OK', 'RENDERING_OK', 'CONTROLLER_OK', 'campo', null, 0,
   ]);
   assert.deepEqual(observations.map(([method]) => method), ['HEAD', 'HEAD', 'HEAD', 'HEAD', 'HEAD', 'OPTIONS', 'POST']);
   assert.deepEqual(observations.at(-1), ['POST', '/data', 'fixture', '{"id":7}']);
@@ -219,6 +226,7 @@ try {
   console.log('BROWSER_DISCOVERY_OK');
   console.log('BROWSER_PLUGIN_HOST_OK');
   console.log('BROWSER_PLUGIN_RENDERING_OK');
+  console.log('BROWSER_PLUGIN_CONTROLLER_OK');
 } finally {
   for (const server of [site, endpoint]) {
     server.closeAllConnections();

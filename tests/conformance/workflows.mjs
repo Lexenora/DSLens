@@ -23,13 +23,20 @@ assert.ok(tests.on.push?.['paths-ignore']?.includes('**/*.md'),
 const job = tests.jobs.test;
 const step = job.steps.find(item => item.run === 'npm test');
 assert.ok(step, 'CI deve executar npm test');
+assert.equal(step.env?.DSLENS_BROWSER_EXECUTABLE, 'google-chrome',
+  'CI deve executar a suíte do plugin no Chrome do runner Ubuntu');
 const installCheck = job.steps.find(item => item.run === 'npm run npm:verify');
 assert.ok(installCheck && job.steps.indexOf(installCheck) > job.steps.indexOf(step),
   'CI deve verificar a instalação do pacote após os testes');
-assert.ok(!installCheck.if && !installCheck['continue-on-error']);
+// Mesmo um booleano false no YAML desativa a execução da etapa.
+for (const scope of [job, step, installCheck]) {
+  assert.ok(!Object.hasOwn(scope, 'if'), 'a matriz, os testes e a instalação devem ser incondicionais');
+}
 assert.equal(pkg.scripts['npm:verify'], 'node scripts/release/flow.mjs npm-verify');
-for (const scope of [tests, job, step]) {
-  assert.ok(!scope['continue-on-error'], 'falha de teste ignorada');
+for (const scope of [tests, job, step, installCheck]) {
+  if (Object.hasOwn(scope, 'continue-on-error')) {
+    assert.equal(scope['continue-on-error'], false, 'falha de teste ignorada');
+  }
   assert.notEqual(String(scope.env?.DSLENS_TEST_REAL), '1',
     'CI determinística não usa APIs reais');
 }

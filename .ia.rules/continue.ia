@@ -109,7 +109,7 @@ vinculos=fonte sha256 886290367e54e01bfea3dbaa8b9b4a064548ab625bc8439c9e239c3a29
 1/4 Implementação do runtime [em andamento]
   1/4 Criar identificação, parsing de configuração e estado idempotente [em andamento]
   2/4 Implementar varredura inicial, MutationObserver e chamada manual [pendente]
-  3/4 Implementar resolução concorrente, cancelamento e erros fail-safe [pendente]
+  3/4 Implementar resolução concorrente, cancelamento e erros fail-safe [em andamento]
   4/4 Implementar renderização inline e customização de loader [em andamento]
 2/4 Funções e integrações [em andamento]
   1/3 Implementar parser seguro e composição aninhada de $ [concluído]
@@ -508,4 +508,4 @@ dependencias=FT-20261214005, FT-20261214006 para a qualificação inicial da CI.
 contexto=.ia.rules/state/contexts/FT-20261214001/FT-20261214009.md
 
 CONTINUIDADE=FT-20261214001 adendos 01 e 02, plano em .ia.rules/state/contexts/FT-20261214001/master.md. LocalWorker obrigatório. Push de incrementos seguros e validados em dev. Release patch por recurso validado e minor final após conclusão integral do DSLens. Encadeamento somente após publicação final comprovada.
-PROXIMO=FT-20261214006 e FT-20261214007 aceitas nos perfis locais, enviadas a dev em 7b1714b e fc5b24e. Qualificação global e releases pendentes. FT-20261214008 avançou até df3ce77 em dev. A CI 50482834403 passou nos dez perfis. FT-20260810-002 integrou descoberta em edb8d90. A confiança positiva e a distribuição seguem pendentes. A CI 50484195262 passou nos dez perfis. O parser da FT-20260809-002 foi integrado em 53a6c24. Host e configuração integrados em 1add873. Seguir com renderização e ciclo de vida pelo subcontexto 02. Integrar as pendências de procedência, plugin e Demos com as FTs de Rust e validação/portal conforme as dependências do plano.
+PROXIMO=FT-20261214006 e FT-20261214007 aceitas nos perfis locais, enviadas a dev em 7b1714b e fc5b24e. Qualificação global e releases pendentes. FT-20261214008 avançou até df3ce77 em dev. A CI 50482834403 passou nos dez perfis. FT-20260810-002 integrou descoberta em edb8d90. A confiança positiva e a distribuição seguem pendentes. A CI 50484195262 passou nos dez perfis. O parser da FT-20260809-002 foi integrado em 53a6c24. Host e configuração integrados em 1add873. Renderização e reentrada integradas em ea157a8. Seguir com controle de concorrência e ciclo de vida pelo subcontexto 02. Integrar as pendências de procedência, plugin e Demos com as FTs de Rust e validação/portal conforme as dependências do plano.

@@ -43,6 +43,7 @@ jobs:
       - name: Test
         env:
           CI: 'true'
+          DSLENS_BROWSER_EXECUTABLE: google-chrome
         run: npm test
       - name: Verify installed npm package
         run: npm run npm:verify
