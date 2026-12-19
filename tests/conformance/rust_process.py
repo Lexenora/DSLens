@@ -48,7 +48,7 @@ def main():
         raise RuntimeError("Requer asserções ativas")
     manifest = INCLUDE.parent / "bindings/process/Cargo.toml"
     assert tomllib.loads(manifest.read_text("utf8"))["package"]["version"] == VERSION
-    folder = Path(os.environ["CARGO_TARGET_DIR"]) / "debug"
+    folder = Path(os.environ["CARGO_TARGET_DIR"]) / ("release" if sys.argv[1:] == ["--release"] else "debug")
     assert folder.is_absolute() and folder.resolve() == folder and folder.is_relative_to(ROOT / ".runtime")
     cli = folder / ("dslens-cli.exe" if sys.platform == "win32" else "dslens-cli")
     info = inspect_artifact(cli, False)

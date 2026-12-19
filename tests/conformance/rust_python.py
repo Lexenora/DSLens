@@ -21,7 +21,7 @@ import dslens_rust as rust
 
 def artifact(name):
     """Usa o build local do teste como fonte dos hashes desta execução."""
-    folder = Path(os.environ["CARGO_TARGET_DIR"]) / "debug"
+    folder = Path(os.environ["CARGO_TARGET_DIR"]) / ("release" if sys.argv[1:] == ["--release"] else "debug")
     assert folder.is_absolute() and folder.resolve() == folder and folder.is_relative_to(ROOT / ".runtime")
     path = folder / name
     with path.open("rb") as stream:

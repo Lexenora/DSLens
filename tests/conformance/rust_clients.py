@@ -39,7 +39,7 @@ def main():
     """Trata avisos como erros e confere a identidade da biblioteca após os ensaios."""
     if not __debug__:
         raise RuntimeError("Requer asserções ativas")
-    folder = Path(os.environ["CARGO_TARGET_DIR"]) / "debug"
+    folder = Path(os.environ["CARGO_TARGET_DIR"]) / ("release" if sys.argv[1:] == ["--release"] else "debug")
     assert folder.is_absolute() and folder.resolve() == folder and folder.is_relative_to(ROOT / ".runtime")
     library = folder / {"win32": "dslens.dll", "linux": "libdslens.so", "darwin": "libdslens.dylib"}[sys.platform]
     identity = inspect_artifact(library, True)

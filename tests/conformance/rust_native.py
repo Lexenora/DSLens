@@ -110,7 +110,7 @@ def main():
     target = Path(os.environ["CARGO_TARGET_DIR"])
     assert target.is_absolute() and target.resolve() == target
     assert target.is_relative_to(ROOT / ".runtime")
-    folder = target / "debug"
+    folder = target / ("release" if sys.argv[1:] == ["--release"] else "debug")
     exe = folder / ("dslens-cli.exe" if sys.platform == "win32" else "dslens-cli")
     dll = folder / {"win32": "dslens.dll", "linux": "libdslens.so", "darwin": "libdslens.dylib"}[sys.platform]
     artifacts = [inspect_artifact(exe, False), inspect_artifact(dll, True)]

@@ -33,7 +33,7 @@ function serve() {
 function artifact(name) {
   const target = realpathSync.native(process.env.CARGO_TARGET_DIR);
   assert(target.startsWith(realpathSync.native(resolve('.runtime')) + sep));
-  const path = realpathSync.native(join(target, 'debug', name));
+  const path = realpathSync.native(join(target, process.argv[2] === '--release' ? 'release' : 'debug', name));
   return { path, sha256: createHash('sha256').update(readFileSync(path)).digest('hex') };
 }
 

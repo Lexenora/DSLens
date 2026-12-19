@@ -1,0 +1,126 @@
+# Origem: https://github.com/Lexenora/DSLens | Autor: JeanCarloEM | MPL-2.0 https://mozilla.org/MPL/2.0/
+"""Qualifica ativos otimizados em instalação temporária, sem publicar arquivos."""
+
+import json
+import os
+import shutil
+import subprocess
+import sys
+import tempfile
+import zipfile
+from pathlib import Path
+
+ROOT = Path.cwd().resolve()
+HERE = Path(__file__).resolve().parent
+sys.path.insert(0, str(HERE))
+sys.path.insert(0, str(HERE.parents[1] / "scripts/release"))
+from rust_assets import HEADERS, SOURCES, archive, assemble, digest, layout, verify
+from rust_native import VERSION, inspect_artifact
+
+TESTS = ("rust_native.py", "rust_python.py", "rust_node.mjs", "rust_clients.py", "rust_process.py")
+
+
+def identity():
+    """Obtém o host da toolchain que a matriz usa e registra o ambiente de build."""
+    info = subprocess.check_output(["rustc", "-vV"], text=True, timeout=15)
+    fields = dict(line.split(": ", 1) for line in info.splitlines() if ": " in line)
+    host = fields["host"]
+    assert fields["release"] == "1.100.1"
+    assert not os.environ.get("CARGO_BUILD_TARGET") or os.environ["CARGO_BUILD_TARGET"] == host
+    print(info, flush=True)
+    subprocess.run(["cargo", "-V"], check=True, timeout=15)
+    if sys.platform == "darwin":
+        subprocess.run(["xcrun", "--show-sdk-version"], check=True, timeout=15)
+    elif sys.platform == "linux":
+        subprocess.run(["ld", "--version"], check=True, timeout=15)
+    return host, fields["release"]
+
+
+def rejection(task):
+    """Exige recusa explícita dos casos de integridade negativa."""
+    try:
+        task()
+    except ValueError:
+        return
+    raise AssertionError("Era esperada uma recusa")
+
+
+def install(folder, files, host):
+    """Reconstitui nomes de carregamento e extrai só as entradas previstas."""
+    expected = set(SOURCES) | {"src/rust/include/" + h for h in HEADERS}
+    with zipfile.ZipFile(files["bindings"]) as bundle:
+        assert sorted(bundle.namelist()) == sorted(expected)
+        for name in sorted(expected):
+            body = bundle.read(name)
+            assert body == (ROOT / name).read_bytes().replace(b"\r\n", b"\n")
+            dest = folder / name
+            dest.parent.mkdir(parents=True, exist_ok=True)
+            with dest.open("xb") as stream:
+                stream.write(body)
+    assert files["header"].read_bytes().replace(b"\r\n", b"\n") == (
+        folder / "src/rust/include/dslens.h").read_bytes()
+    binary = folder / "release"
+    binary.mkdir()
+    for role, (_, name) in layout(VERSION, host)[1].items():
+        if role in ("bindings", "header"):
+            continue
+        dest = binary / name
+        shutil.copy(files[role], dest)
+        assert digest(dest) == digest(files[role])
+    for name in TESTS:
+        shutil.copyfile(HERE / name, folder / "tests/conformance" / name)
+
+
+def exercise(folder):
+    """Os testes resolvem os módulos e cabeçalhos a partir das cópias instaladas."""
+    env = dict(os.environ, CARGO_TARGET_DIR=str(folder))
+    node = shutil.which("node")
+    npm = shutil.which("npm.cmd" if sys.platform == "win32" else "npm")
+    assert node and npm
+    subprocess.run([npm, "ci", "--offline", "--ignore-scripts", "--no-fund", "--no-audit"],
+                   cwd=folder / "src/rust/bindings/node", env=env, timeout=60, check=True)
+    for name in TESTS:
+        command = [node] if name.endswith(".mjs") else [sys.executable, "-I", "-B"]
+        subprocess.run([*command, folder / "tests/conformance" / name, "--release"],
+                       env=env, timeout=240, check=True)
+
+
+def main():
+    """Confere montagem reproduzível, integridade e execução antes de emitir evidências."""
+    if not __debug__:
+        raise RuntimeError("Requer asserções ativas")
+    target = Path(os.environ["CARGO_TARGET_DIR"])
+    assert target.is_absolute() and target.resolve() == target and target.is_relative_to(ROOT / ".runtime")
+    host, compiler = identity()
+    rejection(lambda: layout(VERSION, "x86_64-unknown-linux-musl"))
+    rejection(lambda: layout("../v", host))
+    with tempfile.TemporaryDirectory(dir=target, prefix="qualification-") as directory:
+        temp = Path(directory)
+        report = assemble(ROOT, target / "release", temp / "assets", host, compiler)
+        files = verify(report, VERSION, host, compiler)
+        archive(ROOT, temp / "second.zip")
+        assert digest(temp / "second.zip") == digest(files["bindings"])
+        for role in ("cli", "library"):
+            inspect_artifact(files[role], role == "library")
+        original = report.read_bytes()
+        damaged = json.loads(original)
+        damaged["artifacts"][0]["sha256"] = "0" * 64
+        report.write_text(json.dumps(damaged), encoding="utf8")
+        rejection(lambda: verify(report, VERSION, host, compiler))
+        damaged = json.loads(original)
+        damaged["locks"].clear()
+        report.write_text(json.dumps(damaged), encoding="utf8")
+        rejection(lambda: verify(report, VERSION, host, compiler))
+        report.write_bytes(original)
+        rejection(lambda: verify(report, VERSION, host, "0.0.0"))
+        rejection(lambda: verify(report, "0.0.0", host, compiler))
+        installed = temp / "installed"
+        install(installed, verify(report, VERSION, host, compiler), host)
+        exercise(installed)
+        verify(report, VERSION, host, compiler)
+        print(json.dumps(dict(stage="rust-distribution", runner=sys.platform,
+                              metadata=json.loads(original), sha256=digest(report))))
+
+
+if __name__ == "__main__":
+    main()

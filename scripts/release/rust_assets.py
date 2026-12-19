@@ -1,0 +1,142 @@
+# Origem: https://github.com/Lexenora/DSLens | Autor: JeanCarloEM | MPL-2.0 https://mozilla.org/MPL/2.0/
+"""Montagem local dos ativos nativos. Não cria tag, release ou upload."""
+
+import hashlib
+import json
+import os
+import re
+import shutil
+import stat
+import tomllib
+import zipfile
+from pathlib import Path
+
+HEADERS = ("dslens.h", "dslens_client.h", "dslens_client.hpp", "dslens_process.h",
+           "dslens_process.hpp")
+SOURCES = ("LICENSE", "docs/rcf/rust.md", "src/rust/bindings/python/dslens_rust.py",
+           "src/rust/bindings/node/index.mjs", "src/rust/bindings/node/ffi.mjs",
+           "src/rust/bindings/node/protocol.mjs", "src/rust/bindings/node/package.json",
+           "src/rust/bindings/node/package-lock.json", "src/rust/bindings/process/Cargo.toml",
+           "src/rust/bindings/process/Cargo.lock", "src/rust/bindings/process/src/lib.rs",
+           "src/rust/bindings/process/src/transport.rs",
+           "tests/conformance/rust_client.c", "tests/conformance/rust_client.cpp",
+           "tests/conformance/rust_process.c", "tests/conformance/rust_process.cpp")
+SYSTEMS = {
+    "pc-windows-msvc": ("windows", "dslens-cli.exe", "dslens.dll", "dslens_process.lib"),
+    "unknown-linux-gnu": ("linux", "dslens-cli", "libdslens.so", "libdslens_process.a"),
+    "apple-darwin": ("macos", "dslens-cli", "libdslens.dylib", "libdslens_process.a"),
+}
+
+
+def layout(version, target):
+    """Nomes públicos e nomes de instalação locais para a ABI correspondente."""
+    arch, _, platform = target.partition("-")
+    if arch not in ("x86_64", "aarch64") or platform not in SYSTEMS:
+        raise ValueError("Alvo fora do perfil candidato de 64 bits")
+    if not re.fullmatch(r"\d+\.\d+\.\d+", version):
+        raise ValueError("Versão inválida")
+    system, cli, lib, static = SYSTEMS[platform]
+    prefix = f"dslens-{version}-{arch}-{system}"
+    names = {
+        "cli": (prefix + Path(cli).suffix, cli),
+        "library": (prefix + Path(lib).suffix, lib),
+        "process": (prefix + "-process" + Path(static).suffix, static),
+        "header": (f"dslens-{version}.h", "dslens.h"),
+        "bindings": (f"dslens-{version}-bindings.zip", "bindings.zip"),
+    }
+    if system == "windows":
+        names["import"] = (prefix + ".dll.lib", "dslens.dll.lib")
+    return prefix, names
+
+
+def digest(path):
+    """SHA-256 dos bytes reais de um arquivo regular sem redirecionamento."""
+    if path.resolve(strict=True) != path or not path.is_file():
+        raise ValueError("Arquivo indireto ou inválido")
+    with path.open("rb") as stream:
+        return hashlib.file_digest(stream, "sha256").hexdigest()
+
+
+def archive(root, output):
+    """Empacota apenas fontes permitidas, em ordem, modo e data estáveis."""
+    entries = sorted((*SOURCES, *("src/rust/include/" + name for name in HEADERS)))
+    with zipfile.ZipFile(output, "x", compression=zipfile.ZIP_STORED) as bundle:
+        for name in entries:
+            source = root / name
+            if source.resolve(strict=True) != source or not source.is_file():
+                raise ValueError("Origem indireta")
+            item = zipfile.ZipInfo(name, date_time=(1980, 1, 1, 0, 0, 0))
+            item.create_system = 3
+            item.external_attr = (stat.S_IFREG | 0o644) << 16
+            bundle.writestr(item, source.read_bytes().replace(b"\r\n", b"\n"))
+
+
+def lock_digests(root):
+    """Identifica as entradas exatas de dependências presentes no checkout."""
+    return {name: digest(root / name) for name in
+            ("src/rust/Cargo.lock", "src/rust/bindings/process/Cargo.lock",
+             "src/rust/bindings/node/package-lock.json")}
+
+
+def assemble(root, folder, output, target, compiler):
+    """Copia um build release já pronto para uma pasta nova e inventaria cada arquivo."""
+    runtime = root / ".runtime"
+    if (root != Path.cwd().resolve() or folder.name != "release" or
+            any(p.resolve() != p or not p.is_relative_to(runtime) for p in (folder, output))):
+        raise ValueError("Raiz ou saída incompatível")
+    cargo = root / "src/rust/Cargo.toml"
+    version = tomllib.loads(cargo.read_text("utf8"))["package"]["version"]
+    if json.loads((root / "package.json").read_bytes())["version"] != version:
+        raise ValueError("Versões npm e Rust divergentes")
+    prefix, names = layout(version, target)
+    output.mkdir(exist_ok=False)
+    records = []
+    for role, (name, install) in names.items():
+        dest = output / name
+        if role == "bindings":
+            archive(root, dest)
+        else:
+            source = (root / "src/rust/include" if role == "header" else folder) / install
+            original = digest(source)
+            with source.open("rb") as src, dest.open("xb") as dst:
+                shutil.copyfileobj(src, dst)
+            if role == "cli":
+                os.chmod(dest, 0o755)
+            if digest(dest) != original:
+                raise ValueError("Cópia divergente")
+        records.append(dict(role=role, name=name, install=install, size=dest.stat().st_size,
+                            sha256=digest(dest)))
+    locks = lock_digests(root)
+    report = dict(version=version, abi=1, target=target, profile="release", features=["http"],
+                  rustc=compiler, locks=locks, artifacts=records)
+    path = output / (prefix + ".json")
+    with path.open("x", encoding="utf8", newline="\n") as stream:
+        json.dump(report, stream, ensure_ascii=False, sort_keys=True, indent=2)
+        stream.write("\n")
+    return path
+
+
+def verify(path, version, target, compiler):
+    """Verifica o conjunto inteiro contra o relatório local antes de executar qualquer arquivo."""
+    prefix, names = layout(version, target)
+    digest(path)
+    report = json.loads(path.read_bytes())
+    if (path.name != prefix + ".json" or report["version"] != version or report["target"] != target
+            or report["rustc"] != compiler or report["locks"] != lock_digests(Path.cwd().resolve())
+            or report["abi"] != 1 or report["features"] != ["http"] or report["profile"] != "release"):
+        raise ValueError("Metadados incompatíveis")
+    if [record["role"] for record in report["artifacts"]] != list(names):
+        raise ValueError("Conjunto de artefatos divergente")
+    allowed = {path.name} | {name for name, _ in names.values()}
+    if {p.name for p in path.parent.iterdir()} != allowed:
+        raise ValueError("Conteúdo inesperado")
+    result = {}
+    for record in report["artifacts"]:
+        role = record["role"]
+        name, install = names[role]
+        item = path.parent / name
+        if (record["name"] != name or record["install"] != install or
+                record["sha256"] != digest(item) or item.stat().st_size != record["size"]):
+            raise ValueError("Integridade inválida")
+        result[role] = item
+    return result

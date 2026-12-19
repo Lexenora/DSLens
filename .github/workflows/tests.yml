@@ -96,3 +96,9 @@ jobs:
         run: cargo build --locked --manifest-path src/rust/bindings/process/Cargo.toml
       - name: Test C and C++ process consumers
         run: python -I -B tests/conformance/rust_process.py
+      - name: Build optimized Rust artifacts
+        run: cargo build --release --locked --features http --manifest-path src/rust/Cargo.toml
+      - name: Build optimized process adapter
+        run: cargo build --release --locked --manifest-path src/rust/bindings/process/Cargo.toml
+      - name: Verify staged native distribution
+        run: python -I -B tests/conformance/rust_distribution.py
