@@ -479,6 +479,8 @@ To measure JSON and XML queries, run `npm run site:build`, set `DSLENS_BROWSER_E
 
 Before the first stage, the `RUN` line records the ID, UTC time, Git revision, initial working tree state and requested browser and API profiles. `tree=dirty` indicates local changes and `tree=unknown` means the revision or state could not be confirmed. To associate a run with a commit, check `tree=clean`, the revision and the `RESULT` from that run. The header does not establish success or include the Rust CI matrix.
 
+On the site, choose **Ler um registro de testes** to open `suite.html`. Paste the uncolored output of `npm test` from `RUN` through `RESULT`. If the end is missing, the viewer lists available stages and marks the record as incomplete. The browser processes the text locally. This page does not start the suite, authenticate the record or verify Rust profiles.
+
 The **Tests on dev** badge tracks the development branch workflow. The runner shows `START` at the start of each stage and `PASS` or `FAIL` at the end. The `profile` field identifies the test environment and `durationMs` measures elapsed milliseconds. On failure, `cause` identifies the cause without reproducing raw subprocess output. `RESULT` reports the number of stages passed and the exit code. The first failure takes precedence in nested stages.
 
 Local terminal output is compact, readable and colored when supported. CI disables colors and keeps a stable structure for automation and agents. The test workflow runs on runtime or configuration changes, accepts manual triggers and skips documentation-only commits.

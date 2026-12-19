@@ -18,6 +18,9 @@ const plugin = [
 
 // Lista fechada para impedir a cópia de configurações, caches e arquivos temporários.
 export const sources = [
+  ['site/src/suite.html', 'suite.html'],
+  ['site/src/assets/suite.ts', 'assets/suite.js'],
+  ['site/src/assets/suite.scss', 'assets/suite.css'],
   ['site/src/demos/github.html', 'demos/github.html'],
   ['site/src/demos/pipeline.html', 'demos/pipeline.html'],
   ['site/src/demos/xml.html', 'demos/xml.html'],

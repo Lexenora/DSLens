@@ -10,7 +10,7 @@ import { promisify } from 'node:util';
 const files = new Map();
 const types = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript',
   '.css': 'text/css', '.svg': 'image/svg+xml', '.json': 'application/json', '.xml': 'application/xml' };
-for (const file of ['index.html', 'assets/home.js', 'assets/site.js', 'assets/demo-core.js',
+for (const file of ['index.html', 'suite.html', 'assets/suite.js', 'assets/suite.css', 'assets/home.js', 'assets/site.js', 'assets/demo-core.js',
   'demos/github.html', 'demos/json.html', 'demos/pipeline.html', 'demos/xml.html', 'fixtures/catalog.xml', 'assets/query.js', 'assets/query.css',
   'assets/plugin/dslens.browser.min.js', 'assets/plugin/dslens-plugin.browser.min.js',
   'assets/plugin/dslens-plugin.css', 'assets/dslens.browser.min.js', 'assets/site.css', 'assets/signal.svg', 'fixtures/users.json'])
@@ -236,6 +236,31 @@ async function exercise() {
   await navigate('index.html');
   await navigate('demos/pipeline.html#ativos');
   check(!output() && state('Aguardando consulta.'), 'fragmento não autoriza execução do pipeline');
+  await navigate('index.html');
+  await follow('a[href="./suite.html"]');
+  const log = find('#log');
+  const read = () => find('#read').click();
+  const message = () => find('#message').textContent;
+  const header = 'RUN schema=1 id=22421b45-c464-4302-8665-106fec3263b0 startedAt=2026-12-19T10:00:00.000Z ' +
+    'revision=unknown tree=unknown browser=off api=offline\n';
+  log.value = header + 'START runner-progress profile=node';
+  read();
+  check(message().includes('incompleto') && find('li').textContent.includes('Sem desfecho'), 'registro parcial');
+  log.value += '\nFAIL runner-progress durationMs=42 profile=node exitCode=17 cause=CHILD_EXIT\n' +
+    'RESULT status=failed stages=0 environment=ci exitCode=17';
+  read();
+  check(message().includes('saída 17') && find('li').textContent.includes('CHILD_EXIT'), 'falha exibida');
+  for (const width of [320, 390, 1280]) {
+    frame.width = width;
+    await pause();
+    check(page().documentElement.scrollWidth === page().documentElement.clientWidth, 'registro ' + width);
+  }
+  log.value = header + '<img src=x onerror=alert(1)>';
+  read();
+  check(message().includes('inválido') && !find('img') && !find('li') && !find('#context').textContent,
+    'rejeição sem resultado anterior');
+  find('#clear').click();
+  check(!log.value && page().activeElement === log, 'limpar registro');
   await navigate('demo/offline/index.html');
   await wait(() => find('#panel [data-dslens-result]')?.textContent === '["Ana","Carla"]', 'demo local');
   check(!external().length && find('#panel a').pathname === '/DSLens/demo/offline/fixtures/users.json' &&

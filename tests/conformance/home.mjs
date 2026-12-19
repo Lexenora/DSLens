@@ -1,6 +1,7 @@
 /* Origem: https://github.com/Lexenora/DSLens | Autor: JeanCarloEM | MPL-2.0 https://mozilla.org/MPL/2.0/ */
 import assert from 'node:assert/strict';
 import { once } from 'node:events';
+import { checkViewer } from './suite-viewer.mjs';
 import { createPreview } from '../../scripts/site/preview.mjs';
 import { execFileSync } from 'node:child_process';
 import { compileStyles } from '../../site/styles.mjs';
@@ -19,7 +20,7 @@ const { target, module } = resolveEcmascriptPolicy(new Date().getUTCFullYear());
 execFileSync(process.execPath, ['node_modules/typescript/bin/tsc', '--target', target, '--module', module,
   '--lib', target + ',DOM', '--moduleResolution', 'Bundler', '--allowJs', '--noEmit', '--strict',
   '--isolatedModules', '--noImplicitOverride', '--noUncheckedIndexedAccess', '--exactOptionalPropertyTypes',
-  '--jsx', 'react', 'site/src/assets/home.ts', 'site/src/assets/query.ts'], { stdio: 'inherit', windowsHide: true });
+  '--jsx', 'react', 'site/src/assets/home.ts', 'site/src/assets/suite.ts', 'site/src/assets/query.ts'], { stdio: 'inherit', windowsHide: true });
 for (const tag of ['pre', 'textarea', 'script', 'style', 'template']) {
   const literal = '<' + tag + ' class="sample">\n  x = 1;\n</' + tag + '>';
   assert.equal(compactHtml('  ' + literal), literal);
@@ -35,6 +36,8 @@ assert.throws(() => compactHtml('<template><pre></template></pre>'), /SITE_LITER
 const site = 'site/dist/';
 const read = path => readFile(site + path, 'utf8');
 const html = await read('index.html');
+assert.ok(html.includes('href="./suite.html"'));
+await checkViewer(await readFile(site + 'assets/suite.js'), await read('suite.html'));
 assert.match(compileStyles('$size: 20px; a { &:focus { width: $size; } }'), /a:focus\s*\{\s*width: 20px;/u);
 assert.throws(() => compileStyles('a { width: $absent; }'));
 const css = await read('assets/site.css');
@@ -137,7 +140,7 @@ for (const offline of [false, true]) {
       'demo/offline/fixtures/users.json', 'demo/offline/fixtures/users.yaml', 'demo/offline/fixtures/catalog.xml',
       'package/dslens/dist/javascript/plugin.js', 'package/dslens/dist/javascript/browser.js',
       'package/dslens/dist/css/dslens-plugin.css',
-    ] : ['index.html', 'assets/home.js', 'demos/json.html', 'demos/pipeline.html', 'demos/xml.html', 'fixtures/catalog.xml', 'docs/index.html'];
+    ] : ['index.html', 'suite.html', 'assets/suite.js', 'assets/suite.css', 'assets/home.js', 'demos/json.html', 'demos/pipeline.html', 'demos/xml.html', 'fixtures/catalog.xml', 'docs/index.html'];
     for (const path of paths) {
       const response = await request('/' + path + '?test=1');
       assert.equal(response.status, 200, path);

@@ -479,6 +479,8 @@ Para medir as consultas JSON e XML, execute `npm run site:build`, aponte `DSLENS
 
 Antes da primeira etapa, a linha `RUN` registra o identificador, a hora UTC, a revisão Git, a situação inicial da árvore e os perfis solicitados de navegador e API. `tree=dirty` indica alterações locais e `tree=unknown` indica que a revisão ou o estado não pôde ser confirmado. Para associar uma execução ao commit, confira `tree=clean`, a revisão e o `RESULT` da mesma execução. O cabeçalho não comprova aprovação nem inclui a matriz Rust da CI.
 
+No site, use **Ler um registro de testes** em `suite.html`. Cole a saída sem cores de `npm test` desde `RUN` até `RESULT`. Se faltar o final, o leitor mostra as etapas disponíveis e indica registro incompleto. O texto é processado no navegador. A página não dispara a suíte, não autentica o registro nem comprova os perfis Rust.
+
 O indicador **Tests em dev** acompanha o workflow da branch de desenvolvimento. O executor mostra `START` ao iniciar cada etapa e `PASS` ou `FAIL` quando ela termina. O campo `profile` identifica o ambiente exercitado e `durationMs` mede o tempo em milissegundos. Em caso de falha, `cause` identifica a causa sem reproduzir o conteúdo bruto dos subprocessos. `RESULT` informa o número de etapas aprovadas e o código de saída. O código da primeira falha prevalece quando uma etapa chama outra.
 
 Em terminal local, a saída é compacta, colorida quando suportada e legível por pessoas. Em CI, cores são desativadas e o mesmo resultado mantém estrutura estável para parsing por automações e agentes. O workflow executa em mudanças de runtime ou configuração, aceita acionamento manual e ignora commits exclusivamente documentais.

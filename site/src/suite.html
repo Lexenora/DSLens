@@ -1,0 +1,46 @@
+<!-- Origem: https://github.com/Lexenora/DSLens | Autor: JeanCarloEM | MPL-2.0 https://mozilla.org/MPL/2.0/ -->
+<!doctype html>
+<html lang="pt-BR">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta http-equiv="Content-Security-Policy"
+      content="default-src 'none'; script-src 'self'; style-src 'self'; connect-src 'none'; base-uri 'none'; form-action 'none'" />
+    <meta name="referrer" content="no-referrer" />
+    <title>Registro de testes · DSLens</title>
+    <link rel="stylesheet" href="./assets/suite.css" />
+    <script type="module" src="./assets/suite.js"></script>
+  </head>
+  <body>
+    <a class="skip" href="#log">Ir para o registro</a>
+    <header>
+      <strong>DSLens</strong>
+      <nav aria-label="Principal">
+        <a href="./index.html#demo">Demos</a>
+        <a href="./docs/index.html">Documentação</a>
+        <a href="https://github.com/Lexenora/DSLens/actions/workflows/tests.yml?query=branch%3Adev">Testes em dev</a>
+      </nav>
+    </header>
+    <main>
+      <h1>Registro de testes</h1>
+      <p>Execução indisponível neste site estático. O leitor exibe o trecho fornecido sem verificar sua origem.
+        Os testes nativos da matriz Rust têm registros próprios.</p>
+      <section>
+        <h2><label for="log">Saída de npm test</label></h2>
+        <p id="help">Cole um bloco sem cores a partir de <code>RUN schema=1</code>, até <code>RESULT</code> se houver.
+          Use até 65.536 unidades UTF-16. O texto fica nesta página. Omita dados privados.</p>
+        <textarea id="log" rows="6" spellcheck="false" autocomplete="off" aria-describedby="help"></textarea>
+        <button id="read" type="button">Exibir etapas</button>
+        <button id="clear" type="button">Limpar</button>
+        <noscript>Ative o JavaScript para ler o registro.</noscript>
+      </section>
+      <section aria-labelledby="stages">
+        <h2 id="stages">Etapas</h2>
+        <p id="message" role="status">Aguardando registro.</p>
+        <pre id="context"></pre>
+        <ol></ol>
+      </section>
+    </main>
+    <footer>DSLens · <a href="https://jeancarloem.com">JeanCarloEM</a> · MPL-2.0</footer>
+  </body>
+</html>

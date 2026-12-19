@@ -6,6 +6,8 @@ import { resolveEcmascriptPolicy } from '../build/ecmascript-target.mjs';
 
 // Só os arquivos textuais da Home e das consultas passam pela transformação. Preservar o produto e as fixtures.
 const client = new Map([
+  ['site/src/assets/suite.ts', 'ts'],
+  ['site/src/assets/suite.scss', 'css'],
   ['site/src/assets/query.ts', 'ts'],
   ['site/src/assets/query.scss', 'css'],
   ['site/src/assets/home.ts', 'ts'],
@@ -38,7 +40,7 @@ export async function sourceBytes(source) {
   const data = await readAsset(source);
   if (source === 'site/src/assets/signal.svg')
     return Buffer.from(data.toString('utf8').replaceAll('\r\n', '\n'));
-  if (['site/src/index.html', 'site/src/demos/json.html', 'site/src/demos/github.html',
+  if (['site/src/index.html', 'site/src/suite.html', 'site/src/demos/json.html', 'site/src/demos/github.html',
     'site/src/demos/pipeline.html', 'site/src/demos/xml.html'].includes(source)) {
     const html = data.toString('utf8').replaceAll('\r\n', '\n');
     return Buffer.from(compactHtml(html));
