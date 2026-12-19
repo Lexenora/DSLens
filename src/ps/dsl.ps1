@@ -1454,7 +1454,8 @@ function _copy_result_value {
     return ,$items.ToArray()
   }
   if ($value -is [Collections.IDictionary]) {
-    $map = [Collections.Specialized.OrderedDictionary]::new([StringComparer]::Ordinal)
+    # Ordenar só a cópia para JSON. A seleção preserva a ordem de visita.
+    $map = [Collections.Generic.SortedDictionary[string,object]]::new([StringComparer]::Ordinal)
     foreach ($entry in $value.psbase.GetEnumerator()) {
       if ($entry.Key -isnot [string] -or $entry.Key -cin @('__proto__', 'prototype', 'constructor')) { continue }
       $map.Add($entry.Key, (_copy_result_value $entry.Value $state ($depth + 1)))
@@ -1462,12 +1463,15 @@ function _copy_result_value {
     return ,$map
   }
   if ($value.psobject.BaseObject -isnot [System.Management.Automation.PSCustomObject]) { throw 'unsupported result type' }
-  $fields = [ordered]@{}
+  # O modo textual legado mantém a representação original do objeto.
+  if ($depth -eq 0) { $fields = [ordered]@{} }
+  else { $fields = [Collections.Generic.SortedDictionary[string,object]]::new([StringComparer]::Ordinal) }
   foreach ($property in $value.psobject.Properties) {
     if (-not (_is_own_data_property $property) -or $property.Name -cin @('__proto__', 'prototype', 'constructor')) { continue }
     $fields.Add($property.Name, (_copy_result_value $property.Value $state ($depth + 1)))
   }
-  return [pscustomobject]$fields
+  if ($depth -eq 0) { return [pscustomobject]$fields }
+  return ,$fields
 }
 
 function _is_dsl_null {

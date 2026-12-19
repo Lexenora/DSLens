@@ -107,6 +107,17 @@ foreach ($query in @("all($path)", $path)) {
   if ((resolveDslData $compound $query) -cne $expectedJson) { $failures.Add("JSON de mapas aninhados em $query") }
 }
 if ($reads.Count -ne 0) { $failures.Add('materialização executou getter') }
+# A ordem de visita, a de itens e a de chaves na saída são independentes.
+$nestedMap = [ordered]@{ z = 0; a = 1 }
+$guideRow = [pscustomobject]@{ id = 1; classe = 'lume'; meta = $nestedMap; nota = $null }
+$guideRow | Add-Member ScriptProperty ignored { $reads.Add('ignored'); 'x' }
+$rows = @{ items = @($guideRow, [pscustomobject]@{ id = 2; classe = 'lua' }) }
+$sorted = '[{"classe":"lume","id":1,"meta":{"a":1,"z":0},"nota":null},{"classe":"lua","id":2}]'
+if ((resolveDslData $rows 'all(.items[?(@.id)]->item)') -cne $sorted) { $failures.Add('ordem de chaves do JSON') }
+if ((resolveDslData $rows 'all(.items[0].meta[*])') -cne '[0,1]') { $failures.Add('ordem de visita alterada') }
+if (($nestedMap.psbase.Keys -join ',') -cne 'z,a' -or $reads.Count) { $failures.Add('efeito na copia de dados') }
+$legacy = [pscustomobject]@{ z = 'fim'; a = 'inicio' }
+if ((resolveDslData @{ row = $legacy } 'first(.row)') -cne [string]$legacy) { $failures.Add('ordem de first') }
 $deep = [pscustomobject]@{ leaf = 1 }
 foreach ($i in 1..40) { $deep = [pscustomobject]@{ child = $deep } }
 $deepData = [pscustomobject]@{ root = $deep }

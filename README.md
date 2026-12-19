@@ -21,11 +21,11 @@ O projeto está em desenvolvimento. PowerShell, Python, TypeScript e JavaScript 
 - PowerShell 5.1 e 7.4+: [src/ps/dsl.ps1](src/ps/dsl.ps1), com detecção, fetch HTTP(S) por GET e POST e consulta de metadados em modo HEAD, JSON/XML/YAML condicionado, navegação, cache em memória e retorno fail-safe.
 - Teste PowerShell dependente de rede: [src/ps/dsl.test.ps1](src/ps/dsl.test.ps1).
 - Python: [src/py/dsl.py](src/py/dsl.py), atualmente com diferenças que serão corrigidas pelos mesmos vetores de conformidade aplicados às demais linguagens.
-- Vetores ainda incompletos: [tests/expected.json](tests/expected.json).
+- [Vetores de conformidade](tests/conformance) para os perfis estruturais, textuais e de transporte. Os [resultados históricos](tests/expected.json) são parciais.
 
 O pacote npm `@jeancarloem/dslens` é montado em `package/dslens` a partir do manifesto raiz. Ele inclui TypeScript importável, JavaScript ESM e CommonJS para browser, worker e servidor, declarações, source maps, build minificado e manifesto público, sem levar a governança ou dependências de desenvolvimento ao consumidor.
 
-A configuração TypeScript versionada mantém `target`, `module` e biblioteca-base em `ES2020`. A cada build, `target` e biblioteca ECMAScript são derivados automaticamente como `ES(max(2020, ano UTC atual - 5))`, enquanto `module` permanece `ES2020`; em 2026, o target efetivo é `ES2021`. O metadado resolvido é distribuído pelo subpath `@jcempro/dslens/build-target`.
+A configuração TypeScript versionada mantém `target`, `module` e biblioteca-base em `ES2020`. A cada build, `target` e biblioteca ECMAScript são derivados automaticamente como `ES(max(2020, ano UTC atual - 5))`, enquanto `module` permanece `ES2020`; em 2026, o target efetivo é `ES2021`. O metadado resolvido é distribuído pelo subpath `@jeancarloem/dslens/build-target`.
 
 ## Instalação e imports
 
@@ -242,6 +242,20 @@ Nos testes, API remota é simulada por servidor local determinístico; endpoints
 
 Limites de segurança do perfil v3: consulta até 2048 caracteres, 64 passos, recursão até 32 níveis, 10000 nós visitados, 1024 resultados, 32 filtros e literais até 512 caracteres. Índice negativo, fatias, união de campos, ordenação, projeção transformacional, `.find()`, XPath arbitrário, HTML e XML com `DOCTYPE` não são aceitos.
 
+## Seletores de texto e projeção
+
+O perfil v4 preserva os operadores estruturais e acrescenta busca por trecho, token, expressão regular e nome de membro. Use `token` para encontrar uma classe inteira e `literal` para localizar também um trecho dentro de outra palavra.
+
+```js
+import { resolveDslData } from '@jeancarloem/dslens/components/resolve-data';
+
+const data = { items: [{ id: 1, classe: "botao lume" }, { id: 2, classe: "vagalume" }] };
+resolveDslData(data, 'all(.items[?(token(@.classe,"lume"))].id)'); // "[1]"
+resolveDslData(data, 'all(.items[?(literal(@.classe,"lume"))].id)'); // "[1,2]"
+```
+
+O filtro seleciona o item. O passo `.id` devolve sua propriedade. Para recuperar o nome ou o valor de cada ocorrência positiva, use `->name` ou `->value`. Veja o [guia com consultas e resultados](docs/components/resolve-data.md) e a [gramática do perfil v4](docs/rcf/seletores-textuais.md).
+
 ## Uso atual em PowerShell
 
 Importação:
@@ -266,7 +280,7 @@ resolveParserExpression '${"https://api.github.com"}.current_user_url' @{} $call
 
 Os nomes canônicos são idênticos em todas as linguagens: `hasParserExpression(source)`, `resolveDslData(data, path, callback?)` e `resolveParserExpression(source, options?, callback?)`. Os nomes snake_case históricos de PowerShell e Python permanecem aliases compatíveis.
 
-Os exemplos de rede dependem do serviço remoto e não substituem os futuros vetores offline de conformidade.
+Os exemplos de rede dependem do serviço remoto e não substituem os [vetores offline de conformidade](tests/conformance).
 
 ## Modos síncrono e assíncrono planejados
 
@@ -348,11 +362,11 @@ npm run npm:verify
 - [Schema do manifesto](schemas/dslens-manifest.schema.json): formato público voltado a máquinas.
 - [Implementações em andamento](handoff.md): projeção gerada da memória operacional canônica.
 
-O manifesto de instância será criado junto da implementação e validado contra o schema. Recurso ausente não será anunciado como disponível.
+O [manifesto público](manifests/dslens.json) identifica os perfis por ambiente e os limites de consulta. A validação confere os perfis e a cópia distribuída no pacote. Para YAML bruto, Python usa PyYAML e PowerShell usa `ConvertFrom-Yaml`, ambos opcionais. O componente JavaScript recebe mapas e sequências já carregados.
 
 ## Compatibilidade e segurança
 
-O núcleo proíbe HTML, scraping, `eval`, execução arbitrária, heurística e mutação remota. Rede é HTTP(S) por GET. Falhas esperadas retornam ausência e telemetria segura; nenhum diagnóstico deve expor segredo.
+O núcleo proíbe HTML, scraping, `eval`, execução arbitrária, heurística e mutação remota. A fachada de fontes oferece GET, POST e consulta de metadados em modo HEAD conforme o ambiente. Falhas esperadas retornam ausência e telemetria segura; nenhum diagnóstico deve expor segredo.
 
 A paridade obrigatória abrange resultado, erro, normalização, ordenação, defaults, sincronismo e efeitos. A sintaxe e a semântica do RCF são a autoridade; nenhuma linguagem constitui evidência exclusiva.
 

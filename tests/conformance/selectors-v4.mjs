@@ -28,6 +28,35 @@ export function verifyMapMemberNames(resolve) {
   assert.equal(resolve({ items: [{ props: dense }] }, 'count(.items[?(literal(name(@.props[*]),"k"))])'), null);
 }
 
+/** Confere as consultas do guia sem executar código extraído da documentação. */
+async function verifyGuide(resolve) {
+  const guide = await readFile(new URL('../../docs/components/resolve-data.md', import.meta.url), 'utf8');
+  const json = JSON.parse(guide.split('```json')[1].split('```')[0]);
+  const yaml = parse(guide.split('```yaml')[1].split('```')[0], {
+    schema: 'core', uniqueKeys: true, maxAliasCount: 0,
+  });
+  assert.deepEqual(yaml, json);
+  const xml = JSON.parse(await readFile(new URL('./selectors-v4-xml.json', import.meta.url), 'utf8'));
+  const counts = { 'JSON/YAML': 0, XML: 0, Erro: 0 };
+  for (const line of guide.split(/\r?\n/u)) {
+    if (!/^\| (JSON\/YAML|XML|Erro) \|/u.test(line)) continue;
+    const row = /^\| (JSON\/YAML|XML|Erro) \| `([^`]+)` \| `([^`]+)` \|$/u.exec(line);
+    assert.ok(row, line);
+    const [, type, path, expected] = row;
+    counts[type]++;
+    if (type === 'XML') {
+      // O navegador e os bindings executam o catálogo contra elementos XML reais.
+      assert.ok(xml.cases.some(item => item.path === path && item.expected === expected), line);
+    } else {
+      if (type === 'Erro') assert.equal(expected, 'null');
+      for (const data of [json, yaml]) {
+        assert.equal(resolve(data, path), type === 'Erro' ? null : expected, line);
+      }
+    }
+  }
+  assert.deepEqual(counts, { 'JSON/YAML': 20, XML: 6, Erro: 5 });
+}
+
 /** Executa o catálogo pela API pública, incluindo consultas inválidas com resultado distinguível de zero. */
 export async function verifySelectorsV4(resolve) {
   // O invólucro não deve consumir o delimitador de uma string ou ocultar sufixos.
@@ -96,6 +125,7 @@ export async function verifySelectorsV4(resolve) {
   }
   verifyOwnData(resolve);
   await verifyRegex(resolve);
+  await verifyGuide(resolve);
 }
 
 /** O orçamento cobre todas as ocorrências e rejeita a consulta inteira antes de emitir resultados. */
