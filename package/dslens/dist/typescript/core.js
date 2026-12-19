@@ -4,6 +4,10 @@
  * Licença: MPL-2.0 - https://mozilla.org/MPL/2.0/
  * Resumo: uso, cópia, modificação e distribuição conforme a MPL-2.0.
  */
+/** Encerra uma validação interna. A fachada trata a falha sem expor a entrada. */
+function invalid() {
+    throw new SyntaxError('Invalid DSL');
+}
 const DSL_EXPRESSION = /\$\{\s*(["']).+?\1\s*\}/u;
 const BLOCKED_HEADERS = new Set([
     'connection',
@@ -89,13 +93,13 @@ function findExpressionClose(source, start) {
 /** Valida o objeto request e aplica defaults sem coerção silenciosa. */
 function validateRequest(value) {
     if (!value || typeof value !== 'object' || Array.isArray(value))
-        throw new TypeError('request inválido');
+        invalid();
     const input = value;
     if (Object.keys(input).some((key) => !['method', 'query', 'headers', 'body'].includes(key)))
-        throw new TypeError('campo request desconhecido');
+        invalid();
     const method = input.method ?? 'GET';
     if (method !== 'GET' && method !== 'POST' && method !== 'HEAD')
-        throw new TypeError('método inválido');
+        invalid();
     const query = validateScalarRecord(input.query ?? {});
     const headers = validateHeaders(input.headers ?? {});
     const body = input.body;
@@ -104,12 +108,12 @@ function validateRequest(value) {
             !body ||
             typeof body !== 'object' ||
             Array.isArray(body))
-            throw new TypeError('body inválido');
+            invalid();
         const bodyObject = body;
         if (!['json', 'form', 'text'].includes(String(bodyObject.encoding)))
-            throw new TypeError('encoding inválido');
+            invalid();
         if (!Object.prototype.hasOwnProperty.call(bodyObject, 'value'))
-            throw new TypeError('body sem value');
+            invalid();
         return {
             method,
             query,
@@ -124,22 +128,22 @@ function validateRequest(value) {
 }
 function validateScalarRecord(value) {
     if (!value || typeof value !== 'object' || Array.isArray(value))
-        throw new TypeError('query inválida');
+        invalid();
     const result = Object.create(null);
     for (const [key, item] of Object.entries(value)) {
         if (!['string', 'number', 'boolean'].includes(typeof item))
-            throw new TypeError('query não escalar');
+            invalid();
         result[key] = item;
     }
     return result;
 }
 function validateHeaders(value) {
     if (!value || typeof value !== 'object' || Array.isArray(value))
-        throw new TypeError('headers inválido');
+        invalid();
     const result = Object.create(null);
     for (const [key, item] of Object.entries(value)) {
         if (BLOCKED_HEADERS.has(key.toLowerCase()))
-            throw new TypeError('header controlado pelo runtime');
+            invalid();
         if (typeof item === 'string')
             result[key] = item;
         else if (item &&
@@ -149,7 +153,7 @@ function validateHeaders(value) {
             Object.keys(item).length === 1)
             result[key] = { env: item.env };
         else
-            throw new TypeError('valor de header inválido');
+            invalid();
     }
     return result;
 }
@@ -158,13 +162,21 @@ export function hasParserExpression(source) {
     return DSL_EXPRESSION.test(source) || parseDslExpression(source) !== null;
 }
 /** Resolve sincronamente um path canônico sobre dado estruturado carregado. */
-export function resolveDslData(data, path, _callback) {
+export function resolveDslData(data, path, callback) {
+    const parser = new SelectorParser(path);
     try {
-        const compiled = parseSelector(path);
+        const compiled = parser.parsePath();
         const values = evaluateSelector(data, compiled);
         return materialize(values, compiled.mode);
     }
     catch {
+        // Nunca encaminhar texto de exceção, expressão ou dados ao observador.
+        try {
+            callback?.('INVALID_PATH select ' + parser.cursor, 'error');
+        }
+        catch {
+            // Falha de telemetria não altera a ausência.
+        }
         return null;
     }
 }
@@ -183,49 +195,38 @@ export function toDslResult(value, code = 'INVALID_PATH') {
         }
         : { ok: true, value, error: null, metadata: {} };
 }
-/** Lê propriedade própria sem permitir acesso à cadeia de protótipos. */
-function getProperty(value, key) {
-    if (BLOCKED_KEYS.has(key) ||
-        typeof value !== 'object' ||
-        value === null ||
-        !Object.prototype.hasOwnProperty.call(value, key))
-        return null;
-    return value[key];
-}
 function isSelectorStart(path) {
     return (/^[.[]/u.test(path) ||
         /^(?:first|all|count|exists)\(/u.test(path));
 }
-function parseSelector(source) {
-    if (source.length > LIMITS.queryLength)
-        throw new Error('limit');
-    let mode = 'default';
-    let path = source.trim();
-    const functionMatch = path.match(/^(first|all|count|exists)\(/u);
-    if (functionMatch) {
-        mode = functionMatch[1];
-        const close = findMatchingClose(path, functionMatch[0].length - 1);
-        if (close !== path.length - 1)
-            throw new Error('invalid selector');
-        path = path.slice(functionMatch[0].length, close);
-    }
-    const parser = new SelectorParser(path);
-    const steps = parser.parsePath();
-    if (steps.length > LIMITS.steps)
-        throw new Error('limit');
-    return { mode, steps };
-}
+/** Consome a consulta uma vez. O cursor indica o ponto da falha sem revelar o texto. */
 class SelectorParser {
     constructor(source) {
         this.source = source;
         this.cursor = 0;
         this.filters = 0;
     }
+    /** Valida a função de cardinalidade e os passos antes de consultar os dados. */
     parsePath() {
+        if (this.source.length > LIMITS.queryLength)
+            invalid();
+        this.source = this.source.trimEnd();
+        this.skipSpaces();
+        const wrapper = this.source.slice(this.cursor).match(/^(first|all|count|exists)\(/u);
+        if (wrapper) {
+            if (!this.source.endsWith(')'))
+                invalid();
+            this.cursor += wrapper[0].length;
+            // Somente o fechamento externo sai do caminho. O parser exige o consumo integral.
+            this.source = this.source.slice(0, -1);
+        }
         const steps = [];
-        while (this.cursor < this.source.length)
+        while (this.cursor < this.source.length) {
+            if (steps.length >= LIMITS.steps)
+                invalid();
             steps.push(this.parseStep());
-        return steps;
+        }
+        return { mode: (wrapper?.[1] ?? 'default'), steps };
     }
     parseStep() {
         if (this.consume('..'))
@@ -241,7 +242,7 @@ class SelectorParser {
         if (this.consume('[*]'))
             return { kind: 'wildcard' };
         if (this.peek() !== '[')
-            throw new Error('unexpected token');
+            invalid();
         const step = this.consume('[?(') ? this.parseFilter() : this.parseIndexOrLegacyFilter();
         if (step.kind !== 'filter' || !this.consume('->'))
             return step;
@@ -252,10 +253,8 @@ class SelectorParser {
             this.expect('value');
         const predicate = step.predicate;
         if (predicate.kind === 'not')
-            throw new Error('projection requires a positive predicate');
-        const last = predicate.path[predicate.path.length - 1];
-        if (last?.kind !== 'property' && last?.kind !== 'wildcard')
-            throw new Error('expected named member');
+            invalid();
+        namedMember(predicate.path);
         return { kind: 'project', predicate, direction };
     }
     parseRecursiveTarget() {
@@ -269,16 +268,16 @@ class SelectorParser {
     parseFilter() {
         this.filters += 1;
         if (this.filters > LIMITS.filters)
-            throw new Error('limit');
+            invalid();
         const predicate = this.parsePredicate(0);
         this.skipSpaces();
         this.expect(')]');
         return { kind: 'filter', predicate };
     }
-    /** O prefixo nega a comparaÃ§Ã£o ou existÃªncia completa, inclusive sem ocorrÃªncias. */
+    /** O prefixo nega a comparação ou existência completa, inclusive sem ocorrências. */
     parsePredicate(depth) {
         if (depth > LIMITS.steps)
-            throw new Error('limit');
+            invalid();
         this.skipSpaces();
         if (this.consume('!'))
             return { kind: 'not', inner: this.parsePredicate(depth + 1) };
@@ -299,14 +298,14 @@ class SelectorParser {
             return { kind: 'exists', path };
         return { kind: 'compare', path, operator, value: this.parseScalar() };
     }
-    /** MantÃ©m o cursor e o orÃ§amento de filtros ao ler passos relativos ao candidato. */
+    /** Mantém o cursor e o orçamento de filtros ao ler passos relativos ao candidato. */
     parsePredicatePath() {
         const steps = [];
         this.skipSpaces();
         while (this.peek() === '.' || this.peek() === '[') {
             steps.push(this.parseStep());
             if (steps.length > LIMITS.steps)
-                throw new Error('limit');
+                invalid();
             this.skipSpaces();
         }
         return steps;
@@ -317,10 +316,10 @@ class SelectorParser {
         this.skipSpaces();
         const quote = this.peek();
         if (quote !== '"' && quote !== "'")
-            throw new Error('expected quoted term');
+            invalid();
         const term = this.parseString(quote);
         if (kind === 'token' && (!term || /[ \t\f\r\n]/u.test(term))) {
-            throw new Error('invalid token term');
+            invalid();
         }
         this.skipSpaces();
         this.expect(')');
@@ -338,12 +337,8 @@ class SelectorParser {
             this.expect(')');
             this.skipSpaces();
         }
-        if (direction === 'name') {
-            const last = path[path.length - 1];
-            if (last?.kind !== 'property' && last?.kind !== 'wildcard') {
-                throw new Error('expected named member');
-            }
-        }
+        if (direction === 'name')
+            namedMember(path);
         return { path, direction };
     }
     parseIndexOrLegacyFilter() {
@@ -365,7 +360,7 @@ class SelectorParser {
         }
         const digits = this.readWhile(/[0-9]/u);
         if (!digits)
-            throw new Error('invalid index');
+            invalid();
         this.expect(']');
         return { kind: 'index', index: Number(digits) };
     }
@@ -376,7 +371,7 @@ class SelectorParser {
             return this.parseString(char);
         const token = this.readWhile(/[^\]\)\s]/u);
         if (token.length > LIMITS.literalLength)
-            throw new Error('limit');
+            invalid();
         if (token === 'true')
             return true;
         if (token === 'false')
@@ -385,7 +380,7 @@ class SelectorParser {
             return null;
         if (/^-?(?:0|[1-9]\d*)(?:\.\d+)?$/u.test(token))
             return Number(token);
-        throw new Error('invalid scalar');
+        invalid();
     }
     parseOperator() {
         this.skipSpaces();
@@ -397,13 +392,13 @@ class SelectorParser {
     parseName() {
         const name = this.readWhile(/[A-Za-z0-9_:\-${}]/u);
         if (!name || name.length > LIMITS.literalLength)
-            throw new Error('invalid name');
+            invalid();
         return name;
     }
     parseQuoted(close) {
         const quote = this.peek();
         if (quote !== '"' && quote !== "'")
-            throw new Error('invalid quote');
+            invalid();
         const value = this.parseString(quote);
         this.expect(close);
         return value;
@@ -415,19 +410,19 @@ class SelectorParser {
             const char = this.source[this.cursor++] ?? '';
             if (char === quote) {
                 if (value.length > LIMITS.literalLength)
-                    throw new Error('limit');
+                    invalid();
                 return value;
             }
             if (char === '\\') {
                 const next = this.source[this.cursor++] ?? '';
                 if (next !== quote && next !== '\\')
-                    throw new Error('invalid escape');
+                    invalid();
                 value += next;
             }
             else
                 value += char;
         }
-        throw new Error('unclosed string');
+        invalid();
     }
     readWhile(pattern) {
         const start = this.cursor;
@@ -447,45 +442,22 @@ class SelectorParser {
     }
     expect(token) {
         if (!this.consume(token))
-            throw new Error(`expected ${token}`);
+            invalid();
     }
     peek() {
         return this.source[this.cursor] ?? '';
     }
 }
-function findMatchingClose(source, open) {
-    let depth = 0;
-    let quote = '';
-    let escaped = false;
-    for (let index = open; index < source.length; index += 1) {
-        const char = source[index] ?? '';
-        if (quote) {
-            if (escaped)
-                escaped = false;
-            else if (char === '\\')
-                escaped = true;
-            else if (char === quote)
-                quote = '';
-            continue;
-        }
-        if (char === '"' || char === "'")
-            quote = char;
-        else if (char === '(')
-            depth += 1;
-        else if (char === ')' && --depth === 0)
-            return index;
-    }
-    return -1;
-}
 function evaluateSelector(data, selector) {
-    const state = { visited: 0, results: 0 };
+    const state = { visited: 0 };
     let current = [data];
     for (const step of selector.steps)
         current = applyStep(current, step, state);
     // Cada ocorrência projetada conserva sua posição, mesmo com valor ou nome repetido.
     if (selector.steps.some((step) => step.kind === 'project'))
         return current;
-    return dedupe(current).slice(0, LIMITS.results);
+    // O Set conserva a primeira ocorrência e compara objetos por identidade.
+    return [...new Set(current)];
 }
 function applyStep(nodes, step, state) {
     const result = [];
@@ -513,7 +485,7 @@ function applyStep(nodes, step, state) {
         else
             pushAll(result, selectRecursive(node, step.target, state, 0));
         if (result.length > LIMITS.results)
-            throw new Error('limit');
+            invalid();
     }
     return result;
 }
@@ -557,14 +529,19 @@ function projectMembers(node, predicate, direction, state, result) {
                 continue;
         }
         if (result.length >= LIMITS.results)
-            throw new Error('limit');
+            invalid();
         result.push(direction === 'name' ? name : value);
     }
 }
-function selectMembers(node, path, state) {
+/** Exige uma ocorrência identificável em projeções e comparações por nome. */
+function namedMember(path) {
     const last = path[path.length - 1];
     if (last?.kind !== 'property' && last?.kind !== 'wildcard')
-        throw new Error('expected named member');
+        invalid();
+    return last;
+}
+function selectMembers(node, path, state) {
+    const last = namedMember(path);
     let parents = [node];
     for (const step of path.slice(0, -1))
         parents = applyStep(parents, step, state);
@@ -579,7 +556,7 @@ function selectMembers(node, path, state) {
             if (BLOCKED_KEYS.has(key) || !Object.prototype.hasOwnProperty.call(parent, key))
                 continue;
             if (members.length >= LIMITS.results)
-                throw new Error('limit');
+                invalid();
             members.push({ parent: parent, name: key });
         }
     }
@@ -672,7 +649,7 @@ function selectChildren(node) {
 }
 function selectRecursive(node, target, state, depth) {
     if (depth > LIMITS.recursiveDepth)
-        throw new Error('limit');
+        invalid();
     const result = [...applyStep([node], target, state)];
     for (const child of selectChildren(node))
         result.push(...selectRecursive(child, target, state, depth + 1));
@@ -715,19 +692,7 @@ function pushDefined(target, value) {
 function visit(state) {
     state.visited += 1;
     if (state.visited > LIMITS.visitedNodes)
-        throw new Error('limit');
-}
-function dedupe(values) {
-    const seen = new Set();
-    const result = [];
-    for (const value of values) {
-        const key = value && typeof value === 'object' ? value : `${typeof value}:${String(value)}`;
-        if (seen.has(key))
-            continue;
-        seen.add(key);
-        result.push(value);
-    }
-    return result;
+        invalid();
 }
 function materialize(values, mode) {
     if (mode === 'exists')
@@ -735,12 +700,12 @@ function materialize(values, mode) {
     if (mode === 'count')
         return String(values.length);
     if (mode === 'all')
-        return stableJson(values.map(toJsonValue));
+        return stableJson(values);
     const selected = mode === 'first' ? values[0] : values.length === 1 ? values[0] : values;
     if (selected === undefined || selected === null)
         return null;
     if (Array.isArray(selected))
-        return selected.length ? stableJson(selected.map(toJsonValue)) : null;
+        return selected.length ? stableJson(selected) : null;
     return typeof selected === 'object' && !isXmlNode(selected) ? String(selected) : String(toJsonValue(selected));
 }
 function toJsonValue(value) {

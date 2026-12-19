@@ -27,6 +27,9 @@ __export(detect_exports, {
 module.exports = __toCommonJS(detect_exports);
 
 // src/ts/core.ts
+function invalid() {
+  throw new SyntaxError("Invalid DSL");
+}
 var DSL_EXPRESSION = /\$\{\s*(["']).+?\1\s*\}/u;
 var BLOCKED_HEADERS = /* @__PURE__ */ new Set([
   "connection",
@@ -81,26 +84,26 @@ function findExpressionClose(source, start) {
 }
 function validateRequest(value) {
   if (!value || typeof value !== "object" || Array.isArray(value))
-    throw new TypeError("request inv\xE1lido");
+    invalid();
   const input = value;
   if (Object.keys(input).some(
     (key) => !["method", "query", "headers", "body"].includes(key)
   ))
-    throw new TypeError("campo request desconhecido");
+    invalid();
   const method = input.method ?? "GET";
   if (method !== "GET" && method !== "POST" && method !== "HEAD")
-    throw new TypeError("m\xE9todo inv\xE1lido");
+    invalid();
   const query = validateScalarRecord(input.query ?? {});
   const headers = validateHeaders(input.headers ?? {});
   const body = input.body;
   if (body !== void 0) {
     if (method === "GET" || !body || typeof body !== "object" || Array.isArray(body))
-      throw new TypeError("body inv\xE1lido");
+      invalid();
     const bodyObject = body;
     if (!["json", "form", "text"].includes(String(bodyObject.encoding)))
-      throw new TypeError("encoding inv\xE1lido");
+      invalid();
     if (!Object.prototype.hasOwnProperty.call(bodyObject, "value"))
-      throw new TypeError("body sem value");
+      invalid();
     return {
       method,
       query,
@@ -115,26 +118,26 @@ function validateRequest(value) {
 }
 function validateScalarRecord(value) {
   if (!value || typeof value !== "object" || Array.isArray(value))
-    throw new TypeError("query inv\xE1lida");
+    invalid();
   const result = /* @__PURE__ */ Object.create(null);
   for (const [key, item] of Object.entries(value)) {
     if (!["string", "number", "boolean"].includes(typeof item))
-      throw new TypeError("query n\xE3o escalar");
+      invalid();
     result[key] = item;
   }
   return result;
 }
 function validateHeaders(value) {
   if (!value || typeof value !== "object" || Array.isArray(value))
-    throw new TypeError("headers inv\xE1lido");
+    invalid();
   const result = /* @__PURE__ */ Object.create(null);
   for (const [key, item] of Object.entries(value)) {
     if (BLOCKED_HEADERS.has(key.toLowerCase()))
-      throw new TypeError("header controlado pelo runtime");
+      invalid();
     if (typeof item === "string") result[key] = item;
     else if (item && typeof item === "object" && !Array.isArray(item) && typeof item.env === "string" && Object.keys(item).length === 1)
       result[key] = { env: item.env };
-    else throw new TypeError("valor de header inv\xE1lido");
+    else invalid();
   }
   return result;
 }
