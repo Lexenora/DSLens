@@ -4,7 +4,7 @@
 [![Runtimes](https://img.shields.io/badge/runtimes-PowerShell%205.1%2B%20%7C%20Python%203.11%2B%20%7C%20Node.js%2020.19%2B-43853d)](RCF.md)
 [![Ambientes](https://img.shields.io/badge/ambientes-Windows%20%7C%20Linux%20%7C%20Browser%20%7C%20Worker-blue)](docs/rcf/typescript-javascript.md)
 [![Licença](https://img.shields.io/badge/licen%C3%A7a-MPL--2.0-brightgreen)](LICENSE)
-[![Build](https://github.com/jcempro/DSLens/actions/workflows/tests.yml/badge.svg?branch=main)](https://github.com/jcempro/DSLens/actions/workflows/tests.yml)
+[![Tests em dev](https://github.com/Lexenora/DSLens/actions/workflows/tests.yml/badge.svg?branch=dev)](https://github.com/Lexenora/DSLens/actions/workflows/tests.yml?query=branch%3Adev)
 
 > A Cross-language library for declaratively resolving dynamic endpoints and values through a navigation DSL over structured remote data.
 
@@ -466,6 +466,8 @@ As FTs de convergência e implementação são mantidas na memória operacional 
 `npm test` é o ponto único para typecheck, build, unidades, conformidade multilinguagem, schema, orçamento e E2E. O perfil determinístico usa mocks e fixtures locais geradas; `npm run test:real` acrescenta API pública real sem torná-la requisito do CI.
 
 Para repetir os exemplos de React e Preact no Chrome, execute `npm ci --ignore-scripts --no-audit --no-fund` em `tests/conformance/frameworks`. Na raiz, defina `DSLENS_BROWSER_EXECUTABLE` com o caminho do Chrome e `DSLENS_FRAMEWORKS=1` antes de executar `npm test`. As dependências dos exemplos ficam fora do pacote do DSLens.
+
+O indicador **Tests em dev** acompanha o workflow da branch de desenvolvimento. O executor mostra `START` ao iniciar cada etapa e `PASS` ou `FAIL` quando ela termina. O campo `profile` identifica o ambiente exercitado e `durationMs` mede o tempo em milissegundos. Em caso de falha, `cause` identifica a causa sem reproduzir o conteúdo bruto dos subprocessos. `RESULT` informa o número de etapas aprovadas e o código de saída. O código da primeira falha prevalece quando uma etapa chama outra.
 
 Em terminal local, a saída é compacta, colorida quando suportada e legível por pessoas. Em CI, cores são desativadas e o mesmo resultado mantém estrutura estável para parsing por automações e agentes. O workflow executa em mudanças de runtime ou configuração, aceita acionamento manual e ignora commits exclusivamente documentais.
 

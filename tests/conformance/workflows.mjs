@@ -20,6 +20,10 @@ assert.ok(Object.hasOwn(tests.on, 'push'), 'CI sem gatilho de push');
 assert.ok(Object.hasOwn(tests.on, 'workflow_dispatch'), 'CI sem gatilho manual');
 assert.ok(tests.on.push?.['paths-ignore']?.includes('**/*.md'),
   'documentação Markdown isolada não deve disparar a CI');
+const readme = await readFile('README.md', 'utf8');
+const workflowUrl = 'https://github.com/Lexenora/DSLens/actions/workflows/tests.yml';
+assert.ok(readme.includes('[![Tests em dev](' + workflowUrl + '/badge.svg?branch=dev)](' +
+  workflowUrl + '?query=branch%3Adev)'), 'indicador da branch dev ausente ou divergente');
 const job = tests.jobs.test;
 const step = job.steps.find(item => item.run === 'npm test');
 assert.ok(step, 'CI deve executar npm test');

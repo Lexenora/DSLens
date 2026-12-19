@@ -18,40 +18,21 @@ import {
   resolveEcmascriptPolicy,
 } from '../build/ecmascript-target.mjs';
 
-const isCi = Boolean(process.env.CI);
-const useColor =
-  !isCi && process.stdout.isTTY && !process.env.NO_COLOR;
-const color = (code, value) =>
-  useColor ? `\u001b[${code}m${value}\u001b[0m` : value;
-const stages = [];
-const require = createRequire(import.meta.url);
+import { progress } from './progress.mjs';
 
-/** Executa subprocesso e preserva saída compacta e parseável. */
-function run(name, command, args) {
-  const started = performance.now();
-  const result = spawnSync(command, args, {
+const require = createRequire(import.meta.url);
+const { run, stage, finish } = progress({
+  ci: process.env.CI,
+  color: Boolean(process.stdout.isTTY && !process.env.NO_COLOR),
+  write: (line, failure) => failure ? console.error(line) : console.log(line),
+  execute: (command, args) => spawnSync(command, args, {
     encoding: 'utf8',
     env: { ...process.env, NO_COLOR: '1' },
-  });
-  const duration = Math.round(performance.now() - started);
-  if (result.status !== 0)
-    throw new Error(
-      `${name}\n${result.stdout}${result.stderr}`.trim(),
-    );
-  stages.push({ name, duration });
-}
-
-/** Executa uma etapa assíncrona e registra sua duração. */
-async function stage(name, task) {
-  const started = performance.now();
-  await task();
-  stages.push({
-    name,
-    duration: Math.round(performance.now() - started),
-  });
-}
+  }),
+});
 
 try {
+  run('runner-progress', process.execPath, ['tests/conformance/progress.mjs']);
   run('workflow-syntax', process.execPath, ['tests/conformance/workflows.mjs']);
   run('typecheck', process.execPath, ['scripts/build/typecheck.mjs']);
   run('build', process.execPath, ['scripts/build/build.mjs']);
@@ -447,21 +428,9 @@ nullish: null
     });
   }
 
-  for (const item of stages)
-    console.log(
-      `${color('32', 'PASS')} ${item.name} durationMs=${item.duration}`,
-    );
-  console.log(
-    `RESULT status=passed stages=${stages.length} environment=${isCi ? 'ci' : 'local'}`,
-  );
-} catch (error) {
-  console.error(
-    `${color('31', 'FAIL')} ${error instanceof Error ? error.message : String(error)}`,
-  );
-  console.error(
-    `RESULT status=failed stages=${stages.length} environment=${isCi ? 'ci' : 'local'}`,
-  );
-  process.exitCode = 1;
+  process.exitCode = finish();
+} catch {
+  process.exitCode = finish(true);
 }
 
 /** Valida o manifesto público contra o schema versionado atual sem dependência externa. */
