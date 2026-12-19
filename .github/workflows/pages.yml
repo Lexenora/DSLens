@@ -17,6 +17,8 @@ concurrency:
 
 jobs:
   build:
+    outputs:
+      proof: ${{ steps.inventory.outputs.proof }}
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
@@ -46,10 +48,15 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: npm run site:build -- --published
+      - name: Identify verified files
+        id: inventory
+        run: node scripts/publish/pages-served.mjs inventory >> "$GITHUB_OUTPUT"
       - uses: actions/upload-pages-artifact@v4
         with:
           path: site/dist
   deploy:
+    outputs:
+      page_url: ${{ steps.deployment.outputs.page_url }}
     needs: build
     permissions:
       contents: read
@@ -65,3 +72,20 @@ jobs:
       - id: deployment
         uses: actions/deploy-pages@v5
 
+  verify:
+    needs: [build, deploy]
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - uses: actions/setup-node@v6
+        with:
+          node-version: '20.19.0'
+      - name: Verify served files
+        env:
+          PAGE_URL: ${{ needs.deploy.outputs.page_url }}
+          PAGE_PROOF: ${{ needs.build.outputs.proof }}
+        run: node scripts/publish/pages-served.mjs verify

@@ -78,12 +78,19 @@ export async function verifyPlugin(root, manifest) {
   }
 }
 
-/** Confere o produto, a demo, os manifestos e cada página contra o mesmo estado Git da geração. */
-export async function verifySite(output, data) {
+/** Inventário comum ao build e à conferência da entrega em Pages. */
+export async function siteInventory(output) {
   const root = resolve(output);
   if (await realpath(root) !== root) throw Error('SITE_RAIZ');
   const names = new Set();
   await inventory(root, names);
+  return names;
+}
+
+/** Confere o produto, a demo, os manifestos e cada página contra o mesmo estado Git da geração. */
+export async function verifySite(output, data) {
+  const root = resolve(output);
+  const names = await siteInventory(root);
   const check = async (name, expected) => {
     if (!names.delete(name)) throw Error('SITE_AUSENTE');
     const bytes = await readFile(join(root, name));

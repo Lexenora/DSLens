@@ -461,6 +461,7 @@ nullish: null
     run('documentation-zip', process.execPath, ['tests/conformance/documentation-zip.mjs']);
     run('site-integrity', process.execPath, ['tests/conformance/site-integrity.mjs']);
     run('pages-dispatch', process.execPath, ['tests/conformance/pages-dispatch.mjs']);
+    run('pages-served', process.execPath, ['tests/conformance/pages-served.mjs']);
     run('site-home', process.execPath, ['tests/conformance/home.mjs']);
     if (browser)
       run('browser-http-home', process.execPath, ['tests/conformance/home-browser.mjs']);

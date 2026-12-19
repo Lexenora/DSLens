@@ -46,7 +46,8 @@ export async function createPreview(offline) {
         response.writeHead(307, { location: entry }).end();
         return;
       }
-      const path = url.pathname === '/' ? '/index.html' : url.pathname;
+      const path = url.pathname === '/' ? '/index.html'
+        : !offline && url.pathname === '/docs/' ? '/docs/index.html' : url.pathname;
       let data;
       if (offline) data = assets.get(path);
       else {

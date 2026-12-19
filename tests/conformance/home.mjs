@@ -140,6 +140,16 @@ for (const offline of [false, true]) {
     const start = await request('/');
     assert.equal(start.status, offline ? 307 : 200);
     if (offline) assert.equal(start.headers.get('location'), '/demo/offline/index.html');
+    const docs = await request('/docs/');
+    assert.equal(docs.status, offline ? 404 : 200);
+    if (!offline) {
+      const index = await readFile('site/dist/docs/index.html');
+      assert.deepEqual(Buffer.from(await docs.arrayBuffer()), index);
+      const meta = await request('/docs/', 'HEAD');
+      assert.equal(meta.status, 200);
+      assert.equal(meta.headers.get('content-length'), String(index.length));
+      assert.equal(await meta.text(), '');
+    }
     // Resolver a referência real, inclusive quando o site renomeia o módulo ESM.
     const maps = offline ? [
       ['package/dslens/dist/javascript/browser.js', 'browser.js.map'],

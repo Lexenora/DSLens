@@ -143,8 +143,9 @@ assert.deepEqual(steps.map(s => s.run).filter(Boolean), [
   'npm run build:dslens',
   'npm run manifests:validate',
   'npm run site:build -- --published',
+  'node scripts/publish/pages-served.mjs inventory >> "$GITHUB_OUTPUT"',
 ]);
-const docs = steps.at(-2);
+const docs = steps.at(-3);
 assert.equal(docs.run, 'npm run site:build -- --published');
 assert.deepEqual(docs.env, { GH_TOKEN: '${{ github.token }}' });
 assert.equal(steps.at(-1).uses, 'actions/upload-pages-artifact@v4');
@@ -155,6 +156,25 @@ for (const item of [pages.jobs.build, ...steps]) {
 }
 assert.deepEqual(pages.jobs.deploy.steps.map(s => s.uses),
   ['actions/configure-pages@v6', 'actions/deploy-pages@v5']);
+
+assert.deepEqual(Object.keys(pages.jobs).sort(), ['build', 'deploy', 'verify']);
+assert.deepEqual(pages.concurrency, { group: 'pages', 'cancel-in-progress': false });
+assert.equal(steps.at(-2).id, 'inventory');
+assert.deepEqual(pages.jobs.build.outputs, { proof: '${{ steps.inventory.outputs.proof }}' });
+assert.deepEqual(pages.jobs.deploy.outputs, { page_url: '${{ steps.deployment.outputs.page_url }}' });
+assert.equal(pages.jobs.deploy.steps.at(-1).id, 'deployment');
+for (const scope of [pages.jobs.deploy, ...pages.jobs.deploy.steps, pages.jobs.build, ...steps])
+  for (const option of ['if', 'continue-on-error']) assert.ok(!Object.hasOwn(scope, option));
+assert.deepEqual(pages.jobs.verify, {
+  needs: ['build', 'deploy'], 'runs-on': 'ubuntu-latest', 'timeout-minutes': 5,
+  steps: [
+    { uses: 'actions/checkout@v6', with: { ref: '${{ github.sha }}', 'persist-credentials': false } },
+    { uses: 'actions/setup-node@v6', with: { 'node-version': '20.19.0' } },
+    { name: 'Verify served files', env: {
+      PAGE_URL: '${{ needs.deploy.outputs.page_url }}', PAGE_PROOF: '${{ needs.build.outputs.proof }}',
+    }, run: 'node scripts/publish/pages-served.mjs verify' },
+  ],
+});
 
 // A prova nativa deve consumir os dois binários do mesmo build em cada sistema.
 const rust = tests.jobs.rust;
