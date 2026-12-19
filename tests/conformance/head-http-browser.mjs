@@ -9,6 +9,8 @@ import { promisify } from 'node:util';
 const browser = process.env.DSLENS_BROWSER_EXECUTABLE;
 if (!browser) throw new Error('Configure DSLENS_BROWSER_EXECUTABLE com um navegador Chromium.');
 const bundle = await readFile('package/dslens/dist/javascript/browser.js');
+const minified = await readFile('package/dslens/dist/javascript/browser.min.js');
+const xmlVectors = await readFile('tests/conformance/selectors-v4-xml.json');
 const observations = [];
 let pageOrigin;
 let report;
@@ -42,12 +44,54 @@ async function browserCases(origin) {
   // A identificação de XML precisa aceitar elementos nativos inclusive de outro realm.
   const frame = document.body.appendChild(document.createElement('iframe'));
   try {
+    const vectors = await (await fetch('/xml.json')).json();
+    const min = await import('/browser.min.js');
+    const failures = [];
     for (const realm of [window, frame.contentWindow]) {
       const root = new realm.DOMParser().parseFromString(
         '<r><item id="a">luz</item></r>', 'application/xml',
       ).documentElement;
       values.push(resolveDslData(root, '.item.@id'), resolveDslData(root, '.item.text()'));
+      const parse = xml => new realm.DOMParser().parseFromString(xml, 'application/xml').documentElement;
+      const catalog = parse(vectors.xml);
+      const deep = parse('<r>' + '<i>'.repeat(33) + 'x' + '</i>'.repeat(33) + '</r>');
+      const dense = parse('<r><row>' + '<k>x</k>'.repeat(1024) + '</row></r>');
+      const wide = parse('<r>' + '<i/>'.repeat(10000) + '</r>');
+      // O filtro e a projeção devem compartilhar a leitura do mesmo texto.
+      const longText = parse('<r><i>' + '<!--x-->'.repeat(5200) + 'sol</i></r>');
+      const mixed = parse('<r><i>a<!--ignorar--><![CDATA[b]]><k>c</k>d</i>fora</r>');
+      let reads = 0;
+      for (const element of [mixed, mixed.firstChild]) {
+        for (const key of ['nodeType', 'childNodes', 'textContent', 'localName', 'namespaceURI', 'getAttributeNS']) {
+          Object.defineProperty(element, key, { get() { reads++; throw new Error(key); } });
+        }
+      }
+      for (const resolve of [resolveDslData, min.resolveDslData]) {
+        function check(node, path, expected) {
+          const actual = resolve(node, path);
+          if (actual !== expected) failures.push([realm === window ? 'main' : 'frame',
+            resolve === resolveDslData ? 'esm' : 'min', path, expected, actual]);
+        }
+        for (const { path, expected } of vectors.cases) check(catalog, path, expected);
+        for (const path of vectors.invalid) check(catalog, path, null);
+        check(mixed, '.i.text()', 'abcd');
+        check(mixed, '.i', 'abcd');
+        check(mixed, 'count(.i.@id)', '0');
+        check(deep, '.text()', null);
+        check(deep, '.i.text()', 'x');
+        check(wide, 'count(.ausente)', null);
+        check(longText, 'all(.r[?(@.i)]->value)', '[]');
+        check(longText, 'all([?(literal(@.i,"sol"))]->value)', '["sol"]');
+        check(catalog, 'all(..@{https://example.test/ns}id)', '["ns-c"]');
+        check(dense, 'count(.row[?(@.k)]->value)', '1024');
+        check(dense, 'count(.row[?(@.k)]->item)', '1');
+        const extra = dense.firstChild.appendChild(dense.firstChild.firstChild.cloneNode(true));
+        check(dense, 'count(.row[?(@.k)]->value)', null);
+        extra.remove();
+      }
+      if (reads) failures.push(['acessos ao dado', reads]);
     }
+    values.push(failures);
     let calls = 0;
     const fake = {
       nodeType: 1, tagName: 'campo',
@@ -79,6 +123,12 @@ const endpoint = createServer(async (request, response) => {
 const api = await listen(endpoint);
 const site = createServer(async (request, response) => {
   switch (request.url) {
+    case '/xml.json':
+      response.writeHead(200, { 'content-type': 'application/json' }).end(xmlVectors);
+      break;
+    case '/browser.min.js':
+      response.writeHead(200, { 'content-type': 'text/javascript' }).end(minified);
+      break;
     case '/browser.js':
       response.writeHead(200, { 'content-type': 'text/javascript' }).end(bundle);
       break;
@@ -118,11 +168,12 @@ try {
     '--disable-sync', '--no-proxy-server', '--user-data-dir=' + profile, pageOrigin,
   ], { timeout: 25000, windowsHide: true });
   assert.deepEqual(JSON.parse(report), [
-    '404', 'exposto', null, null, null, '204', 'a', 'luz', 'a', 'luz', 'campo', null, 0,
+    '404', 'exposto', null, null, null, '204', 'a', 'luz', 'a', 'luz', [], 'campo', null, 0,
   ]);
   assert.deepEqual(observations.map(([method]) => method), ['HEAD', 'HEAD', 'HEAD', 'HEAD', 'HEAD', 'OPTIONS', 'POST']);
   assert.deepEqual(observations.at(-1), ['POST', '/data', 'fixture', '{"id":7}']);
   console.log('BROWSER_HEAD_CORS_OK');
+  console.log('BROWSER_XML_DOM_OK');
 } finally {
   for (const server of [site, endpoint]) {
     server.closeAllConnections();
