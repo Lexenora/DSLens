@@ -14,7 +14,8 @@
   "type": "module",
   "types": "./dist/typescript/index.d.ts",
   "sideEffects": [
-    "./dist/javascript/plugin.js"
+    "./dist/javascript/plugin.js",
+    "./dist/css/dslens-plugin.css"
   ],
   "engines": {
     "node": ">=20.19.0"
@@ -57,6 +58,7 @@
       "require": "./dist/commonjs/browser.cjs",
       "default": "./dist/javascript/browser.js"
     },
+    "./plugin.css": "./dist/css/dslens-plugin.css",
     "./plugin": {
       "types": "./dist/typescript/plugin.d.ts",
       "import": "./dist/javascript/plugin.js",

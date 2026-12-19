@@ -1,0 +1,49 @@
+/* DSLens | https://github.com/jcempro/DSLens | JeanCarloEM | MPL-2.0 https://mozilla.org/MPL/2.0/ */
+
+:where(span[data-dslens-plugin], span[data-dslens-plugin] > span[data-dslens-result]) {
+  display: inline;
+}
+
+:where(span[data-dslens-plugin]) > span[data-dslens-loader="default"] {
+  --_dslens-gap: clamp(0em, var(--dslens-loader-gap, 0.07em), 0.4ch);
+  --_dslens-size: min(var(--dslens-loader-size, 0.58em), 1ch - var(--_dslens-gap), 0.7lh);
+  display: inline-block;
+  position: relative;
+  vertical-align: var(--dslens-loader-align, baseline);
+  inline-size: calc(var(--_dslens-size) + var(--_dslens-gap));
+  block-size: var(--_dslens-size);
+  overflow: hidden;
+  white-space: nowrap;
+  text-indent: 200%;
+  color: var(--dslens-loader-color, currentColor);
+  opacity: var(--dslens-loader-opacity, 0.75);
+}
+
+:where(span[data-dslens-plugin]) > span[data-dslens-loader="default"]::before {
+  content: "";
+  position: absolute;
+  inset-block-start: 0;
+  inset-inline-end: 0;
+  box-sizing: border-box;
+  inline-size: var(--_dslens-size);
+  block-size: var(--_dslens-size);
+  border: var(--dslens-loader-thickness, 0.1em) solid currentColor;
+  border-inline-end-color: transparent;
+  border-radius: 50%;
+  animation: var(--dslens-loader-animation, dslens-plugin-turn)
+    var(--dslens-loader-speed, 0.85s) var(--dslens-loader-easing, linear) infinite;
+}
+
+:where(span[data-dslens-plugin]) > span[data-dslens-loader="default"]:first-child::before {
+  inset-inline-start: 0;
+}
+
+@keyframes dslens-plugin-turn {
+  to { transform: rotate(1turn); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :where(span[data-dslens-plugin]) > span[data-dslens-loader="default"]::before {
+    animation: none;
+  }
+}

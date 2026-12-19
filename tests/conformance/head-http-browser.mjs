@@ -12,7 +12,9 @@ const bundle = await readFile('package/dslens/dist/javascript/browser.js');
 const minified = await readFile('package/dslens/dist/javascript/browser.min.js');
 const xmlVectors = await readFile('tests/conformance/selectors-v4-xml.json');
 const discovery = await readFile('package/dslens/dist/typescript/provenance/discovery.js');
+const css = await readFile('package/dslens/dist/css/dslens-plugin.css');
 const hostModules = new Map([
+  ['/plugin-layout-check.mjs', await readFile('tests/conformance/plugin-layout-browser.mjs')],
   ['/plugin.js', await readFile('package/dslens/dist/javascript/plugin.js')],
   ['/plugin-esm-check.mjs', await readFile('tests/conformance/plugin-esm-browser.mjs')],
   ['/plugin/lifecycle.js', await readFile('package/dslens/dist/typescript/plugin/lifecycle.js')],
@@ -29,6 +31,7 @@ const observations = [];
 let pageOrigin;
 let report;
 let pendingImage;
+let layoutReady = false;
 
 function listen(server) {
   return new Promise((accept, reject) => {
@@ -135,6 +138,8 @@ async function browserCases(origin) {
     values.push(await verifyLifecycle(frame.contentWindow, resolveParserExpression));
     const { verifyPlugin } = await import('/plugin-esm-check.mjs');
     values.push(await verifyPlugin(frame.contentWindow));
+    const { verifyLayout } = await import('/plugin-layout-check.mjs');
+    values.push(await verifyLayout());
     let calls = 0;
     const fake = {
       nodeType: 1, tagName: 'campo',
@@ -170,6 +175,32 @@ const site = createServer(async (request, response) => {
     return;
   }
   switch (request.url) {
+    case '/layout-before':
+    case '/layout-after': {
+      const after = request.url === '/layout-after';
+      const lines = ['serif', 'monospace'].flatMap(family =>
+        ['ltr', 'rtl'].map(direction =>
+          '<p dir="' + direction + '" style="width:14em;font:700 23px/1.3 ' + family + '">' +
+          'Antes <span data-dslens-plugin data-dslens-expression=\'${"' + pageOrigin + '/controller.json"}.item\'>' +
+          '<span data-dslens-result>&lt;b&gt;texto&lt;/b&gt;</span></span> depois do resultado</p>',
+        ),
+      );
+      response.writeHead(200, { 'content-type': 'text/html; charset=utf-8' }).end(
+        '<!doctype html><meta charset="utf-8">' +
+        (after ? '<link rel="stylesheet" href="/plugin.css">' : '') +
+        '<body>' + lines.join('') +
+        (after ? '<script type="module">import {scan} from "/plugin.js";' +
+          'const report=await scan();if(report.resolved===4)await fetch("/layout-ready",{method:"POST"});</script>' : ''),
+      );
+      break;
+    }
+    case '/layout-ready':
+      if (request.method === 'POST' && request.headers.origin === pageOrigin) layoutReady = true;
+      response.writeHead(204).end();
+      break;
+    case '/plugin.css':
+      response.writeHead(200, { 'content-type': 'text/css' }).end(css);
+      break;
     case '/discovery.js':
       response.writeHead(200, { 'content-type': 'text/javascript' }).end(discovery);
       break;
@@ -225,7 +256,7 @@ try {
     { state: 'discovered-unvalidated', code: 'TRUST_ANCHOR_REQUIRED' },
     { state: 'unavailable', code: 'CANCELLED' },
     [['https://example.invalid/history', 'omit', 'error', 'no-store']],
-    'HOSTS_OK', 'RENDERING_OK', 'CONTROLLER_OK', 'LIFECYCLE_OK', 'ESM_OK', 'campo', null, 0,
+    'HOSTS_OK', 'RENDERING_OK', 'CONTROLLER_OK', 'LIFECYCLE_OK', 'ESM_OK', 'LAYOUT_OK', 'campo', null, 0,
   ]);
   assert.deepEqual(observations.map(([method]) => method), ['HEAD', 'HEAD', 'HEAD', 'HEAD', 'HEAD', 'OPTIONS', 'POST']);
   assert.deepEqual(observations.at(-1), ['POST', '/data', 'fixture', '{"id":7}']);
@@ -237,6 +268,25 @@ try {
   console.log('BROWSER_PLUGIN_CONTROLLER_OK');
   console.log('BROWSER_PLUGIN_LIFECYCLE_OK');
   console.log('BROWSER_PLUGIN_ESM_OK');
+  console.log('BROWSER_PLUGIN_LAYOUT_OK');
+  const captures = [];
+  for (const state of ['before', 'after']) {
+    const png = join(profile, state + '.png');
+    await promisify(execFile)(browser, [
+      '--headless', '--disable-extensions', '--disable-background-networking', '--no-first-run',
+      '--disable-sync', '--no-proxy-server', '--user-data-dir=' + profile,
+      '--window-size=740,520', '--force-device-scale-factor=1', '--virtual-time-budget=3000',
+      '--screenshot=' + png, pageOrigin + '/layout-' + state,
+    ], { timeout: 25000, windowsHide: true });
+    const data = await readFile(png);
+    assert.equal(data.subarray(0, 8).toString('hex'), '89504e470d0a1a0a');
+    assert.equal(data.readUInt32BE(16), 740);
+    assert.equal(data.readUInt32BE(20), 520);
+    captures.push(data);
+  }
+  assert.ok(layoutReady, 'o plugin deve resolver os quatro resultados antes da captura');
+  assert.ok(captures[0].equals(captures[1]), 'a renderização alterou os pixels para texto idêntico');
+  console.log('BROWSER_PLUGIN_SCREENSHOTS_OK');
 } finally {
   for (const server of [site, endpoint]) {
     server.closeAllConnections();

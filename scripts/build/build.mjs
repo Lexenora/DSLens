@@ -19,6 +19,8 @@ const banner =
 await rm('package/dslens/dist', { recursive: true, force: true });
 await mkdir('package/dslens/dist/javascript', { recursive: true });
 await mkdir('package/dslens/dist/commonjs', { recursive: true });
+await mkdir('package/dslens/dist/css', { recursive: true });
+await cp('src/ts/plugin/dslens-plugin.css', 'package/dslens/dist/css/dslens-plugin.css');
 const ecmascript = await prepareEcmascriptBuild();
 execFileSync(
   process.execPath,
@@ -149,7 +151,7 @@ const publicPackage = {
   main: 'README.md',
   type: 'module',
   types: './dist/typescript/index.d.ts',
-  sideEffects: ['./dist/javascript/plugin.js'],
+  sideEffects: ['./dist/javascript/plugin.js', './dist/css/dslens-plugin.css'],
   engines: rootPackage.engines,
   keywords: rootPackage.keywords,
   files: ['dist', 'src', 'README.md', 'LICENSE'],
@@ -173,6 +175,7 @@ const publicPackage = {
       default: './dist/javascript/index.js',
     },
     './browser': runtimeExport('browser'),
+    './plugin.css': './dist/css/dslens-plugin.css',
     './plugin': {
       types: './dist/typescript/plugin.d.ts',
       import: './dist/javascript/plugin.js',

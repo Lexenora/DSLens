@@ -20,14 +20,20 @@ const entries = ['.', './browser', './worker', './server',
   ...components.flatMap(id => ['./components/' + id, './browser/components/' + id])];
 const json = ['./manifest', './manifests/components', './build-target',
   ...components.map(id => './manifests/components/' + id)];
-assert.deepEqual(Object.keys(manifest.exports).sort(), [...entries, ...json, './plugin', './typescript'].sort());
+assert.deepEqual(Object.keys(manifest.exports).sort(), [...entries, ...json, './plugin', './plugin.css', './typescript'].sort());
 const specifier = key => name + key.slice(1);
 const target = path => resolve(root, path);
 const types = [];
 const pluginSpec = name + '/plugin';
 const pluginPath = target('./dist/javascript/plugin.js');
 assert.equal(fileURLToPath(import.meta.resolve(pluginSpec)), pluginPath);
-assert.deepEqual(manifest.sideEffects, ['./dist/javascript/plugin.js']);
+const css = './dist/css/dslens-plugin.css';
+assert.deepEqual(manifest.sideEffects, ['./dist/javascript/plugin.js', css]);
+assert.equal(fileURLToPath(import.meta.resolve(name + '/plugin.css')), target(css));
+const sheet = await readFile(target(css), 'utf8');
+assert.equal(sheet, await readFile(target('./src/plugin/dslens-plugin.css'), 'utf8'));
+assert.match(sheet, /prefers-reduced-motion:\s*reduce/u);
+assert.doesNotMatch(sheet, /@import|url\s*\(|\dpx/iu);
 assert.equal(manifest.exports['./plugin'].types, './dist/typescript/plugin.d.ts');
 const saved = Object.getOwnPropertyDescriptor(globalThis, 'DSLens');
 const plugin = await import(pluginSpec);
