@@ -65,6 +65,7 @@ try {
   }));
   run('runner-progress', process.execPath, ['tests/conformance/progress.mjs']);
   run('workflow-syntax', process.execPath, ['tests/conformance/workflows.mjs']);
+  run('tests-dispatch', process.execPath, ['tests/conformance/tests-dispatch.mjs']);
   run('typecheck', process.execPath, ['scripts/build/typecheck.mjs']);
   run('build', process.execPath, ['scripts/build/build.mjs']);
   run('browser-validation-server', process.execPath, ['tests/conformance/browser-validation.mjs']);
