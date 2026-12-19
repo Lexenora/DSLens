@@ -5,6 +5,7 @@ import json
 import os
 import subprocess
 import sys
+import sysconfig
 from pathlib import Path
 
 ROOT = Path.cwd().resolve()
@@ -15,21 +16,28 @@ from rust_native import inspect_artifact
 
 
 def msvc():
-    """Localiza o SDK x64 instalado sem persistir alterações de ambiente."""
+    """Localiza o SDK nativo instalado sem persistir alterações de ambiente."""
+    arch = {"win-amd64": "x64", "win-arm64": "arm64"}[sysconfig.get_platform()]
+    arm = arch == "arm64"
+    component = "ARM64" if arm else "x86.x64"
     finder = Path(os.environ["ProgramFiles(x86)"]) / "Microsoft Visual Studio/Installer/vswhere.exe"
     location = subprocess.check_output([finder, "-latest", "-products", "*", "-requires",
-                                        "Microsoft.VisualStudio.Component.VC.Tools.x86.x64",
+                                        "Microsoft.VisualStudio.Component.VC.Tools." + component,
                                         "-property", "installationPath", "-utf8"], timeout=15)
-    setup = Path(location.decode("utf8").strip()) / "VC/Auxiliary/Build/vcvars64.bat"
+    base = Path(location.decode("utf8").strip())
+    setup = base / ("Common7/Tools/VsDevCmd.bat" if arm else "VC/Auxiliary/Build/vcvars64.bat")
+    init = ("call VsDevCmd.bat -no_logo -arch=arm64 -host_arch=arm64" if arm
+            else "call vcvars64.bat")
     assert setup.is_absolute() and setup.is_file() and not any(c in str(setup) for c in '&|%!"')
     raw = subprocess.check_output([os.environ["ComSpec"], "/d", "/u", "/c",
-                                   "call vcvars64.bat >nul && set"], cwd=setup.parent, timeout=40)
+                                   init + " >nul && set"], cwd=setup.parent, timeout=40)
     env = dict(os.environ)
     for line in raw.decode("utf-16-le").splitlines():
         key, sep, value = line.partition("=")
         if sep and key:
             env[key.upper()] = value
-    compiler = Path(env["VCTOOLSINSTALLDIR"]) / "bin/Hostx64/x64/cl.exe"
+    assert env["VSCMD_ARG_TGT_ARCH"].lower() == arch
+    compiler = Path(env["VCTOOLSINSTALLDIR"]) / "bin" / ("Host" + arch) / arch / "cl.exe"
     assert compiler.is_absolute() and compiler.is_file()
     print("MSVC", env["VCTOOLSVERSION"], "SDK", env["WINDOWSSDKVERSION"])
     return compiler, env
@@ -61,6 +69,7 @@ def main():
             command = [cc, "-std=" + standard, "-Wall", "-Wextra", "-Werror", "-pthread",
                        "-I", INCLUDE, source, library, "-Wl,-rpath," + str(folder), "-o", exe]
         subprocess.run(command, cwd=folder, env=env, timeout=90, check=True)
+        inspect_artifact(exe, False)
         subprocess.run([exe], cwd=folder, timeout=30, check=True)
     assert inspect_artifact(library, True) == identity
     print(json.dumps(dict(stage="rust-clients", library=identity, abi=1, c11=100, cpp17=400)))

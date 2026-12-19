@@ -39,6 +39,7 @@ def compile_client(folder, destination, ext, standard, env, compiler):
         command = [cc, "-std=" + standard, "-Wall", "-Wextra", "-Werror", "-pthread",
                    "-I", INCLUDE, source, folder / "libdslens_process.a", *libraries, "-o", exe]
     subprocess.run(command, cwd=destination, env=env, timeout=90, check=True)
+    inspect_artifact(exe, False)
     return exe
 
 

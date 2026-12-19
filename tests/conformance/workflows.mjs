@@ -42,17 +42,25 @@ assert.equal(pages.permissions?.contents, 'read');
 
 // A prova nativa deve consumir os dois binários do mesmo build em cada sistema.
 const rust = tests.jobs.rust;
-assert.deepEqual(rust.strategy.matrix.os, ['ubuntu-latest', 'windows-latest', 'macos-latest']);
+assert.deepEqual(rust.strategy.matrix, { include: [
+  { os: 'ubuntu-latest', target: 'x86_64-unknown-linux-gnu' },
+  { os: 'windows-latest', target: 'x86_64-pc-windows-msvc' },
+  { os: 'macos-latest', target: 'aarch64-apple-darwin' },
+  { os: 'ubuntu-24.04-arm', target: 'aarch64-unknown-linux-gnu' },
+  { os: 'macos-26-intel', target: 'x86_64-apple-darwin' },
+  { os: 'windows-11-arm', target: 'aarch64-pc-windows-msvc' },
+] });
 assert.equal(rust['runs-on'], '${{ matrix.os }}');
 assert.equal(rust.env.CARGO_TARGET_DIR, '${{ github.workspace }}/.runtime/rust-ci');
 assert.equal(rust.env.npm_config_cache, '${{ github.workspace }}/.runtime/rust-npm-cache');
-assert.match(rust.env.RUSTUP_TOOLCHAIN, /^\d+\.\d+\.\d+$/u);
+assert.equal(rust.env.DSLENS_EXPECTED_TARGET, '${{ matrix.target }}');
+assert.equal(rust.env.RUSTUP_TOOLCHAIN, '1.100.1-${{ matrix.target }}');
 assert.equal(tests.permissions.contents, 'read');
 for (const scope of [rust, ...rust.steps]) {
   assert.ok(!scope.if && !scope['continue-on-error'], 'verificação nativa opcional');
 }
 assert.deepEqual(rust.steps.map(s => s.run).filter(Boolean), [
-  `rustup toolchain install ${rust.env.RUSTUP_TOOLCHAIN} --profile minimal`,
+  'rustup toolchain install ${{ env.RUSTUP_TOOLCHAIN }} --profile minimal',
   'rustc -vV',
   'cargo test --locked --manifest-path src/rust/Cargo.toml',
   'cargo test --locked --features http --manifest-path src/rust/Cargo.toml',

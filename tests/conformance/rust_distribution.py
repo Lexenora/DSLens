@@ -3,9 +3,11 @@
 
 import json
 import os
+import platform
 import shutil
 import subprocess
 import sys
+import sysconfig
 import tempfile
 import zipfile
 from pathlib import Path
@@ -20,6 +22,18 @@ from rust_native import VERSION, inspect_artifact
 TESTS = ("rust_native.py", "rust_python.py", "rust_node.mjs", "rust_clients.py", "rust_process.py")
 
 
+def require_native(host, expected, machine, node_arch, system, python_platform):
+    """Recusa um runner, interpretador ou compilador de outro alvo."""
+    arch = {"amd64": "x86_64", "arm64": "aarch64"}.get(machine.lower(), machine.lower())
+    platforms = {"linux": "unknown-linux-gnu", "darwin": "apple-darwin", "win32": "pc-windows-msvc"}
+    if (arch not in ("x86_64", "aarch64") or system not in platforms or
+            host != f"{arch}-{platforms[system]}" or host != expected or
+            node_arch != {"x86_64": "x64", "aarch64": "arm64"}[arch]):
+        raise ValueError("Alvo nativo incompatível")
+    if system == "win32" and python_platform != {"x64": "win-amd64", "arm64": "win-arm64"}[node_arch]:
+        raise ValueError("Python para arquitetura Windows incompatível")
+
+
 def identity():
     """Obtém o host da toolchain que a matriz usa e registra o ambiente de build."""
     info = subprocess.check_output(["rustc", "-vV"], text=True, timeout=15)
@@ -27,6 +41,14 @@ def identity():
     host = fields["host"]
     assert fields["release"] == "1.100.1"
     assert not os.environ.get("CARGO_BUILD_TARGET") or os.environ["CARGO_BUILD_TARGET"] == host
+    node = subprocess.check_output(["node", "-p", "process.arch"], text=True, timeout=15).strip()
+    expected = os.environ.get("DSLENS_EXPECTED_TARGET", host)
+    machine, python = platform.machine(), sysconfig.get_platform()
+    require_native(host, expected, machine, node, sys.platform, python)
+    rejection(lambda: require_native(host, "other", machine, node, sys.platform, python))
+    rejection(lambda: require_native(host, expected, machine, "ia32", sys.platform, python))
+    print(json.dumps(dict(stage="rust-host", target=host, machine=machine, node=node, python=python)),
+          flush=True)
     print(info, flush=True)
     subprocess.run(["cargo", "-V"], check=True, timeout=15)
     if sys.platform == "darwin":

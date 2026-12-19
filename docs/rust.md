@@ -115,18 +115,20 @@ Em Python e Node, fornecer biblioteca e CLI na mesma configuração permite uma 
 
 ## Matriz experimental em 19 de dezembro de 2026
 
-Base `4766932`, versão de trabalho 0.0.1, ABI 1. A [execução 50479991276](https://github.com/Lexenora/DSLens/actions/runs/50479991276) registra compilador, perfil, hashes dos lockfiles, tamanhos e SHA-256 dos ativos nas instalações concluídas. “Verificado” significa que a CLI, a biblioteca e os clientes rodaram naquele ambiente. A homologação por download de uma release de teste continua pendente.
+Base `fe4c635`, versão de trabalho 0.0.1, ABI 1. A [execução 50480929514](https://github.com/Lexenora/DSLens/actions/runs/50480929514) registra compilador, perfil, hashes dos lockfiles, tamanhos e SHA-256 dos ativos nas instalações concluídas. “Verificado” significa que a CLI, a biblioteca e os clientes rodaram naquele ambiente. A homologação por download de uma release de teste continua pendente.
 
 | Alvo Rust | CLI e biblioteca instaladas | Evidência e limite |
 |---|---|---|
-| `x86_64-pc-windows-msvc` | `dslens-cli.exe` e `dslens.dll` (PE64) | Verificado localmente com MSVC 14.29.30133 e SDK 10.0.19041.0. No [Windows da CI](https://github.com/Lexenora/DSLens/actions/runs/50479991276/job/155759759923) com MSVC 14.52.37025 e SDK 10.0.26100.0, o perfil debug passou e a instalação otimizada parou por falta do Koffi no cache offline |
-| `x86_64-unknown-linux-gnu` | `dslens-cli` e `libdslens.so` (ELF64) | Verificado em [Ubuntu 26.04](https://github.com/Lexenora/DSLens/actions/runs/50479991276/job/155759759754), GCC 15.2.0 e GNU ld 2.46 |
-| `aarch64-apple-darwin` | `dslens-cli` e `libdslens.dylib` (Mach-O 64) | Verificado em [macOS 26 ARM64](https://github.com/Lexenora/DSLens/actions/runs/50479991276/job/155759759902), Apple Clang 21.0.0 e SDK 26.5 |
-| `aarch64-pc-windows-msvc` | `.exe` e `.dll` | Candidato. Requer runner ARM64, SDK e ajuste da descoberta de MSVC, hoje x64 |
-| `aarch64-unknown-linux-gnu` | CLI sem extensão e `.so` | Candidato. Requer runner ARM64 com glibc e linker nativo |
-| `x86_64-apple-darwin` | CLI sem extensão e `.dylib` | Candidato. Requer runner e SDK Apple compatíveis |
+| `x86_64-pc-windows-msvc` | `dslens-cli.exe` e `dslens.dll` (PE64) | Verificado localmente com MSVC 14.29.30133 e SDK 10.0.19041.0. Verificado também no [Windows da CI](https://github.com/Lexenora/DSLens/actions/runs/50480929514/job/155762620539) com MSVC 14.52.37025 e SDK 10.0.26100.0 após compartilhar o cache npm entre as instalações |
+| `x86_64-unknown-linux-gnu` | `dslens-cli` e `libdslens.so` (ELF64) | Verificado em [Ubuntu 26.04](https://github.com/Lexenora/DSLens/actions/runs/50480929514/job/155762620274), GCC 15.2.0 e GNU ld 2.46 |
+| `aarch64-apple-darwin` | `dslens-cli` e `libdslens.dylib` (Mach-O 64) | Verificado em [macOS 26 ARM64](https://github.com/Lexenora/DSLens/actions/runs/50480929514/job/155762620731), Apple Clang 21.0.0 e SDK 26.5 |
+| `aarch64-pc-windows-msvc` | `.exe` e `.dll` | Candidato. Validar MSVC, SDK e clientes nativos em `windows-11-arm` |
+| `aarch64-unknown-linux-gnu` | CLI sem extensão e `.so` | Candidato. Validar glibc, linker e clientes nativos em `ubuntu-24.04-arm` |
+| `x86_64-apple-darwin` | CLI sem extensão e `.dylib` | Candidato. Validar SDK Apple e clientes nativos em `macos-26-intel` |
 | `i686-pc-windows-msvc`, `i686-unknown-linux-gnu`, `armv7-unknown-linux-gnueabihf` | Sem ativos | Incompatíveis com as verificações atuais de formato e ponteiros de 64 bits |
 | Android | Sem ativos | Indisponível nesta rodada. Ainda faltam um consumidor concreto, NDK, API mínima, formato de entrega e ensaio em dispositivo ou emulador |
+
+A matriz associa cada [runner do GitHub](https://docs.github.com/en/actions/reference/runners/github-hosted-runners) ao alvo Rust esperado. A qualificação confere sistema, arquitetura, toolchain e clientes antes de aceitar os ativos. A inclusão de uma linha na CI permite testá-la. O resultado de cada execução determina seu estado.
 
 Na montagem temporária, o prefixo é `dslens-<versão>-<arquitetura>-<sistema>`. Normalize x64 e amd64 como `x86_64` e ARM64 como `aarch64`. Os sistemas são `windows`, `linux` e `macos`. A CLI Unix não recebe extensão. Exemplo de par Linux da versão de trabalho — `dslens-0.0.1-x86_64-linux` e `dslens-0.0.1-x86_64-linux.so`. O relatório JSON associa cada ativo ao nome de instalação. O sufixo `-process` identifica o adaptador estático. O cabeçalho e o ZIP de bindings são separados dos binários.
 
