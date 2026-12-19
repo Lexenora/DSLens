@@ -50,8 +50,23 @@ assert.doesNotMatch(panel, /innerHTML|outerHTML|insertAdjacentHTML|dangerouslySe
 const moduleBytes = await readFile(site + 'assets/demo-core.js');
 const { DSLENS_DEMO_EXAMPLES: examples } = await import('data:text/javascript;base64,' + moduleBytes.toString('base64'));
 for (const example of examples) {
-  assert.equal(html.split('href="#' + example.id + '"').length, 2);
-  if (example.classification === 'live') continue;
+  if (example.format === 'json') {
+    const live = example.classification === 'live';
+    const path = live ? 'demos/github.html' : 'demos/json.html';
+    const link = './' + path + (live ? '' : '#ativos');
+    assert.ok(html.includes('id="' + example.id + '" href="' + link + '"'));
+    const page = await read(path);
+    assert.deepEqual([...page.matchAll(/<script[^>]*src="([^"]+)"/gu)].map(match => match[1]), [
+      '../assets/plugin/dslens.browser.min.js', '../assets/plugin/dslens-plugin.browser.min.js', '../assets/query.js',
+    ]);
+    if (live) {
+      assert.ok(page.includes('id="source" href="https://api.github.com/repos/Lexenora/DSLens"'));
+      assert.ok(page.includes('connect-src https://api.github.com;') && page.includes('content="no-referrer"'));
+      assert.ok(!html.includes('api.github.com'));
+      continue;
+    }
+    assert.ok(query.includes(example.command) && page.includes("connect-src 'self';"));
+  } else assert.equal(html.split('href="#' + example.id + '"').length, 2);
   assert.match(example.sourceUrl, /^\.\/fixtures\/[\w-]+\.(?:xml|json|yaml)$/u);
   const bytes = await read(example.sourceUrl);
   assert.ok(bytes.trim());

@@ -5,7 +5,7 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <meta http-equiv="Content-Security-Policy"
-      content="default-src 'self'; connect-src 'self' https://api.github.com; script-src 'self'; style-src 'self'; img-src 'self' data:; base-uri 'none'; form-action 'none'" />
+      content="default-src 'self'; connect-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; base-uri 'none'; form-action 'none'" />
     <title>DSLens · Seletores para dados estruturados</title>
     <meta name="description" content="DSLens para JSON e XML. Instalação, exemplos e documentação." />
     <link rel="stylesheet" href="./assets/site.css" />
@@ -35,13 +35,13 @@
       </section>
       <section id="demo" aria-labelledby="examples-title">
         <h2 id="examples-title">Demos</h2>
-        <p>Só o exemplo do GitHub acessa um serviço externo.</p>
+        <p>Só a consulta ao GitHub usa a internet.</p>
         <p><a href="./demos/json.html">Consultar JSON com o plugin</a></p>
         <nav id="examples" aria-label="Exemplos">
-          <a href="#offline-users-json">Usuários ativos em JSON</a>
+          <a id="offline-users-json" href="./demos/json.html#ativos">Usuários ativos em JSON</a>
           <a href="#offline-xml-dom">Título em XML</a>
           <a href="#yaml-documental">Limites do YAML</a>
-          <a href="#github-license-live">Licença no GitHub ↗</a>
+          <a id="github-license-live" href="./demos/github.html">Licença no GitHub ↗</a>
         </nav>
         <article id="panel" aria-label="Exemplo selecionado" aria-live="polite" tabindex="-1">
           <p>Escolha um exemplo para começar.</p>

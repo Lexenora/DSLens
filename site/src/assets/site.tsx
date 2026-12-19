@@ -22,7 +22,7 @@ function element(tag: keyof element.JSX.IntrinsicElements, props: { href: string
 /** A Home só insere o fragmento se a seleção ainda estiver ativa. */
 export async function render(id: string): Promise<DocumentFragment> {
   const example = DSLENS_DEMO_EXAMPLES.find(item => item.id === id);
-  if (!example) throw Error('DEMO_AUSENTE');
+  if (!example || example.format === 'json') throw Error('DEMO_AUSENTE');
   const result = await runDslensDemoExample(example, api);
   const content = document.createDocumentFragment();
   content.append(

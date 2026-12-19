@@ -11,7 +11,7 @@ const files = new Map();
 const types = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript',
   '.css': 'text/css', '.svg': 'image/svg+xml', '.json': 'application/json' };
 for (const file of ['index.html', 'assets/home.js', 'assets/site.js', 'assets/demo-core.js',
-  'demos/json.html', 'assets/query.js', 'assets/query.css',
+  'demos/github.html', 'demos/json.html', 'assets/query.js', 'assets/query.css',
   'assets/plugin/dslens.browser.min.js', 'assets/plugin/dslens-plugin.browser.min.js',
   'assets/plugin/dslens-plugin.css', 'assets/dslens.browser.min.js', 'assets/site.css', 'assets/signal.svg', 'fixtures/users.json'])
   files.set('/DSLens/' + file, await readFile('site/dist/' + file));
@@ -49,7 +49,7 @@ async function exercise() {
   }
   const initial = frame.contentWindow.performance.getEntriesByType('resource');
   check(!initial.some(r => /\/(?:site|demo-core|dslens.browser.min)\.js|api\.github/u.test(r.name)), 'carga inicial');
-  const select = () => find('[href="#offline-users-json"]').click();
+  const select = () => find('[href="#offline-xml-dom"]').click();
   select();
   await wait(() => find('#panel a')?.textContent === 'Recarregar a página', 'falha');
   check(page().activeElement === find('#panel') && !find('#panel').hasAttribute('aria-busy'), 'foco');
@@ -58,13 +58,12 @@ async function exercise() {
   await recovered;
   await wait(() => !!find('#panel pre:last-of-type code'), 'recuperação');
   const result = () => JSON.parse(find('#panel pre:last-of-type code').textContent);
-  check(result().result === '["Ana","Carla"]', 'dados');
-  check(find('#panel a').pathname === '/DSLens/fixtures/users.json', 'fonte');
+  check(result().id === 'offline-xml-dom' && result().result === 'Ana', 'XML recuperado');
   find('[href="#yaml-documental"]').click();
   await wait(() => find('#panel pre:last-of-type code') && result().id === 'yaml-documental', 'YAML');
   check(result().status === 'source-incompatible' && result().result === null, 'limite YAML');
   check(find('#panel a').pathname === '/DSLens/fixtures/users.yaml', 'fonte YAML');
-  find('[href="#offline-users-json"]').click();
+  find('[href="#yaml-documental"]').click();
   find('[href="#offline-xml-dom"]').click();
   await wait(() => !!find('#panel pre:last-of-type code'), 'troca');
   check(result().id === 'offline-xml-dom' && result().result === 'Ana', 'última seleção');
@@ -116,6 +115,46 @@ async function exercise() {
   await fetch('/release');
   await pause();
   check(output() === 'Carla' && !find('#output').hasAttribute('aria-busy'), 'resultado vigente');
+  const navigate = async path => {
+    const before = page();
+    frame.src = '/DSLens/' + path;
+    const destination = path === 'index.html#offline-users-json' ? 'demos/json.html#ativos'
+      : path === 'index.html#github-license-live' ? 'demos/github.html' : path;
+    await wait(() => page() !== before && page()?.readyState === 'complete' &&
+      page().location.pathname + page().location.hash === '/DSLens/' + destination, path);
+  };
+  const follow = async selector => {
+    const loaded = new Promise(resolve => frame.addEventListener('load', resolve, { once: true }));
+    find(selector).click();
+    await loaded;
+  };
+  const active = async () => {
+    await wait(() => find('#status') && done(), 'ativos');
+    check(output() === '["Ana","Carla"]' && find('#source').pathname === '/DSLens/fixtures/users.json', 'ativos locais');
+    check(find('#selector').value === 'all(.users[?(@.active = true)].name)', 'seletor de ativos');
+  };
+  await navigate('index.html');
+  await follow('#offline-users-json');
+  await active();
+  await navigate('index.html#offline-users-json');
+  await active();
+  await navigate('index.html');
+  await follow('#github-license-live');
+  const external = () => frame.contentWindow.performance.getEntriesByType('resource')
+    .filter(entry => entry.name.startsWith('https://api.github.com/'));
+  check(page().location.pathname === '/DSLens/demos/github.html' &&
+    find('#selector').value === '.license.spdx_id' && !external().length && !output(), 'GitHub sob demanda');
+  // O perfil bloqueia a rede externa. A falta da fonte precisa produzir um diagnóstico.
+  submit();
+  await wait(() => output() === 'DSLENS_PLUGIN_RESOLVE_RESOLUTION_FAILED', 'GitHub indisponível');
+  check(external().length === 1 && external()[0].name === find('#source').href, 'fonte GitHub');
+  await navigate('index.html#github-license-live');
+  await wait(() => find('#source') && state('Aguardando consulta.'), 'link antigo GitHub');
+  check(!external().length && !output(), 'link antigo sem acesso externo');
+  await navigate('index.html');
+  await navigate('demos/github.html#ativos');
+  await wait(() => find('#selector')?.value === '.license.spdx_id', 'fragmento ignorado');
+  check(!external().length && !output() && state('Aguardando consulta.'), 'fragmento sem acesso externo');
   return 'HOME_BROWSER_OK';
 }
 
@@ -168,7 +207,7 @@ try {
   ], { timeout: 30000, windowsHide: true });
   assert.equal(report, 'HOME_BROWSER_OK');
   assert.equal(requests, 2);
-  assert.equal(reads, 3);
+  assert.equal(reads, 5);
   console.log(report);
 } finally {
   server.closeAllConnections();

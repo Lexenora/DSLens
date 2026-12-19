@@ -70,6 +70,7 @@ async function publishVerify() {
     'site/dist/index.html',
     'site/dist/docs/index.html',
     'site/dist/docs/history.json',
+    'site/dist/demos/github.html',
     'site/dist/demos/json.html',
     'site/dist/assets/query.js',
     'site/dist/assets/query.css',

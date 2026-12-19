@@ -38,13 +38,15 @@ async function openExample(link: HTMLAnchorElement, selected: boolean) {
 }
 
 function fromHash() {
-  const link = links.find(item => item.hash === location.hash);
+  const link = links.find(item => (item.id ? '#' + item.id : item.hash) === location.hash);
   if (!link) return;
+  if (link.id) return location.replace(link.href);
   document.getElementById('demo')?.scrollIntoView();
-  if (link.hash !== '#github-license-live') void openExample(link, false);
+  void openExample(link, false);
 }
 
 for (const link of links) {
+  if (link.id) continue;
   link.addEventListener('click', event => {
     if (event.button || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
     event.preventDefault();

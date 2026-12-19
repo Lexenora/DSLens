@@ -22,7 +22,7 @@ const root = await mkdtemp(join(cache, 'site-integrity-'));
 try {
   await cp('site/dist', root, { recursive: true });
   for (const name of ['index.html', 'assets/home.js', 'assets/site.js', 'fixtures/users.json',
-    'demos/json.html', 'assets/query.js', 'assets/query.css',
+    'demos/github.html', 'demos/json.html', 'assets/query.js', 'assets/query.css',
     'assets/plugin/dslens.browser.min.js', 'assets/plugin/dslens-plugin.browser.min.js',
     'assets/plugin/dslens-plugin.css', 'assets/dslens.browser.min.js', 'assets/demo-core.js',
     'assets/portal.css', 'manifests/plugin.json', 'docs/history.json', 'docs/index.html',
