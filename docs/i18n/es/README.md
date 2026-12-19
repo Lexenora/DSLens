@@ -499,4 +499,4 @@ La salida en terminal local es compacta, legible y con colores cuando se admiten
 
 ## Licencia y autoría
 
-Licencia [Mozilla Public License 2.0](../../../LICENSE). El autor principal es [JeanCarloEM](https://jeancarloem.com). Consulta el repositorio [jcempro/DSLens](https://github.com/jcempro/DSLens).
+Licencia [Mozilla Public License 2.0](../../../LICENSE). El autor principal es [JeanCarloEM](https://jeancarloem.com). Consulta el repositorio [Lexenora/DSLens](https://github.com/Lexenora/DSLens).

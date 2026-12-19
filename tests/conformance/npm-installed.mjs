@@ -16,6 +16,14 @@ const manifest = JSON.parse(await readFile(resolve(root, 'package.json'), 'utf8'
 const [version, condition] = process.argv.slice(2);
 assert.equal(manifest.name, name);
 assert.equal(manifest.version, version);
+const repository = 'https://github.com/Lexenora/DSLens';
+assert.deepEqual(manifest.repository, { type: 'git', url: 'git+' + repository + '.git' });
+assert.equal(manifest.bugs, repository + '/issues');
+assert.equal(manifest.homepage, repository + '#readme');
+for (const path of ['README.md', 'docs/i18n/en-US/README.md', 'docs/i18n/es/README.md']) {
+  const readme = await readFile(resolve(root, path), 'utf8');
+  assert.ok(readme.includes('[Lexenora/DSLens](' + repository + ')'), path);
+}
 const components = ['detect', 'resolve-data', 'resolve-source'];
 const entries = ['.', './browser', './worker', './server',
   ...components.flatMap(id => ['./components/' + id, './browser/components/' + id])];

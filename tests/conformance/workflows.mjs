@@ -38,7 +38,16 @@ assert.deepEqual(tests.jobs.test.strategy.matrix, { node: ['20.19.0', '22'], pyt
 assert.ok(tests.on.push?.['paths-ignore']?.includes('**/*.md'),
   'documentação Markdown isolada não deve disparar a CI');
 const readme = await readFile('README.md', 'utf8');
-const workflowUrl = 'https://github.com/Lexenora/DSLens/actions/workflows/tests.yml';
+const repository = 'https://github.com/Lexenora/DSLens';
+assert.deepEqual(pkg.repository, { type: 'git', url: 'git+' + repository + '.git' });
+assert.equal(pkg.bugs, repository + '/issues');
+assert.equal(pkg.homepage, repository + '#readme');
+const lock = JSON.parse(await readFile('package-lock.json', 'utf8'));
+for (const entry of [lock, lock.packages['']]) {
+  assert.equal(entry.name, pkg.name);
+  assert.equal(entry.version, pkg.version);
+}
+const workflowUrl = repository + '/actions/workflows/tests.yml';
 assert.ok(readme.includes('[![Tests em dev](' + workflowUrl + '/badge.svg?branch=dev)](' +
   workflowUrl + '?query=branch%3Adev)'), 'indicador da branch dev ausente ou divergente');
 const job = tests.jobs.test;

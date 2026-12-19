@@ -499,4 +499,4 @@ Local terminal output is compact, readable and colored when supported. CI disabl
 
 ## License and authorship
 
-[Mozilla Public License 2.0](../../../LICENSE). The primary author is [JeanCarloEM](https://jeancarloem.com). See the [jcempro/DSLens](https://github.com/jcempro/DSLens) repository.
+[Mozilla Public License 2.0](../../../LICENSE). The primary author is [JeanCarloEM](https://jeancarloem.com). See the [Lexenora/DSLens](https://github.com/Lexenora/DSLens) repository.

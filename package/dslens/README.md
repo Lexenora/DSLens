@@ -499,4 +499,4 @@ Em terminal local, a saída é compacta, colorida quando suportada e legível po
 
 ## Licença e autoria
 
-Licenciado sob [Mozilla Public License 2.0](LICENSE). Autor primário: [JeanCarloEM](https://jeancarloem.com). Repositório: [jcempro/DSLens](https://github.com/jcempro/DSLens).
+Licenciado sob [Mozilla Public License 2.0](LICENSE). Autor primário: [JeanCarloEM](https://jeancarloem.com). Repositório: [Lexenora/DSLens](https://github.com/Lexenora/DSLens).
