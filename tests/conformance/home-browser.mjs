@@ -276,7 +276,7 @@ async function exercise() {
       .map((name, i) => ({ name, number: i + 1, status: 'completed', conclusion: 'success' })),
   };
   const mock = () => {
-    const answers = [{ workflow_runs: [sampleRun] }, { jobs: [sampleJob], total_count: 1 }];
+    const answers = [find('#run').value ? sampleRun : { workflow_runs: [sampleRun] }, { jobs: [sampleJob], total_count: 1 }];
     frame.contentWindow.fetch = async () => Response.json(answers.shift());
   };
   mock();
@@ -284,14 +284,23 @@ async function exercise() {
   await wait(() => message().includes('1 de 10'), 'perfis parciais');
   check(message().includes('sucesso global não confirmado') && page().querySelectorAll('li').length === 10 &&
     find('#context').textContent.includes(sampleRun.head_sha), 'tentativa parcial');
-  find('summary').click();
-  check(find('details pre').textContent.includes('<img src=x>') && !find('img') &&
-    find('details a').href === 'https://github.com/Lexenora/DSLens/actions/runs/12345/job/123', 'etapas como texto');
+  check(find('#run').value === '12345' && find('#attempt').value === '2', 'fixar tentativa');
+  find('li summary').click();
+  check(find('li details pre').textContent.includes('<img src=x>') && !find('img') &&
+    find('li details a').href === 'https://github.com/Lexenora/DSLens/actions/runs/12345/job/123', 'etapas como texto');
   for (const width of [320, 390, 1280]) {
     frame.width = width;
     await pause();
     check(page().documentElement.scrollWidth === page().documentElement.clientWidth, 'matriz ' + width);
   }
+  const summary = find('li summary');
+  summary.focus();
+  mock();
+  read();
+  check(find('ol').getAttribute('aria-busy') === 'true', 'atualização sinalizada');
+  await wait(() => message().includes('1 de 10'), 'atualização do perfil');
+  check(find('li details').open && page().activeElement === summary &&
+    !find('ol').hasAttribute('aria-busy'), 'preservar detalhes e foco');
   frame.contentWindow.fetch = async () => new Response('private', { status: 429 });
   read();
   await wait(() => message().includes('HTTP 429'), 'limite de acesso');
@@ -305,6 +314,78 @@ async function exercise() {
   read();
   release(new Response('private', { status: 500 }));
   await wait(() => message().includes('1 de 10'), 'recuperação da matriz');
+  const view = frame.contentWindow;
+  const originalTimer = view.setTimeout.bind(view);
+  const originalClear = view.clearTimeout.bind(view);
+  let scheduled;
+  let count = 0;
+  view.setTimeout = (callback, delay) => {
+    if (delay !== 75000) return originalTimer(callback, delay);
+    check(!scheduled, 'uma consulta por vez');
+    scheduled = () => { scheduled = null; callback(); };
+    return 987654;
+  };
+  view.clearTimeout = timer => {
+    if (timer === 987654) scheduled = null;
+    else originalClear(timer);
+  };
+  view.fetch = async url => {
+    count++;
+    if (url.endsWith('/runs/12345/attempts/2?exclude_pull_requests=true'))
+      return Response.json({ ...sampleRun, event: 'workflow_dispatch', status: 'in_progress', conclusion: null });
+    check(url.endsWith('/runs/12345/attempts/2/jobs?per_page=100'), 'tentativa trocada');
+    return Response.json({ jobs: [], total_count: 0 });
+  };
+  find('#follow').click();
+  read();
+  await wait(() => scheduled, 'programação');
+  check(find('#context').textContent.includes('workflow_dispatch'), 'evento manual');
+  read();
+  check(!scheduled && message().includes('cancelada'), 'cancelar atualização');
+  count = 0;
+  read();
+  for (let i = 0; i < 20; i++) {
+    await wait(() => scheduled, 'agendamento ' + i);
+    scheduled();
+  }
+  await wait(() => message().includes('limite de consultas'), 'limite');
+  check(!scheduled && count === 42, 'limite de atualizações');
+  read();
+  await wait(() => scheduled, 'reiniciar acompanhamento');
+  mock();
+  scheduled();
+  await wait(() => message().includes('1 de 10'), 'conclusão');
+  check(!scheduled, 'parar em estado terminal');
+  view.fetch = async () => Response.json({ ...sampleRun, head_sha: 'b'.repeat(40) });
+  read();
+  await wait(() => message().includes('inválida'), 'revisão divergente');
+  check(!find('li') && !scheduled, 'não trocar revisão');
+  for (const change of ['toggle', 'cancel']) {
+    mock();
+    read();
+    await wait(() => message().includes('1 de 10'), 'restaurar tentativa');
+    if (change === 'toggle') find('#follow').click();
+    else {
+      view.fetch = (url, options) => new Promise((resolve, reject) => {
+        options.signal.addEventListener('abort', () => reject(Error('aborted')));
+      });
+      read();
+      read();
+    }
+    check(!find('ol').hasAttribute('aria-busy'), 'leitura encerrada');
+    const other = 'b'.repeat(40);
+    view.fetch = async url => Response.json(url.includes('/jobs?')
+      ? { jobs: [{ ...sampleJob, head_sha: other }], total_count: 1 } : { ...sampleRun, head_sha: other });
+    read();
+    await wait(() => find('#read').textContent === 'Atualizar consulta', 'fim da consulta');
+    check(message().includes('inválida') && !find('li') && !find('#context').textContent,
+      'preservar revisão após ' + change);
+  }
+  find('#latest').click();
+  check(!find('#run').value && !find('#attempt').value && page().activeElement === find('#read'), 'limpar seleção');
+  find('#run').value = '../';
+  read();
+  check(message().includes('Preencha'), 'identificador inválido');
   check(!external().length, 'sem acesso real na simulação');
   await navigate('demo/offline/index.html');
   await wait(() => find('#panel [data-dslens-result]')?.textContent === '["Ana","Carla"]', 'demo local');

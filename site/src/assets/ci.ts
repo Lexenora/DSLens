@@ -59,10 +59,20 @@ async function request(path: string, signal: AbortSignal) {
 }
 
 /** Restringir a consulta à tentativa indicada pelo workflow e sinalizar reexecuções parciais. */
-export async function matrix(signal: AbortSignal) {
-  const first = await request('workflows/tests.yml/runs?branch=dev&per_page=1', signal);
-  verify(Array.isArray(first.workflow_runs) && first.workflow_runs.length === 1);
-  const run = record(first.workflow_runs[0]);
+export async function matrix(signal: AbortSignal, runId = '', attemptId = '', revision = '') {
+  let run: Data;
+  if (runId || attemptId || revision) {
+    verify(/^[1-9]\d{0,15}$/u.test(runId) && /^[1-9]\d{0,5}$/u.test(attemptId) &&
+      (!revision || /^[a-f0-9]{40}$/u.test(revision)));
+    const key = number(Number(runId));
+    const index = number(Number(attemptId));
+    run = await request('runs/' + key + '/attempts/' + index + '?exclude_pull_requests=true', signal);
+    verify(run.id === key && run.run_attempt === index && (!revision || run.head_sha === revision));
+  } else {
+    const first = await request('workflows/tests.yml/runs?branch=dev&per_page=1', signal);
+    verify(Array.isArray(first.workflow_runs) && first.workflow_runs.length === 1);
+    run = record(first.workflow_runs[0]);
+  }
   const id = number(run.id);
   const attempt = number(run.run_attempt);
   const { head_sha: sha, created_at: date } = run;
@@ -105,7 +115,7 @@ export async function matrix(signal: AbortSignal) {
   }
   const rows = profiles.map(name => ({ name, job: jobs.get(name) }));
   const passed = rows.filter(row => row.job?.status === 'success').length;
-  return { id, attempt, status, date, sha, rows, passed, count: jobs.size };
+  return { id, attempt, event: run.event, status, date, sha, rows, passed, count: jobs.size };
 }
 
 function mount() {
@@ -113,70 +123,137 @@ function mount() {
   const info = document.querySelector('#message')!;
   const context = document.querySelector('#context')!;
   const list = document.querySelector('ol')!;
+  const runId = document.querySelector<HTMLInputElement>('#run')!;
+  const attemptId = document.querySelector<HTMLInputElement>('#attempt')!;
+  const follow = document.querySelector<HTMLInputElement>('#follow')!;
   let current: AbortController | undefined;
-  const clear = () => {
-    current?.abort();
-    current = undefined;
-    button.textContent = 'Consultar GitHub';
+  let next: number | undefined;
+  let selection: { id: string; attempt: string; sha: string } | undefined;
+  let remaining = 0;
+  const discard = () => {
+    const focused = list.contains(document.activeElement) || context.contains(document.activeElement);
+    list.removeAttribute('aria-busy');
     context.replaceChildren();
     list.replaceChildren();
+    if (focused) button.focus();
+  };
+  const stop = () => {
+    window.clearTimeout(next);
+    next = undefined;
+    current?.abort();
+    current = undefined;
+    remaining = 0;
+    list.removeAttribute('aria-busy');
+    button.textContent = selection ? 'Atualizar consulta' : 'Consultar GitHub';
+  };
+  const reset = () => {
+    selection = undefined;
+    stop();
+    discard();
     info.textContent = 'Consulta ainda não realizada.';
   };
-  window.addEventListener('pagehide', clear);
-  button.addEventListener('click', async () => {
-    if (current) {
-      clear();
+  window.addEventListener('pagehide', reset);
+  for (const field of [runId, attemptId]) field.addEventListener('input', reset);
+  // Alterar a frequência ou cancelar uma leitura não altera a tentativa selecionada.
+  follow.addEventListener('input', () => {
+    stop();
+    info.textContent = follow.checked ? 'Consulte para iniciar o acompanhamento.' : 'Acompanhamento desativado.';
+  });
+  document.querySelector('#latest')!.addEventListener('click', () => {
+    runId.value = attemptId.value = '';
+    reset();
+    button.focus();
+  });
+  button.addEventListener('click', () => {
+    if (current || next !== undefined) {
+      stop();
       info.textContent = 'Consulta cancelada.';
       return;
     }
-    clear();
+    if (!runId.validity.valid || !attemptId.validity.valid || Boolean(runId.value) !== Boolean(attemptId.value)) {
+      reset();
+      info.textContent = 'Preencha os dois números positivos ou deixe ambos vazios.';
+      return;
+    }
+    remaining = follow.checked ? 20 : 0;
+    void refresh();
+  });
+  async function refresh() {
+    next = undefined;
+    list.setAttribute('aria-busy', 'true');
     const controller = new AbortController();
     current = controller;
     const timer = setTimeout(() => controller.abort(), 15000);
     button.textContent = 'Cancelar consulta';
-    info.textContent = 'Consultando a última execução em dev…';
+    info.textContent = runId.value ? 'Consultando a tentativa em dev…' : 'Consultando a última execução em dev…';
     try {
-      const result = await matrix(controller.signal);
+      const result = await matrix(controller.signal, selection?.id ?? runId.value,
+        selection?.attempt ?? attemptId.value, selection?.sha);
       if (current !== controller) return;
       controller.signal.throwIfAborted();
-      const { id, attempt, sha, date, status, count, passed, rows } = result;
+      const { id, attempt, event, sha, date, status, count, passed, rows } = result;
+      runId.value = String(id);
+      attemptId.value = String(attempt);
+      selection = { id: runId.value, attempt: attemptId.value, sha };
       const url = 'https://github.com/' + project + '/actions/runs/' + id;
-      const link = document.createElement('a');
+      const link = context.querySelector('a') ?? document.createElement('a');
       link.href = url + '/attempts/' + attempt;
       link.textContent = 'Execução ' + id + ' · tentativa ' + attempt;
-      context.append(link, '\nCriação ' + date + '\nRevisão ' + sha + '\nConsulta ' + new Date().toISOString());
+      if (!link.isConnected) context.append(link);
+      link.nextSibling?.remove();
+      context.append(' · ' + event + '\nCriação ' + date + '\nRevisão ' + sha + '\nConsulta ' + new Date().toISOString());
       info.textContent = (count < rows.length ? 'Tentativa incompleta' : 'Perfis recebidos') +
         ' · ' + count + ' de ' + rows.length + ' · com sucesso ' + passed +
         (status === 'success' && passed < rows.length ? ' · sucesso global não confirmado' : ' · workflow ' + status);
-      for (const { name, job } of rows) {
-        const row = document.createElement('li');
-        row.textContent = name + ' · ' + (job?.status ?? 'sem dados');
+      // A matriz tem ordem fixa. Preservar os controles do mesmo job durante uma atualização.
+      for (const [index, { name, job }] of rows.entries()) {
+        const row = list.children.item(index) ?? document.createElement('li');
+        if (!row.isConnected) list.append(row);
+        const label = name + ' · ' + (job?.status ?? 'sem dados');
+        const text = job?.steps.join('\n') || 'Sem etapas disponíveis.';
+        if (job && row.getAttribute('data-job') === String(job.id)) {
+          row.firstChild!.textContent = label;
+          row.querySelector('pre')!.textContent = text;
+          continue;
+        }
+        if (row.contains(document.activeElement)) button.focus();
+        row.textContent = label;
+        row.removeAttribute('data-job');
         if (job) {
+          row.setAttribute('data-job', String(job.id));
           const details = document.createElement('details');
           const title = document.createElement('summary');
           title.textContent = 'Etapas de ' + name;
           const steps = document.createElement('pre');
-          steps.textContent = job.steps.join('\n') || 'Sem etapas disponíveis.';
+          steps.textContent = text;
           const logs = document.createElement('a');
           logs.href = url + '/job/' + job.id;
           logs.textContent = 'Abrir registro no GitHub';
           details.append(title, steps, logs);
           row.append(details);
         }
-        list.append(row);
+      }
+      if (follow.checked && running.includes(status)) {
+        if (remaining > 0) {
+          remaining--;
+          info.append(' · nova consulta em 75 s');
+          next = window.setTimeout(refresh, 75000);
+        } else info.append(' · limite de consultas atingido');
       }
     } catch (error) {
       if (current !== controller) return;
+      discard();
       const http = error instanceof Error && /^HTTP [45]\d\d$/u.test(error.message) ? ' · ' + error.message : '';
       info.textContent = controller.signal.aborted ? 'Tempo esgotado.' : 'Consulta indisponível ou resposta inválida' + http;
     } finally {
       clearTimeout(timer);
       if (current === controller) {
         current = undefined;
-        button.textContent = 'Atualizar consulta';
+        list.removeAttribute('aria-busy');
+        button.textContent = next === undefined ? 'Atualizar consulta' : 'Parar acompanhamento';
       }
     }
-  });
+  }
 }
 
 if (typeof document !== 'undefined') mount();

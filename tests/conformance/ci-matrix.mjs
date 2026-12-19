@@ -27,9 +27,10 @@ export async function checkMatrix(bytes, html) {
   const original = globalThis.fetch;
   const signal = new AbortController().signal;
   const base = 'https://api.github.com/repos/Lexenora/DSLens/actions/';
-  function sample(data = run, rows = jobs, count = rows.length) {
+  function sample(data = run, rows = jobs, count = rows.length, args = []) {
     const calls = [
-      ['workflows/tests.yml/runs?branch=dev&per_page=1', { workflow_runs: [data] }],
+      args.length ? ['runs/12345/attempts/2?exclude_pull_requests=true', data]
+        : ['workflows/tests.yml/runs?branch=dev&per_page=1', { workflow_runs: [data] }],
       ['runs/12345/attempts/2/jobs?per_page=100', { jobs: rows, total_count: count }],
     ];
     globalThis.fetch = async (url, options) => {
@@ -40,13 +41,27 @@ export async function checkMatrix(bytes, html) {
       });
       return Response.json(result);
     };
-    return matrix(signal);
+    return matrix(signal, ...args);
   }
   try {
     const full = await sample();
     assert.equal(full.passed, 10);
     assert.deepEqual(full.rows.map(row => row.name).sort(), names.slice().sort());
     assert.equal(full.sha, run.head_sha);
+    const pin = ['12345', '2', run.head_sha];
+    const manual = await sample({ ...run, event: 'workflow_dispatch' }, jobs, jobs.length, pin);
+    assert.equal(manual.event, 'workflow_dispatch');
+    assert.equal(manual.passed, 10);
+    assert.deepEqual(await sample(run, jobs, jobs.length, pin.slice(0, 2)), full);
+    for (const change of [{ id: 111 }, { run_attempt: 1 }, { head_sha: 'b'.repeat(40) }])
+      await assert.rejects(sample({ ...run, ...change }, jobs, jobs.length, pin), /CI_DATA/u);
+    let requests = 0;
+    globalThis.fetch = async () => { requests++; throw Error('NETWORK'); };
+    for (const args of [
+      ['1'], ['', '1'], ['-1', '2'], ['12345', '0'], ['0123', '1'], ['1/../2', '1'],
+      ['1', '1.0'], ['9007199254740992', '1'], ['1', '1234567'], ['1', '1', 'bad'],
+    ]) await assert.rejects(matrix(signal, ...args), /CI_DATA/u);
+    assert.equal(requests, 0);
     const working = { status: 'in_progress', conclusion: null };
     const empty = await sample({ ...run, ...working }, []);
     assert.equal(empty.count, 0);

@@ -483,6 +483,8 @@ On the site, choose **Ler um registro de testes** to open `suite.html`. Paste th
 
 On `ci.html`, choose **Consultar GitHub** to see the latest Tests run on `dev`. Each request uses the public GitHub API without credentials. Check the revision and attempt. A rerun may include only some profiles. The page shows workflow steps and does not start tests.
 
+To follow a specific run, enter the number after `/runs/` in the GitHub URL and the attempt (initially 1). Leaving both fields empty selects the latest run. The page keeps the attempt and revision until you change the selection. Optional tracking refreshes every 75 seconds, up to 20 times, and stops on completion or error. Cancelling a query leaves the tests running. To start a run with write access, open Tests on GitHub, check that no run is active and use **Run workflow** on `dev`. A new run may cancel the previous one.
+
 The **Tests on dev** badge tracks the development branch workflow. The runner shows `START` at the start of each stage and `PASS` or `FAIL` at the end. The `profile` field identifies the test environment and `durationMs` measures elapsed milliseconds. On failure, `cause` identifies the cause without reproducing raw subprocess output. `RESULT` reports the number of stages passed and the exit code. The first failure takes precedence in nested stages.
 
 Local terminal output is compact, readable and colored when supported. CI disables colors and keeps a stable structure for automation and agents. The test workflow runs on runtime or configuration changes, accepts manual triggers and skips documentation-only commits.
