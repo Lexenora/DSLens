@@ -118,22 +118,39 @@ def assemble(root, folder, output, target, compiler):
     return path
 
 
+def _unique_fields(pairs):
+    """Não permitir que a última chave esconda um valor anterior no relatório."""
+    fields = dict(pairs)
+    if len(fields) != len(pairs):
+        raise ValueError("Campo duplicado nos metadados")
+    return fields
+
+
 def verify(path, version, target, compiler):
     """Verifica o conjunto inteiro contra o relatório local antes de executar qualquer arquivo."""
     prefix, names = layout(version, target)
     digest(path)
-    report = json.loads(path.read_bytes())
+    report = json.loads(path.read_text("utf8"), object_pairs_hook=_unique_fields)
+    fields = {"version", "abi", "target", "profile", "features", "rustc", "locks", "artifacts"}
+    if (not isinstance(report, dict) or report.keys() != fields or type(report["abi"]) is not int
+            or not isinstance(report["artifacts"], list)):
+        raise ValueError("Estrutura de metadados inválida")
     if (path.name != prefix + ".json" or report["version"] != version or report["target"] != target
             or report["rustc"] != compiler or report["locks"] != lock_digests(Path.cwd().resolve())
             or report["abi"] != 1 or report["features"] != ["http"] or report["profile"] != "release"):
         raise ValueError("Metadados incompatíveis")
-    if [record["role"] for record in report["artifacts"]] != list(names):
+    records = report["artifacts"]
+    required = {"role", "name", "install", "size", "sha256"}
+    if (len(records) != len(names) or
+            any(not isinstance(item, dict) or item.keys() != required or
+                type(item["size"]) is not int or item["size"] <= 0 for item in records) or
+            [item["role"] for item in records] != list(names)):
         raise ValueError("Conjunto de artefatos divergente")
     allowed = {path.name} | {name for name, _ in names.values()}
     if {p.name for p in path.parent.iterdir()} != allowed:
         raise ValueError("Conteúdo inesperado")
     result = {}
-    for record in report["artifacts"]:
+    for record in records:
         role = record["role"]
         name, install = names[role]
         item = path.parent / name

@@ -145,6 +145,42 @@ def exercise(folder):
                        env=env, timeout=240, check=True)
 
 
+def check_metadata(report, version, host, compiler):
+    """Recusar valores ambíguos mesmo quando o leitor padrão do JSON os considera iguais."""
+    original = report.read_bytes()
+    data = json.loads(original)
+    compact = json.dumps(dict(reversed(data.items())))
+    first, *others = data["artifacts"]
+
+    def altered(**changes):
+        return json.dumps({**data, **changes})
+
+    def artifact(**changes):
+        return altered(artifacts=[{**first, **changes}, *others])
+
+    try:
+        report.write_text(compact, encoding="utf8")
+        verify(report, version, host, compiler)
+        for invalid in (
+            "null", "[]", altered(abi=True), altered(abi=1.0), altered(extra=0),
+            altered(locks={}), altered(artifacts=None), altered(artifacts=[None, *others]),
+            json.dumps({key: value for key, value in data.items() if key != "version"}),
+            altered(artifacts=[{k: v for k, v in first.items() if k != "role"}, *others]),
+            altered(artifacts=others), altered(artifacts=list(reversed(data["artifacts"]))),
+            artifact(sha256="0" * 64), artifact(size=float(first["size"])), artifact(extra=0),
+            compact.replace('"abi":', '"abi": 2, "abi":', 1),
+            compact.replace('"locks":', '"locks": null, "locks":', 1),
+            compact.replace('"locks": {', '"locks": {"src/rust/Cargo.lock": "other", ', 1),
+            compact.replace('"role":', '"role": "library", "role":', 1),
+        ):
+            assert invalid != compact
+            report.write_text(invalid, encoding="utf8")
+            rejection(lambda: verify(report, version, host, compiler))
+    finally:
+        report.write_bytes(original)
+    verify(report, version, host, compiler)
+
+
 def main():
     """Confere montagem reproduzível, integridade e execução antes de emitir evidências."""
     if not __debug__:
@@ -163,15 +199,7 @@ def main():
         for role in ("cli", "library"):
             inspect_artifact(files[role], role == "library")
         original = report.read_bytes()
-        damaged = json.loads(original)
-        damaged["artifacts"][0]["sha256"] = "0" * 64
-        report.write_text(json.dumps(damaged), encoding="utf8")
-        rejection(lambda: verify(report, VERSION, host, compiler))
-        damaged = json.loads(original)
-        damaged["locks"].clear()
-        report.write_text(json.dumps(damaged), encoding="utf8")
-        rejection(lambda: verify(report, VERSION, host, compiler))
-        report.write_bytes(original)
+        check_metadata(report, VERSION, host, compiler)
         rejection(lambda: verify(report, VERSION, host, "0.0.0"))
         rejection(lambda: verify(report, "0.0.0", host, compiler))
         installed = temp / "installed"
