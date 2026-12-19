@@ -356,3 +356,96 @@ fn diagnostics() {
     let r = send("resolveDslData", json!([{}, path]), 1);
     assert_eq!(r["error"]["position"], path.find("regex(").unwrap());
 }
+
+fn xml_request(xml: &str, path: &str, status: u8) -> Value {
+    let bytes =
+        serde_json::to_vec(&json!({"operation":"resolveDslData","format":"xml","args":[xml,path]}))
+            .unwrap();
+    compare(&bytes, status)
+}
+
+#[test]
+fn xml_catalog() {
+    let v: Value = serde_json::from_str(include_str!(
+        "../../../tests/conformance/selectors-v4-xml.json"
+    ))
+    .unwrap();
+    let xml = v["xml"].as_str().unwrap();
+    for c in v["cases"].as_array().unwrap() {
+        let path = c["path"].as_str().unwrap();
+        assert_eq!(
+            json!(resolveDslData(dslens::Data::Xml(xml), path, None)),
+            c["expected"],
+            "{path}"
+        );
+        assert_eq!(xml_request(xml, path, 0)["value"], c["expected"], "{path}");
+    }
+    for path in v["invalid"].as_array().unwrap() {
+        assert_eq!(
+            xml_request(xml, path.as_str().unwrap(), 1)["error"]["code"],
+            "INVALID_PATH"
+        );
+    }
+}
+
+#[test]
+fn xml_limits() {
+    for xml in [
+        "",
+        "<a>",
+        "<html/>",
+        "<!DOCTYPE a><a/>",
+        "<!DOCTYPE a [<!ENTITY x 'secret'>]><a>&x;</a>",
+        "<!DOCTYPE a SYSTEM 'file:///secret'><a/>",
+        "<a>&missing;</a>",
+    ] {
+        let r = xml_request(xml, ".x", 1);
+        assert_eq!(r["error"]["code"], "PARSE_FAILED", "{xml}");
+        assert!(!r.to_string().contains("secret"));
+    }
+    assert_eq!(
+        xml_request("<a>", ".x[-1]", 1)["error"]["code"],
+        "INVALID_PATH"
+    );
+    assert_eq!(
+        xml_request("<a>one<![CDATA[two]]>&amp;<b>3</b></a>", ".text()", 0)["value"],
+        "onetwo&3"
+    );
+    let many = format!("<a>{}</a>", "<v/>".repeat(1025));
+    assert_eq!(
+        xml_request(&many, "count(.v)", 1)["error"]["code"],
+        "INVALID_PATH"
+    );
+    let excess = format!("<a>{}</a>", "<v/>".repeat(10_001));
+    assert_eq!(
+        xml_request(&excess, ".missing", 1)["error"]["code"],
+        "PARSE_FAILED"
+    );
+    let deep = format!("{}x{}", "<a>".repeat(34), "</a>".repeat(34));
+    assert_eq!(
+        xml_request(&deep, ".text()", 1)["error"]["code"],
+        "INVALID_PATH"
+    );
+    assert_eq!(
+        xml_request("<a><b><c id='z'/></b></a>", "..@id", 0)["value"],
+        "z"
+    );
+    assert_eq!(
+        xml_request("<a><b><c id='z'/></b></a>", "count(..c)", 0)["value"],
+        "1"
+    );
+}
+
+#[test]
+fn xml_explicit() {
+    let xml = "<doc><var>ok</var></doc>";
+    assert_eq!(send("resolveDslData", json!([xml, ""]), 0)["value"], xml);
+    assert_eq!(xml_request(xml, ".var", 0)["value"], "ok");
+    for input in [
+        json!({"operation":"resolveDslData","format":"xml","args":[{},""]}),
+        json!({"operation":"hasParserExpression","format":"xml","args":["plain"]}),
+        json!({"operation":"resolveDslData","format":"html","args":[xml,""]}),
+    ] {
+        compare(&serde_json::to_vec(&input).unwrap(), 2);
+    }
+}

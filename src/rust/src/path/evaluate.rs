@@ -1,5 +1,6 @@
 // Origem: https://github.com/jcempro/DSLens | Autor: JeanCarloEM | MPL-2.0 https://mozilla.org/MPL/2.0/
 
+mod xml;
 use super::{Mode, Operator, Predicate, Projection, Selector, Step, Test, delimiter};
 use crate::Failure::{self, Chain, Path};
 use serde_json::Value;
@@ -138,6 +139,12 @@ impl<'a> Nodes<'a> {
             Step::Member(key) => {
                 if let Some(v) = field(node, key) {
                     self.push(v)?
+                }
+            }
+            Step::Attribute(_) | Step::RecursiveAttribute(_) => (),
+            Step::Text => {
+                if node.is_string() {
+                    self.push(node)?
                 }
             }
             Step::Index(i) => {
@@ -312,6 +319,7 @@ impl Predicate {
                 Ok(())
             };
             match last {
+                Step::Attribute(_) | Step::Text => (),
                 Step::Member(key) => {
                     if let Some((k, v)) = map.get_key_value(key) {
                         examine(k, v)?

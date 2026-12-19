@@ -20,6 +20,9 @@ enum Step {
     Legacy(String, Value),
     Wildcard,
     Recursive(String),
+    Attribute(String),
+    RecursiveAttribute(String),
+    Text,
     Filter(Predicate),
 }
 struct Predicate {
@@ -124,6 +127,36 @@ impl Parser<'_> {
     }
     fn spaces(&mut self) {
         self.rest = self.rest.trim_start();
+    }
+    /// Lê nome simples ou {URI}local sem dividir os pontos da URI.
+    fn attribute(&mut self) -> Result<String, Failure> {
+        let start = self.rest;
+        let expanded = self.eat("{");
+        if expanded {
+            let (uri, tail) = self.rest.split_once('}').ok_or(Path)?;
+            if uri.is_empty() || uri.contains('{') {
+                return Err(Path);
+            }
+            self.rest = tail;
+        }
+        let mut n = 0;
+        for b in self.rest.bytes() {
+            if b.is_ascii_alphanumeric() || b"_-".contains(&b) || (!expanded && b":$".contains(&b))
+            {
+                n += 1
+            } else {
+                break;
+            }
+        }
+        if n == 0 {
+            return Err(Path);
+        }
+        self.rest = &self.rest[n..];
+        let key = &start[..start.len() - self.rest.len()];
+        if key.encode_utf16().count() > 512 {
+            return Err(Path);
+        }
+        Ok(key.into())
     }
     fn member(&mut self) -> Result<String, Failure> {
         if !self.eat("[") {
@@ -271,7 +304,13 @@ impl Parser<'_> {
             return Err(Path);
         }
         if (by_name || projection != Projection::Item)
-            && !matches!(steps.last(), Some(Step::Member(_) | Step::Wildcard))
+            && !matches!(
+                steps.last(),
+                Some(Step::Member(_) | Step::Wildcard | Step::Attribute(_))
+            )
+            && !(matches!(steps.last(), Some(Step::Text))
+                && !by_name
+                && projection == Projection::Value)
             && !(by_name && steps.is_empty())
         {
             return Err(Path);
@@ -288,7 +327,13 @@ impl Parser<'_> {
         let mut result = Vec::new();
         while self.rest.starts_with(['.', '[']) {
             self.steps = self.steps.checked_sub(1).ok_or(Path)?;
-            let step = if self.eat("..") {
+            let step = if self.eat("..@") {
+                Step::RecursiveAttribute(self.attribute()?)
+            } else if self.eat(".@") {
+                Step::Attribute(self.attribute()?)
+            } else if self.eat(".text()") {
+                Step::Text
+            } else if self.eat("..") {
                 Step::Recursive(self.member()?)
             } else if self.eat(".") {
                 Step::Member(self.member()?)

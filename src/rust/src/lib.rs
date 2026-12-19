@@ -15,6 +15,7 @@ type Resolution = Result<Option<String>, Failure>;
 #[derive(Debug)]
 enum Failure {
     Usage,
+    Parse,
     Expression,
     Path,
     Source,
@@ -29,6 +30,11 @@ enum Failure {
 impl Failure {
     fn info(&self) -> (&'static str, &'static str, &'static str) {
         match self {
+            Self::Parse => (
+                "PARSE_FAILED",
+                "parse",
+                "Documento inválido ou limite excedido.",
+            ),
             Self::Usage => ("INVALID_EXPRESSION", "input", "Pedido inválido."),
             Self::Expression => ("INVALID_EXPRESSION", "expression", "Expressão inválida."),
             Self::Path | Self::PathAt(_) => (
@@ -78,15 +84,38 @@ fn source(text: &str) -> Resolution {
     Err(Failure::Unsupported)
 }
 
+/// Detecta a expressão inteira sem consultar a rede ou o ambiente.
 pub fn has_parser_expression(text: &str) -> bool {
     expression::parse(text).is_ok()
 }
-pub fn resolve_dsl_data(data: &Value, path: &str, callback: Callback<'_>) -> Option<String> {
-    report(
-        path::Selector::parse(path).and_then(|s| s.resolve(data)),
-        callback,
-    )
+/// O formato é explícito. Uma string JSON nunca ativa o parser XML.
+pub enum Data<'a> {
+    Json(&'a Value),
+    Xml(&'a str),
 }
+impl<'a> From<&'a Value> for Data<'a> {
+    fn from(value: &'a Value) -> Self {
+        Self::Json(value)
+    }
+}
+
+fn resolve(data: Data<'_>, path: &str) -> Resolution {
+    let selector = path::Selector::parse(path)?;
+    match data {
+        Data::Json(value) => selector.resolve(value),
+        Data::Xml(text) => selector.resolve_xml(text),
+    }
+}
+
+/// Executa a seleção local síncrona e comunica falhas sem revelar o dado.
+pub fn resolve_dsl_data<'a>(
+    data: impl Into<Data<'a>>,
+    path: &str,
+    callback: Callback<'_>,
+) -> Option<String> {
+    report(resolve(data.into(), path), callback)
+}
+/// Preserva texto simples e informa capacidade ausente quando a fonte exige rede.
 pub fn resolve_parser_expression(
     text: &str,
     _options: Option<&Map<String, Value>>,
@@ -98,11 +127,21 @@ pub use has_parser_expression as hasParserExpression;
 pub use resolve_dsl_data as resolveDslData;
 pub use resolve_parser_expression as resolveParserExpression;
 
+#[derive(Deserialize, Default, PartialEq)]
+#[serde(rename_all = "lowercase")]
+enum Format {
+    #[default]
+    Json,
+    Xml,
+}
+
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
 struct Request {
     operation: String,
     args: Vec<Value>,
+    #[serde(default)]
+    format: Format,
 }
 
 fn process(input: &[u8]) -> Resolution {
@@ -110,13 +149,19 @@ fn process(input: &[u8]) -> Resolution {
         return Err(Failure::Usage);
     }
     let req: Request = serde_json::from_slice(input).map_err(|_| Failure::Usage)?;
+    if req.format == Format::Xml {
+        return match (req.operation.as_str(), req.args.as_slice()) {
+            ("resolveDslData", [Value::String(xml), Value::String(path)]) => {
+                resolve(Data::Xml(xml), path)
+            }
+            _ => Err(Failure::Usage),
+        };
+    }
     match (req.operation.as_str(), req.args.as_slice()) {
         ("hasParserExpression", [Value::String(text)]) => {
             Ok(Some(has_parser_expression(text).to_string()))
         }
-        ("resolveDslData", [data, Value::String(path)]) => {
-            path::Selector::parse(path)?.resolve(data)
-        }
+        ("resolveDslData", [data, Value::String(path)]) => resolve(Data::Json(data), path),
         (
             "resolveParserExpression",
             [Value::String(text)] | [Value::String(text), Value::Object(_)],
