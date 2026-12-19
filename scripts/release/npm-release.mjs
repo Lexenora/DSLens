@@ -2,110 +2,83 @@
 import { spawnSync } from 'node:child_process';
 import { readFile } from 'node:fs/promises';
 import process from 'node:process';
+import boundaryApi from '../../.ia.rules/core/runtime/scripts/repository-boundary.js';
+import { packageFilename } from './npm-archive.mjs';
+import { candidate, publishOnce, registry } from './npm-registry.mjs';
 
 const args = new Set(process.argv.slice(2));
 const dryRun = args.has('--dry-run');
 const ci = args.has('--ci') || Boolean(process.env.CI);
 if (args.has('--help')) {
-  console.log('Uso: npm run release -- [--dry-run] [--ci]');
+  console.log('Uso: node scripts/release/npm-release.mjs [--dry-run] [--ci]');
   process.exit(0);
 }
-for (const arg of args)
+for (const arg of args) {
   if (!['--dry-run', '--ci'].includes(arg)) {
-    console.error(`Parâmetro desconhecido: ${arg}`);
+    console.error('Parâmetro desconhecido');
     process.exit(2);
   }
+}
 
-/** Executa comando sem shell e interrompe com diagnóstico acionável. */
-function run(command, commandArgs, options = {}) {
-  const result = spawnSync(command, commandArgs, {
-    encoding: 'utf8',
-    stdio: options.capture ? 'pipe' : 'inherit',
-    env: process.env,
-  });
+const env = { ...process.env };
+const token = env.NODE_AUTH_TOKEN || env.NPM_TOKEN;
+for (const key of ['NODE_AUTH_TOKEN', 'NPM_TOKEN', 'GH_TOKEN', 'GITHUB_TOKEN',
+  'ACTIONS_ID_TOKEN_REQUEST_TOKEN', 'ACTIONS_ID_TOKEN_REQUEST_URL']) delete env[key];
+
+/** Usa argumentos fixos e reserva autenticação e OIDC ao envio do tarball. */
+function npm(argv, mode = 'prepare') {
+  const win = process.platform === 'win32';
+  const send = mode === 'publish';
+  const visible = mode === 'login' || mode === 'test';
+  const result = spawnSync(win ? process.env.ComSpec ?? 'cmd.exe' : 'npm',
+    win ? ['/d', '/s', '/c', 'npm.cmd', ...argv] : argv, {
+      env: send && ci ? {
+        ...env, NODE_AUTH_TOKEN: token,
+        ACTIONS_ID_TOKEN_REQUEST_TOKEN: process.env.ACTIONS_ID_TOKEN_REQUEST_TOKEN,
+        ACTIONS_ID_TOKEN_REQUEST_URL: process.env.ACTIONS_ID_TOKEN_REQUEST_URL,
+      } : env,
+      encoding: 'utf8', stdio: visible ? 'inherit' : 'pipe', windowsHide: true,
+      timeout: mode === 'test' ? 900000 : 300000,
+    });
+  if (mode === 'identity') return result.status === 0;
   if (result.status !== 0) {
-    if (options.capture) {
-      if (result.stdout) process.stdout.write(result.stdout);
-      if (result.stderr) process.stderr.write(result.stderr);
-    }
-    throw new Error(
-      `${command} encerrou com código ${result.status}`,
-    );
+    if (send) throw Error('PUBLICAÇÃO NPM BLOQUEADA. Em 401 ou 403, confira o escopo @jeancarloem, as permissões do token de automação e o segredo NPM_TOKEN. Para o primeiro acesso local use npm login --auth-type=web com PKI/2FA.');
+    throw Error('NPM_COMANDO_FALHOU ' + mode);
   }
-  return result;
+  return result.stdout;
 }
 
-/** Executa npm com o launcher correto em Windows e POSIX. */
-function runNpm(npmArgs, options = {}) {
-  if (process.platform === 'win32')
-    return run(
-      process.env.ComSpec ?? 'cmd.exe',
-      ['/d', '/s', '/c', 'npm.cmd', ...npmArgs],
-      options,
-    );
-  return run('npm', npmArgs, options);
-}
+const pkg = JSON.parse(await readFile('package.json', 'utf8'));
+const filename = packageFilename(pkg);
+const tag = ci ? process.env.GITHUB_REF_NAME : 'v' + pkg.version;
+if (tag !== 'v' + pkg.version) throw Error('NPM_TAG_DIVERGENTE');
+if (ci && !dryRun && (process.env.GITHUB_ACTIONS !== 'true' ||
+    process.env.GITHUB_REPOSITORY !== 'Lexenora/DSLens' ||
+    !['release', 'workflow_dispatch'].includes(process.env.GITHUB_EVENT_NAME)))
+  throw Error('NPM_EVENTO_INVALIDO');
+const boundary = boundaryApi.resolveRepositoryBoundary(process.cwd());
+const path = '.ia.rules/cache/package/' + filename;
+const readPackage = () => readFile(boundaryApi.assertRepositoryTarget(boundary, path));
 
-/** Consulta a identidade npm sem emitir credencial ou log. */
-function hasNpmIdentity() {
-  const command =
-    process.platform === 'win32' ?
-      (process.env.ComSpec ?? 'cmd.exe')
-    : 'npm';
-  const commandArgs =
-    process.platform === 'win32' ?
-      ['/d', '/s', '/c', 'npm.cmd', 'whoami']
-    : ['whoami'];
-  return (
-    spawnSync(command, commandArgs, {
-      stdio: 'ignore',
-      env: process.env,
-    }).status === 0
-  );
-}
-
-const manifest = JSON.parse(await readFile('package.json', 'utf8'));
-if (manifest.name !== '@jeancarloem/dslens')
-  throw new Error('Nome npm deve ser @jeancarloem/dslens');
-const releaseTag = process.env.GITHUB_REF_NAME;
-if (ci && releaseTag?.replace(/^v/u, '') !== manifest.version)
-  throw new Error(
-    `Tag ${releaseTag ?? '<ausente>'} diverge da versão ${manifest.version}`,
-  );
-
-run(process.execPath, ['scripts/test/run.mjs']);
+npm(['test'], 'test');
+const report = npm(['run', 'release:pack']);
+const bytes = await readPackage();
+const item = candidate(pkg, bytes, tag);
+const proofs = report.split(/\r?\n/u).filter(line => line.startsWith('npm verify ok '));
+if (proofs.length !== 1 || !proofs[0].startsWith('npm verify ok ' + filename + ' ') ||
+    !proofs[0].endsWith(' ' + item.integrity)) throw Error('NPM_PACOTE_DIVERGENTE');
 if (dryRun) {
-  runNpm(['pack', './package/dslens', '--dry-run', '--json']);
   console.log('RESULT status=passed mode=dry-run publish=false');
-  process.exit(0);
+} else {
+  const status = await publishOnce(item, async () => {
+    if (ci && !token) throw Error('NPM_TOKEN não foi disponibilizado ao workflow');
+    if (!ci && !npm(['whoami', '--registry', registry], 'identity')) {
+      console.log('Autenticação npm inicial pelo navegador com PKI/2FA.');
+      npm(['login', '--auth-type=web', '--registry', registry], 'login');
+    }
+    if (!bytes.equals(await readPackage())) throw Error('NPM_PACOTE_DIVERGENTE');
+    npm(['publish', './' + path, '--registry', registry, '--access', 'public',
+      '--ignore-scripts', ...(ci ? ['--provenance'] : [])], 'publish');
+  });
+  console.log('RESULT status=passed mode=publish registry=' + status);
 }
-
-if (ci && !process.env.NODE_AUTH_TOKEN && !process.env.NPM_TOKEN)
-  throw new Error('NPM_TOKEN não foi disponibilizado ao workflow');
-if (!ci) {
-  if (!hasNpmIdentity()) {
-    console.log(
-      'Autenticação npm inicial: o navegador será aberto para validação PKI/2FA.',
-    );
-    runNpm(['login', '--auth-type=web']);
-  }
-}
-
-try {
-  runNpm(
-    [
-      'publish',
-      './package/dslens',
-      '--access',
-      'public',
-      '--provenance',
-    ],
-    { capture: true },
-  );
-} catch (error) {
-  console.error(
-    'PUBLICAÇÃO NPM BLOQUEADA: confirme que @jeancarloem existe no npm, crie um Automation Token com permissão de publicação, grave-o como secret NPM_TOKEN no repositório GitHub e autorize o pacote/organização a aceitar esse token. Para a primeira publicação local, execute npm login --auth-type=web e conclua PKI/2FA no navegador.',
-  );
-  throw error;
-}
-console.log('RESULT status=passed mode=publish');

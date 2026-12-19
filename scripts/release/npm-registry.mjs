@@ -1,0 +1,48 @@
+/* Origem: https://github.com/Lexenora/DSLens | Autor: JeanCarloEM | MPL-2.0 https://mozilla.org/MPL/2.0/ */
+import { createHash } from 'node:crypto';
+import { packageFilename } from './npm-archive.mjs';
+
+export const registry = 'https://registry.npmjs.org/';
+
+/** Vincula a decisão ao pacote verificado, sem interpretar a tag como um caminho. */
+export function candidate(pkg, bytes, tag) {
+  const filename = packageFilename(pkg);
+  if (tag !== 'v' + pkg.version) throw Error('NPM_TAG_DIVERGENTE');
+  if (!Buffer.isBuffer(bytes) || !bytes.length) throw Error('NPM_PACOTE_AUSENTE');
+  return Object.freeze({
+    name: pkg.name, version: pkg.version, filename,
+    integrity: 'sha512-' + createHash('sha512').update(bytes).digest('base64'),
+  });
+}
+
+/** Consulta somente o registro público, sem credenciais, redirecionamentos ou scripts. */
+async function lookup(item, request) {
+  const url = registry + '@jeancarloem%2Fdslens/' + item.version;
+  let response;
+  try {
+    response = await request(url, {
+      credentials: 'omit', redirect: 'error', cache: 'no-store', signal: AbortSignal.timeout(15000),
+    });
+  } catch {
+    throw Error('NPM_REGISTRO_INDISPONIVEL');
+  }
+  if (response.status === 404) return false;
+  if (response.status !== 200) throw Error('NPM_REGISTRO_INDISPONIVEL');
+  let found;
+  try {
+    found = await response.json();
+  } catch {
+    throw Error('NPM_RESPOSTA_INVALIDA');
+  }
+  if (found?.name !== item.name || found.version !== item.version ||
+      found.dist?.integrity !== item.integrity) throw Error('NPM_VERSAO_DIVERGENTE');
+  return true;
+}
+
+/** Um resultado ambíguo permite nova consulta, nunca uma segunda escrita automática. */
+export async function publishOnce(item, send, request = fetch) {
+  if (await lookup(item, request)) return 'existing';
+  await send();
+  if (!await lookup(item, request)) throw Error('NPM_PUBLICACAO_NAO_CONFIRMADA');
+  return 'published';
+}
