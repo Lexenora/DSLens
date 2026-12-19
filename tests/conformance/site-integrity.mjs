@@ -12,7 +12,8 @@ assert.equal(await realpath(cache), cache);
 const root = await mkdtemp(join(cache, 'site-integrity-'));
 try {
   await cp('site/dist', root, { recursive: true });
-  for (const name of ['index.html', 'assets/dslens.browser.min.js', 'assets/demo-core.js',
+  for (const name of ['index.html', 'assets/home.js', 'fixtures/users.json',
+    'assets/dslens.browser.min.js', 'assets/demo-core.js',
     'assets/portal.css', 'manifests/plugin.json', 'docs/history.json', 'docs/index.html',
     'docs/states/' + data.latest + '/README.md.html']) {
     const file = join(root, name);

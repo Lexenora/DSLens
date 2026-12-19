@@ -1,9 +1,9 @@
 /* Origem: https://github.com/Lexenora/DSLens | Autor: JeanCarloEM | MPL-2.0 https://mozilla.org/MPL/2.0/ */
-import { cp, lstat, mkdir, mkdtemp, readFile, readdir, realpath, rename, rm } from 'node:fs/promises';
-import { join } from 'node:path';
+import { writeFile, lstat, mkdir, mkdtemp, readFile, readdir, realpath, rename, rm } from 'node:fs/promises';
+import { dirname, join } from 'node:path';
 import boundaryApi from '../../.ia.rules/core/runtime/scripts/repository-boundary.js';
 import { loadHistory, writePortal } from './portal.mjs';
-import { sources, verifySite } from './verify.mjs';
+import { sources, sourceBytes, verifySite } from './verify.mjs';
 
 const { assertRepositoryTarget, resolveRepositoryBoundary } = boundaryApi;
 const boundary = resolveRepositoryBoundary(process.cwd());
@@ -42,10 +42,14 @@ async function build() {
   let preserve = false;
   try {
     await mkdir(next);
-    for (const [source, name] of sources) await cp(source, join(next, name), { recursive: true });
+    for (const [source, name] of sources) {
+      const file = target(join(next, name));
+      await mkdir(dirname(file), { recursive: true });
+      await writeFile(file, await sourceBytes(source), { flag: 'wx' });
+    }
     await writePortal(join(next, 'docs'), data);
     const html = await readFile(join(next, 'index.html'), 'utf8');
-    for (const expected of ['Content-Security-Policy', './assets/site.js',
+    for (const expected of ['Content-Security-Policy', './assets/home.js',
       './manifests/components/index.json', './docs/index.html'])
       if (!html.includes(expected)) throw Error('SITE_REFERENCIA');
     await verifySite(next, data);

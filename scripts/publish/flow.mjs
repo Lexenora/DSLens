@@ -71,6 +71,7 @@ async function publishVerify() {
     'site/dist/docs/index.html',
     'site/dist/docs/history.json',
     'site/dist/assets/portal.css',
+    'site/dist/assets/home.js',
     'site/dist/assets/site.js',
     'site/dist/assets/demo-core.js',
     'site/dist/assets/dslens.browser.min.js',

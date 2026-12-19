@@ -9,54 +9,30 @@ import {
 } from './demo-core.js';
 
 const api = { resolveDslData, resolveParserExpression };
-const list = document.querySelector('#examples');
-const panel = document.querySelector('#panel');
-
-for (const example of DSLENS_DEMO_EXAMPLES) {
-  const button = document.createElement('button');
-  button.type = 'button';
-  button.textContent = example.title;
-  button.addEventListener('click', () => {
-    history.replaceState(null, '', `#${example.id}`);
-    render(example.id);
-  });
-  list.append(button);
-}
-
-async function render(id) {
-  const example =
-    DSLENS_DEMO_EXAMPLES.find((item) => item.id === id) ??
-    DSLENS_DEMO_EXAMPLES[0];
-  for (const button of list.querySelectorAll('button'))
-    button.setAttribute(
-      'aria-current',
-      button.textContent === example.title ? 'true' : 'false',
-    );
-  panel.textContent = 'carregando';
+/** Monta o resultado fora do documento. A Home controla qual seleção permanece visível. */
+export async function render(id) {
+  const example = DSLENS_DEMO_EXAMPLES.find(item => item.id === id);
+  if (!example) throw Error('DEMO_AUSENTE');
   const result = await runDslensDemoExample(example, api);
-  panel.innerHTML = `
-    <h3>${escapeHtml(example.title)}</h3>
-    <p class="meta"><a href="${escapeAttribute(example.sourceUrl)}">${escapeHtml(example.sourceLabel)}</a> · ${escapeHtml(example.classification)} · ${escapeHtml(example.format)} · ${escapeHtml(result.status)} · ${result.durationMs} ms</p>
-    <h4>Comando executado</h4>
-    <pre><code>${escapeHtml(example.command)}</code></pre>
-    <h4>Resultado real</h4>
-    <pre><code>${escapeHtml(JSON.stringify(result, null, 2))}</code></pre>
-  `;
+  const content = document.createDocumentFragment();
+  const append = (tag, text) => {
+    const element = document.createElement(tag);
+    element.textContent = text;
+    content.append(element);
+    return element;
+  };
+  append('h3', example.title);
+  const source = document.createElement('a');
+  source.href = example.sourceUrl;
+  source.textContent = example.sourceLabel;
+  append('p', '').append(source, ' · ', example.classification, ' · ', example.format,
+    ' · ', result.status, ' · ', String(result.durationMs), ' ms');
+  for (const [label, value] of [['Expressão', example.command],
+    ['Resultado e diagnóstico', JSON.stringify(result, null, 2)]]) {
+    append('h4', label);
+    const code = document.createElement('code');
+    code.textContent = value;
+    append('pre', '').append(code);
+  }
+  return content;
 }
-
-function escapeHtml(value) {
-  return String(value).replace(/[&<>"']/g, (char) => ({
-    '&': '&amp;',
-    '<': '&lt;',
-    '>': '&gt;',
-    '"': '&quot;',
-    "'": '&#39;',
-  })[char]);
-}
-
-function escapeAttribute(value) {
-  return escapeHtml(value).replace(/`/g, '&#96;');
-}
-
-await render(location.hash.slice(1) || DSLENS_DEMO_EXAMPLES[0].id);
-

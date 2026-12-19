@@ -1,79 +1,81 @@
-<!-- Origem: https://github.com/jcempro/DSLens | Autor: JeanCarloEM | MPL-2.0 https://mozilla.org/MPL/2.0/ -->
+<!-- Origem: https://github.com/Lexenora/DSLens | Autor: JeanCarloEM | MPL-2.0 https://mozilla.org/MPL/2.0/ -->
 <!doctype html>
 <html lang="pt-BR">
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <meta
-      http-equiv="Content-Security-Policy"
-      content="default-src 'self'; connect-src 'self' https://api.github.com; script-src 'self'; style-src 'self'; img-src 'self' data:; base-uri 'none'; form-action 'none'"
-    />
-    <title>DSLens</title>
+    <meta http-equiv="Content-Security-Policy"
+      content="default-src 'self'; connect-src 'self' https://api.github.com; script-src 'self'; style-src 'self'; img-src 'self' data:; base-uri 'none'; form-action 'none'" />
+    <title>DSLens · Seletores para dados estruturados</title>
+    <meta name="description" content="Consulte dados JSON e XML com o DSLens. Explore os exemplos, instale a biblioteca e consulte a documentação." />
     <link rel="stylesheet" href="./assets/site.css" />
   </head>
   <body>
-    <header class="hero">
-      <nav>
-        <strong>DSLens</strong>
+    <a class="skip" href="#main">Ir para o conteúdo</a>
+    <header>
+      <strong>DSLens</strong>
+      <nav aria-label="Principal">
+        <a href="#demo">Demos</a>
         <a href="#install">Instalação</a>
         <a href="#imports">Imports</a>
         <a href="./docs/index.html">Documentação</a>
-        <a href="#demo">Demo</a>
         <a href="https://github.com/Lexenora/DSLens">GitHub</a>
       </nav>
-      <section>
-        <p class="eyebrow">Seletores estruturais para dados remotos</p>
-        <h1>DSLens</h1>
-        <p>
-          Biblioteca multilinguagem para resolver valores em JSON, XML e dados
-          estruturados com uma DSL declarativa, determinística e testável.
-        </p>
-      </section>
     </header>
-    <main>
-      <section id="install" class="band">
+    <main id="main">
+      <section class="hero" aria-labelledby="product">
+        <div>
+          <p class="eyebrow">Seletores para dados estruturados</p>
+          <h1 id="product">DSLens</h1>
+          <p>Busque um valor, filtre uma lista ou conte resultados em JSON e XML com uma expressão declarativa.</p>
+          <a class="action" href="#demo">Explorar as demos</a>
+          <a href="./docs/index.html">Ler a documentação</a>
+        </div>
+        <img src="./assets/signal.svg" width="1200" height="800" alt="" />
+      </section>
+      <section id="demo" aria-labelledby="examples-title">
+        <h2 id="examples-title">Demos</h2>
+        <p>Escolha um exemplo. Apenas a consulta ao GitHub usa um serviço externo.</p>
+        <nav id="examples" aria-label="Exemplos">
+          <a href="#offline-users-json">Usuários ativos em JSON</a>
+          <a href="#offline-xml-dom">Título em XML</a>
+          <a href="#yaml-documental">Limites do YAML</a>
+          <a href="#github-license-live">Licença no GitHub ↗</a>
+        </nav>
+        <article id="panel" aria-label="Exemplo selecionado" aria-live="polite" tabindex="-1">
+          <p>Os exemplos são carregados sob demanda.</p>
+        </article>
+        <noscript>Ative o JavaScript para executar os exemplos ou consulte a <a href="./docs/index.html">documentação</a>.</noscript>
+      </section>
+      <section id="install">
         <h2>Instalação</h2>
         <pre><code>npm install @jeancarloem/dslens</code></pre>
+        <a href="https://www.npmjs.com/package/@jeancarloem/dslens">Ver o pacote no npm</a>
       </section>
-      <section id="imports" class="grid">
-        <article>
-          <h2>TypeScript</h2>
-          <pre><code>import { resolveDslData } from "@jeancarloem/dslens";
-import { resolveDslData } from "@jeancarloem/dslens/components/resolve-data";</code></pre>
-        </article>
-        <article>
-          <h2>Browser</h2>
-          <pre><code>import { resolveParserExpression } from "@jeancarloem/dslens/browser";
-import { resolveParserExpression } from "@jeancarloem/dslens/browser/components/resolve-source";</code></pre>
-        </article>
-      </section>
-      <section class="band">
-        <h2>Manifests</h2>
-        <p>
-          O índice compacto aponta para manifests individuais de máquina e
-          documentação humana por componente.
-        </p>
-        <p>
-          <a href="./manifests/components/index.json">Índice JSON</a>
-          <a href="./docs/index.html">Documentação</a>
-          <a href="https://www.npmjs.com/package/@jeancarloem/dslens">NPM</a>
-          <a href="https://jeancarloem.com">JeanCarloEM</a>
-        </p>
-      </section>
-      <section id="demo" class="demo">
-        <div>
-          <h2>Demo real client-side</h2>
-          <p>
-            Cada exemplo mostra fonte, formato, comando executado, estado e
-            resultado retornado no navegador. Fontes incompatíveis não são
-            simuladas.
-          </p>
+      <section id="imports">
+        <h2>Imports</h2>
+        <p>Use a entrada completa ou importe apenas o componente desejado.</p>
+        <div class="grid">
+          <article>
+            <h3>TypeScript</h3>
+            <pre><code>import { resolveDslData } from "@jeancarloem/dslens";</code></pre>
+            <pre><code>import { resolveDslData } from "@jeancarloem/dslens/components/resolve-data";</code></pre>
+          </article>
+          <article>
+            <h3>Browser</h3>
+            <pre><code>import { resolveParserExpression } from "@jeancarloem/dslens/browser";</code></pre>
+            <pre><code>import { resolveParserExpression } from "@jeancarloem/dslens/browser/components/resolve-source";</code></pre>
+          </article>
         </div>
-        <nav id="examples" aria-label="Exemplos"></nav>
-        <article id="panel" aria-live="polite"></article>
+      </section>
+      <section>
+        <h2>Componentes e testes</h2>
+        <p>O <a href="./manifests/components/index.json">índice JSON</a> reúne os manifestos de cada componente.</p>
+        <p>Este site estático não tem um executor conectado para iniciar a suíte.
+          <a href="https://github.com/Lexenora/DSLens/actions/workflows/tests.yml?query=branch%3Adev">Consultar as execuções em dev</a></p>
       </section>
     </main>
-    <script type="module" src="./assets/site.js"></script>
+    <footer>DSLens · <a href="https://jeancarloem.com">JeanCarloEM</a> · MPL-2.0</footer>
+    <script type="module" src="./assets/home.js"></script>
   </body>
 </html>
-

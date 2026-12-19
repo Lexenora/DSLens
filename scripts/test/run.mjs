@@ -415,6 +415,9 @@ nullish: null
     run('portal', process.execPath, ['tests/conformance/portal.mjs']);
     run('site-integrity', process.execPath, ['tests/conformance/site-integrity.mjs']);
     run('pages-dispatch', process.execPath, ['tests/conformance/pages-dispatch.mjs']);
+    run('site-home', process.execPath, ['tests/conformance/home.mjs']);
+    if (process.env.DSLENS_BROWSER_EXECUTABLE)
+      run('browser-http-home', process.execPath, ['tests/conformance/home-browser.mjs']);
     const site = await readFile('site/dist/index.html', 'utf8');
     const demo = await readFile('site/dist/assets/demo-core.js', 'utf8');
     const bundle = await readFile(

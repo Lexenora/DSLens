@@ -1,0 +1,107 @@
+/* Origem: https://github.com/Lexenora/DSLens | Autor: JeanCarloEM | MPL-2.0 https://mozilla.org/MPL/2.0/ */
+import assert from 'node:assert/strict';
+import { execFile } from 'node:child_process';
+import { once } from 'node:events';
+import { mkdtemp, readFile, realpath, rm } from 'node:fs/promises';
+import { createServer } from 'node:http';
+import { extname, join, resolve } from 'node:path';
+import { promisify } from 'node:util';
+
+const files = new Map();
+const types = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript',
+  '.css': 'text/css', '.svg': 'image/svg+xml', '.json': 'application/json' };
+for (const file of ['index.html', 'assets/home.js', 'assets/site.js', 'assets/demo-core.js',
+  'assets/dslens.browser.min.js', 'assets/site.css', 'assets/signal.svg', 'fixtures/users.json'])
+  files.set('/DSLens/' + file, await readFile('site/dist/' + file));
+
+// O iframe usa a página real e sua CSP. O teste só interage com os controles publicados.
+async function exercise() {
+  const pause = () => new Promise(done => setTimeout(done, 20));
+  const check = (condition, label) => { if (!condition) throw Error(label); };
+  const wait = async (condition, label) => {
+    for (let i = 0; i < 300; i++) {
+      if (condition()) return;
+      await pause();
+    }
+    throw Error(label);
+  };
+  const frame = document.querySelector('iframe');
+  const page = () => frame.contentDocument;
+  const find = selector => page().querySelector(selector);
+  const ready = () => !!find('#panel') && page().readyState === 'complete';
+  const load = async () => {
+    const done = new Promise(resolve => frame.addEventListener('load', resolve, { once: true }));
+    frame.src = '/DSLens/index.html';
+    await done;
+    check(ready(), 'entrada');
+  };
+  await load();
+  for (const width of [320, 390, 1280]) {
+    frame.width = width;
+    await pause();
+    const root = page().documentElement;
+    check(root.scrollWidth === root.clientWidth, 'largura ' + width);
+  }
+  const initial = frame.contentWindow.performance.getEntriesByType('resource');
+  check(!initial.some(r => /\/(?:site|demo-core|dslens.browser.min)\.js|api\.github/u.test(r.name)), 'carga inicial');
+  const select = () => find('[href="#offline-users-json"]').click();
+  select();
+  await wait(() => find('#panel a')?.textContent === 'Recarregar a página', 'falha');
+  check(page().activeElement === find('#panel') && !find('#panel').hasAttribute('aria-busy'), 'foco');
+  const recovered = new Promise(resolve => frame.addEventListener('load', resolve, { once: true }));
+  find('#panel a').click();
+  await recovered;
+  await wait(() => !!find('#panel pre:last-of-type code'), 'recuperação');
+  const result = () => JSON.parse(find('#panel pre:last-of-type code').textContent);
+  check(result().result === '["Ana","Carla"]', 'dados');
+  check(find('#panel a').pathname === '/DSLens/fixtures/users.json', 'fonte');
+  find('[href="#yaml-documental"]').click();
+  find('[href="#offline-xml-dom"]').click();
+  await wait(() => !!find('#panel pre:last-of-type code'), 'troca');
+  check(result().id === 'offline-xml-dom' && result().result === 'Ana', 'última seleção');
+  check(page().querySelectorAll('[aria-current]').length === 1, 'seleção');
+  return 'HOME_BROWSER_OK';
+}
+
+let report;
+let pending;
+let requests = 0;
+const server = createServer(async (req, res) => {
+  if (req.url === '/') {
+    res.writeHead(200, { 'content-type': 'text/html; charset=utf-8' }).end(
+      '<img src="/pending"><iframe height="800"></iframe><script type="module">' +
+      'const result=await (' + exercise.toString() + ')().catch(e=>e.message);' +
+      'await fetch("/report",{method:"POST",body:result})</script>');
+  } else if (req.url === '/pending' && !report) pending = res;
+  else if (req.url === '/report' && req.method === 'POST') {
+    req.setEncoding('utf8');
+    report = '';
+    for await (const chunk of req) report += chunk;
+    res.end();
+    pending?.end();
+  } else if (req.url === '/DSLens/assets/site.js' && ++requests === 1) res.writeHead(503).end();
+  else if (files.has(req.url)) res.writeHead(200, {
+    'content-type': types[extname(req.url)], 'cache-control': 'no-store',
+  }).end(files.get(req.url));
+  else res.writeHead(404).end();
+});
+const root = resolve('.runtime');
+assert.equal(await realpath(root), root);
+const profile = await mkdtemp(join(root, 'chrome-home-'));
+try {
+  server.listen(0, '127.0.0.1');
+  await once(server, 'listening');
+  await promisify(execFile)(process.env.DSLENS_BROWSER_EXECUTABLE, [
+    '--headless', '--dump-dom', '--no-first-run', '--disable-extensions', '--disable-sync',
+    '--disable-background-networking', '--no-proxy-server', '--user-data-dir=' + profile,
+    '--host-resolver-rules=MAP * ~NOTFOUND, EXCLUDE 127.0.0.1',
+    'http://127.0.0.1:' + server.address().port,
+  ], { timeout: 30000, windowsHide: true });
+  assert.equal(report, 'HOME_BROWSER_OK');
+  assert.equal(requests, 2);
+  console.log(report);
+} finally {
+  server.closeAllConnections();
+  server.close();
+  await rm(profile, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 });
+}
