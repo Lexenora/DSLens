@@ -6,6 +6,7 @@ from pathlib import Path
 
 
 def verify_selectors(resolve):
+    """Exercita a API com vetores comuns, limites e dados próprios."""
     folder = Path(__file__).resolve().parent
     invalid = []
     for filename in ('selectors-v3.json', 'selectors-v4.json', 'selectors-v4-text.json',
@@ -30,9 +31,7 @@ def verify_selectors(resolve):
         query = 'count(.items[?(' + '!' * depth + '@.id)])'
         expected = '3' if depth == 64 else None
         assert resolve(observed, query) == expected, (depth, expected)
-        if depth == 64:
-            assert observed.reads > 0
-            observed.reads = 0
+        assert observed.reads == 0, 'a seleção chamou __contains__'
     for path in invalid:
         assert resolve(observed, path) is None, path
     assert observed.reads == 0, 'consulta inválida percorreu os dados'
@@ -54,13 +53,69 @@ def verify_selectors(resolve):
     assert resolve(maps, 'all(' + by_name + '->name)') == '["tag"]'
     assert reads == []
     assert resolve(maps, 'all(' + by_name + '->value)') == '["sol"]'
-    assert reads == ['tag']
-    reads.clear()
+    assert reads == []
     assert resolve(maps, 'all(.items[?(@.props[*]="sol")]->value)') == '["sol"]'
-    assert reads == ['tag', 'cor']
+    assert reads == []
+    verify_own_data(resolve)
     props = {f'x{i}': i for i in range(513)}
     assert resolve({'items': [{'props': props}, {'props': props}]},
                    'count(.items[?(@.props[*])]->name)') is None
+
+
+def verify_own_data(resolve):
+    """Exige dados próprios sem executar métodos, descritores ou conversores."""
+    calls = []
+
+    def trap(*args):
+        """Registra acessos mesmo se a fachada capturar a exceção."""
+        calls.append('acesso')
+        raise AssertionError('método do dado executado')
+
+    class MappingData(dict):
+        __getitem__ = __missing__ = __contains__ = __iter__ = trap
+        __len__ = __str__ = __repr__ = keys = items = values = get = trap
+        inherited = property(trap)
+
+    class SequenceData(list):
+        __iter__ = __len__ = __getitem__ = __str__ = __repr__ = trap
+
+    class Opaque:
+        __class__ = property(trap)
+        __hash__ = __eq__ = __str__ = __repr__ = trap
+        field = property(trap)
+
+    class ForeignKey(str):
+        __hash__ = str.__hash__
+        __eq__ = trap
+
+    props = MappingData(tag='sol', missing=None, method=trap, opaque=Opaque(),
+                        constructor='bloqueado', __proto__='bloqueado', prototype='bloqueado')
+    props[ForeignKey('other')] = 'bloqueado'
+    data = MappingData(items=SequenceData([MappingData(props=props)]))
+    for field in ['constructor', 'prototype', '__proto__', 'inherited', 'other', 'method', 'opaque']:
+        assert resolve(props, 'exists(.' + field + ')') == 'false', field
+    assert resolve(Opaque(), 'exists(.field)') == 'false'
+    assert resolve(data, '.items[0].props.tag') == 'sol'
+    assert resolve(data, 'all(..tag)') == '["sol"]'
+    assert resolve(data, 'all(.items[*].props[*])') == '["sol",null]'
+    assert resolve(data, 'all(.items[?(@.props[*])]->name)') == '["tag","missing"]'
+    assert resolve(data, 'all(.items[?(token(name(@.props[*]),"tag"))]->value)') == '["sol"]'
+    assert resolve(data, 'all(.items[?(@.props="sol")])') == '[]'
+    assert resolve(data, 'all(.items[0].props)') == '[{"missing":null,"tag":"sol"}]'
+    assert resolve(data, 'first(.items[0].props)') == "{'tag': 'sol', 'missing': None}"
+    seq = SequenceData(['lua', 'sol', None])
+    assert resolve([{'v': seq}], 'count([?(token(@.v,"sol"))])') == '1'
+    assert resolve({'v': seq}, 'all(.v)') == '[["lua","sol",null]]'
+    assert resolve({'v': seq}, 'first(.v)') == "['lua', 'sol', None]"
+    assert resolve([{'v': True}], 'count([?(@.v=1)])') == '0'
+    assert resolve([{'v': 1}], 'count([?(@.v=true)])') == '0'
+    assert resolve([{'v': True}], 'count([?(@.v>0)])') == '0'
+    cycle = {}
+    cycle['self'] = cycle
+    assert resolve({'v': cycle}, 'count(.v)') == '1'
+    assert resolve({'v': cycle}, 'first(.v)') is None
+    assert resolve({'v': [1] * 10001}, 'all(.v)') is None
+    assert not calls, calls
 
 
 if __name__ == '__main__':
