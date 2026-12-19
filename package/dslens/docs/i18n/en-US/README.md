@@ -402,6 +402,8 @@ Example categories
 
 Each example shows a source link, format, exact command, status, duration and actual result. The demo reports CORS issues, timeouts, invalid responses and incompatible sources as states and never fabricates results.
 
+Before running `npm test` or building the site, install the SCSS compiler with `npm ci --prefix site --ignore-scripts --no-audit --no-fund` from the repository root. Repeat after changes to `site/package-lock.json`.
+
 Generate the public site in `site/dist` with these commands.
 
 ```bash

@@ -1,6 +1,7 @@
 /* Origem: https://github.com/Lexenora/DSLens | Autor: JeanCarloEM | MPL-2.0 https://mozilla.org/MPL/2.0/ */
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
+import { compileStyles } from '../../site/styles.mjs';
 import { compactHtml } from '../../scripts/site/home-assets.mjs';
 import { measureHome } from './home-assets.mjs';
 import { readFile } from 'node:fs/promises';
@@ -26,6 +27,12 @@ assert.throws(() => compactHtml('<template><pre></template></pre>'), /SITE_LITER
 const site = 'site/dist/';
 const read = path => readFile(site + path, 'utf8');
 const html = await read('index.html');
+assert.match(compileStyles('$size: 20px; a { &:focus { width: $size; } }'), /a:focus\s*\{\s*width: 20px;/u);
+assert.throws(() => compileStyles('a { width: $absent; }'));
+const css = await read('assets/site.css');
+assert.match(css, /min-height:\s*2\.8rem/u);
+assert.match(css, /min-width:\s*52rem/u);
+assert.doesNotMatch(css, /\$touch|\$wide|sourceMappingURL/u);
 const main = await read('assets/home.js');
 assert.deepEqual([...html.matchAll(/<script[^>]*src="([^"]+)"/gu)].map(match => match[1]), ['./assets/home.js']);
 assert.match(main, /import\("\.\/site\.js"\)/u);

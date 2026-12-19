@@ -32,6 +32,8 @@ jobs:
           cache: npm
       - name: Install
         run: npm ci --ignore-scripts
+      - name: Install site compiler
+        run: npm ci --prefix site --ignore-scripts --no-audit --no-fund
       - name: Check content workflow
         run: npm run publish:check
       - name: Check content contracts

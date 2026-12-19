@@ -40,6 +40,8 @@ jobs:
           python-version: ${{ matrix.python }}
       - name: Install
         run: npm ci --ignore-scripts
+      - name: Install site compiler
+        run: npm ci --prefix site --ignore-scripts --no-audit --no-fund
       - name: Install browser test clients
         working-directory: tests/conformance/frameworks
         run: npm ci --ignore-scripts --no-audit --no-fund

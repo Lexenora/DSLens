@@ -29,6 +29,9 @@ const step = job.steps.find(item => item.run === 'npm test');
 assert.ok(step, 'CI deve executar npm test');
 assert.equal(step.env?.DSLENS_BROWSER_EXECUTABLE, 'google-chrome',
   'CI deve executar a suíte do plugin no Chrome do runner Ubuntu');
+const siteInstall = 'npm ci --prefix site --ignore-scripts --no-audit --no-fund';
+const compiler = job.steps.find(item => item.run === siteInstall);
+assert.ok(compiler && job.steps.indexOf(compiler) < job.steps.indexOf(step), 'CI sem compilador do site');
 const clients = job.steps.find(item => item['working-directory'] === 'tests/conformance/frameworks');
 assert.equal(clients?.run, 'npm ci --ignore-scripts --no-audit --no-fund');
 assert.ok(job.steps.indexOf(clients) < job.steps.indexOf(step));
@@ -37,11 +40,11 @@ const installCheck = job.steps.find(item => item.run === 'npm run npm:verify');
 assert.ok(installCheck && job.steps.indexOf(installCheck) > job.steps.indexOf(step),
   'CI deve verificar a instalação do pacote após os testes');
 // Mesmo um booleano false no YAML desativa a execução da etapa.
-for (const scope of [job, clients, step, installCheck]) {
+for (const scope of [job, clients, compiler, step, installCheck]) {
   assert.ok(!Object.hasOwn(scope, 'if'), 'a matriz, os testes e a instalação devem ser incondicionais');
 }
 assert.equal(pkg.scripts['npm:verify'], 'node scripts/release/flow.mjs npm-verify');
-for (const scope of [tests, job, clients, step, installCheck]) {
+for (const scope of [tests, job, clients, compiler, step, installCheck]) {
   if (Object.hasOwn(scope, 'continue-on-error')) {
     assert.equal(scope['continue-on-error'], false, 'falha de teste ignorada');
   }
@@ -63,6 +66,7 @@ assert.equal(checkout.with['persist-credentials'], false);
 assert.deepEqual(steps.map(s => s.run).filter(Boolean), [
   'test "$GITHUB_REF" = refs/heads/dev',
   'npm ci --ignore-scripts',
+  siteInstall,
   'npm run publish:check',
   'node tests/conformance/workflows.mjs',
   'npm run build:dslens',

@@ -402,6 +402,8 @@ Classificação dos exemplos:
 
 Cada exemplo mostra link da fonte, formato, comando exato, estado, duração e resultado obtido. CORS, timeout, resposta inválida e fonte incompatível são tratados como estado da demonstração, não como resultado falso.
 
+Antes de executar `npm test` ou gerar o site, instale o compilador SCSS com `npm ci --prefix site --ignore-scripts --no-audit --no-fund` na raiz. Repita após alterações em `site/package-lock.json`.
+
 O site público é gerado em `site/dist` por:
 
 ```bash

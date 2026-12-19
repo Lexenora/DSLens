@@ -7,7 +7,7 @@ import { sourceBytes } from '../../scripts/site/home-assets.mjs';
 const paths = [
   ['site/src/index.html', 'index.html'],
   ['site/src/assets/home.ts', 'assets/home.js'],
-  ['site/src/assets/site.css', 'assets/site.css'],
+  ['site/src/assets/site.scss', 'assets/site.css'],
   ['site/src/assets/signal.svg', 'assets/signal.svg'],
   ['site/src/assets/site.tsx', 'assets/site.js'],
   ['demo/shared/demo-core.js', 'assets/demo-core.js'],

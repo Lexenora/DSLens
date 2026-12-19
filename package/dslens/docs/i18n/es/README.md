@@ -402,6 +402,8 @@ Categorías de ejemplos
 
 Cada ejemplo muestra un enlace a la fuente, el formato, el comando exacto, el estado, la duración y el resultado obtenido. La demo informa de problemas de CORS, tiempos de espera agotados, respuestas inválidas y fuentes incompatibles sin inventar resultados.
 
+Antes de ejecutar `npm test` o generar el sitio, instala el compilador SCSS con `npm ci --prefix site --ignore-scripts --no-audit --no-fund` desde la raíz del repositorio. Repite el paso cuando cambie `site/package-lock.json`.
+
 Genera el sitio público en `site/dist` con estos comandos.
 
 ```bash

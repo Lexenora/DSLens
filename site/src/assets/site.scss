@@ -1,4 +1,7 @@
 /* Origem: https://github.com/Lexenora/DSLens | Autor: JeanCarloEM | MPL-2.0 https://mozilla.org/MPL/2.0/ */
+$wide: 52rem;
+$touch: 2.8rem;
+
 :root {
   color-scheme: dark;
   --bg: #101820;
@@ -29,9 +32,12 @@ body { max-width: 78rem; margin: auto; padding: 0 clamp(1rem, 4vw, 4rem); overfl
 header, nav { display: flex; align-items: center; flex-wrap: wrap; gap: .4rem 1.4rem; }
 header { justify-content: space-between; padding-block: 1rem; }
 strong { font-size: 1.3rem; }
-a { color: var(--accent); text-underline-offset: .22em; }
-a:hover { color: var(--focus); }
-nav a, .hero a { display: inline-flex; align-items: center; min-height: 2.8rem; }
+a {
+  color: var(--accent);
+  text-underline-offset: .22em;
+  &:hover { color: var(--focus); }
+}
+nav a, .hero a { display: inline-flex; align-items: center; min-height: $touch; }
 :focus-visible { outline: .2rem solid var(--focus); outline-offset: .2rem; }
 .skip { position: absolute; top: -8rem; padding: .5rem; background: var(--panel); }
 .skip:focus { top: .5rem; }
@@ -49,12 +55,14 @@ img { width: 100%; height: auto; border-radius: 1rem; }
 .action, #examples [aria-current], #examples a:hover { background: var(--accent); color: var(--bg); font-weight: 650; }
 .action:hover { background: var(--focus); }
 #examples { gap: .4rem .7rem; }
-#panel { margin-top: 1.25rem; }
-#panel p { margin-block: .25rem; }
+#panel {
+  margin-top: 1.25rem;
+  p { margin-block: .25rem; }
+}
 article, pre { min-width: 0; background: var(--panel); padding: 1rem; border: 1px solid var(--line); border-radius: .65rem; }
 pre { white-space: pre-wrap; overflow-wrap: anywhere; }
 article pre { background: var(--bg); }
-@media (min-width: 52rem) {
+@media (min-width: $wide) {
   .hero, .grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .grid { align-items: stretch; }
 }

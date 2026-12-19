@@ -1,5 +1,6 @@
 /* Origem: https://github.com/Lexenora/DSLens | Autor: JeanCarloEM | MPL-2.0 https://mozilla.org/MPL/2.0/ */
 import { readFile } from 'node:fs/promises';
+import { compileStyles } from '../../site/styles.mjs';
 import { transform } from 'esbuild';
 import { resolveEcmascriptPolicy } from '../build/ecmascript-target.mjs';
 
@@ -8,7 +9,7 @@ const client = new Map([
   ['site/src/assets/home.ts', 'ts'],
   ['site/src/assets/site.tsx', 'tsx'],
   ['demo/shared/demo-core.js', 'js'],
-  ['site/src/assets/site.css', 'css'],
+  ['site/src/assets/site.scss', 'css'],
 ]);
 
 /** A remoção de recuos não pode alterar trechos literais. */
@@ -42,7 +43,7 @@ export async function sourceBytes(source) {
   const loader = client.get(source);
   if (!loader) return data;
   const { target } = resolveEcmascriptPolicy(new Date().getUTCFullYear());
-  const { code } = await transform(data, {
+  const { code } = await transform(loader === 'css' ? compileStyles(data) : data, {
     loader, minify: true, charset: 'utf8',
     ...(loader === 'css' ? {} : { format: 'esm', target: target.toLowerCase() }),
     banner: '/* Origem: https://github.com/Lexenora/DSLens | Autor: JeanCarloEM | MPL-2.0 https://mozilla.org/MPL/2.0/ */',
