@@ -22,6 +22,7 @@ button {
   &:disabled { opacity: .6; cursor: default; }
   &:enabled:hover { border-color: var(--focus); }
 }
+summary { cursor: pointer; min-height: base.$touch; color: var(--accent); }
 #hint { margin-top: .4rem; }
 #output { min-height: 4rem; font-size: 1.1rem; }
 #markup b { color: var(--accent); }

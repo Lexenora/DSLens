@@ -2,15 +2,22 @@
 import type * as PluginApi from '../../../package/dslens/dist/typescript/plugin.js';
 type Plugin = typeof PluginApi;
 const api = (window as Window & { DSLens?: { browserPlugin?: Plugin } }).DSLens?.browserPlugin;
-const form = document.querySelector('form')!;
-const selector = document.querySelector<HTMLInputElement>('#selector')!;
-const transform = document.querySelector<HTMLSelectElement>('#pipeline');
-const source = document.querySelector<HTMLAnchorElement>('#source')!;
-const run = document.querySelector<HTMLButtonElement>('[type="submit"]')!;
-const cancel = document.querySelector<HTMLButtonElement>('[type="button"]')!;
-const statusLine = document.querySelector('#status')!;
-const output = document.querySelector('#output')!;
-const markup = document.querySelector('#markup')!;
+const find = <T extends Element = Element>(selector: string) => document.querySelector<T>(selector);
+const form = find('form')!;
+const selector = find<HTMLInputElement>('#selector')!;
+const transform = find<HTMLSelectElement>('#pipeline');
+const source = find<HTMLAnchorElement>('#source')!;
+const run = find<HTMLButtonElement>('[type="submit"]')!;
+const cancel = find<HTMLButtonElement>('[type="button"]')!;
+const statusLine = find('#status')!;
+const output = find('#output')!;
+const markup = find('#markup')!;
+const trace = find('#trace')!;
+function report(message: string, diagnostic = '') {
+  statusLine.textContent = message;
+  trace.textContent = diagnostic;
+}
+
 let current: HTMLSpanElement | undefined;
 
 // Serializar antes da execução. O realce apenas colore tags e atributos do HTML como texto.
@@ -52,24 +59,24 @@ async function execute(plugin: Plugin) {
   current = host;
   cancel.disabled = false;
   output.setAttribute('aria-busy', 'true');
-  statusLine.textContent = 'Consultando…';
+  report('Consultando…');
   output.replaceChildren(host);
   try {
     const result = await plugin.process(host);
     if (current !== host) return;
     if (result.state === 'resolved') {
-      statusLine.textContent = 'Consulta concluída.';
+      report('Consulta concluída.', result.state);
     } else if (result.code === 'DSLENS_PLUGIN_DEPENDENCY_FORMULAKIT_UNAVAILABLE') {
-      statusLine.textContent = 'Sem FormulaKit validado. O plugin manteve o texto original.';
+      report('Sem FormulaKit validado. O plugin manteve o texto original.', result.code);
     } else {
       clearHost();
-      statusLine.textContent = 'Confira o seletor e a fonte.';
+      report('Confira o seletor e a fonte.', result.code);
       output.textContent = result.code;
     }
   } catch {
     if (current !== host) return;
     clearHost();
-    statusLine.textContent = 'Falha ao executar o plugin.';
+    report('Falha ao executar o plugin.');
   } finally {
     if (current === host) {
       output.removeAttribute('aria-busy');
@@ -84,12 +91,12 @@ form.addEventListener('submit', event => {
 });
 cancel.addEventListener('click', () => {
   clearHost();
-  statusLine.textContent = 'Consulta cancelada.';
+  report('Consulta cancelada.');
   selector.focus();
 });
 if (api) {
   run.disabled = false;
-  statusLine.textContent = 'Aguardando consulta.';
+  report('Aguardando consulta.');
   // Somente o cenário local conhecido pode executar na abertura, sem ler seletores da URL.
   if (!transform && source.origin === location.origin) {
     if (location.hash === '#ativos' && source.pathname.endsWith('/users.json')) {

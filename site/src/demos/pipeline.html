@@ -49,8 +49,11 @@
         <h2 id="result">Resultado</h2>
         <p id="status" role="status">Consulta indisponível. Verifique se o JavaScript e o plugin foram carregados.</p>
         <pre id="output" aria-live="polite"></pre>
-        <h2>HTML enviado ao plugin</h2>
-        <pre><code id="markup">Execute uma consulta para conferir o HTML.</code></pre>
+        <details>
+          <summary>Diagnóstico e HTML enviado ao plugin</summary>
+          <code id="trace"></code>
+          <pre><code id="markup">Execute uma consulta.</code></pre>
+        </details>
       </section>
     </main>
     <footer>DSLens · <a href="https://jeancarloem.com">JeanCarloEM</a> · MPL-2.0</footer>

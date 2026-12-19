@@ -82,10 +82,15 @@ async function exercise() {
   const submit = () => find('button[type="submit"]').click();
   const output = () => find('#output').textContent;
   const state = value => find('#status').textContent === value;
+  const trace = () => find('#trace').textContent;
+  const details = () => find('details');
   const done = () => state('Consulta concluída.');
   check(state('Aguardando consulta.') && !output(), 'inicial');
   submit();
   await wait(done, 'resolução');
+  check(!details().open && trace() === 'resolved', 'apenas resultado');
+  find('summary').click();
+  check(details().open && find('#trace').getClientRects().length && output() === 'Ana', 'diagnóstico visível');
   const host = find('#output [data-dslens-plugin]');
   const plugin = frame.contentWindow.DSLens.browserPlugin;
   check(plugin.getState(host) === 'resolved' && output() === 'Ana', 'slot');
@@ -104,18 +109,24 @@ async function exercise() {
   input.value = '<img src=x onerror=alert(1)>';
   submit();
   await wait(() => output().startsWith('DSLENS_PLUGIN_'), 'diagnóstico');
+  check(details().open && trace() === output(), 'código do erro sem fechar painel');
   check(!find('#markup img') && !find('#output img') && !find('#output [data-dslens-plugin]'), 'texto literal');
   input.value = '.users[1].name';
   submit();
   await fetch('/waiting', { signal: AbortSignal.timeout(5000) });
   check(find('#output').getAttribute('aria-busy') === 'true', 'carregamento');
+  check(!trace(), 'consulta sem diagnóstico antigo');
   find('button[type="button"]').click();
+  check(!trace() && details().open, 'cancelamento sem resultado antigo');
   check(state('Consulta cancelada.') && !output() && page().activeElement === input, 'cancelamento');
   input.value = '.users[2].name';
   submit();
   await wait(done, 'recuperação JSON');
   await fetch('/release');
   await pause();
+  check(trace() === 'resolved' && details().open, 'diagnóstico vigente');
+  find('summary').click();
+  check(!details().open && output() === 'Carla', 'recolher preserva resultado');
   check(output() === 'Carla' && !find('#output').hasAttribute('aria-busy'), 'resultado vigente');
   const navigate = async path => {
     const before = page();
@@ -158,7 +169,7 @@ async function exercise() {
   check(!find('#output b'), 'XML sem marcação');
   submit();
   await wait(() => state('Confira o seletor e a fonte.'), 'recusa de DTD');
-  check(output() === 'DSLENS_PLUGIN_RESOLVE_RESOLUTION_FAILED', 'diagnóstico XML');
+  check(output() === 'DSLENS_PLUGIN_RESOLVE_RESOLUTION_FAILED' && trace() === output(), 'diagnóstico XML');
   submit();
   await title();
   await navigate('index.html#offline-xml-dom');
@@ -180,6 +191,7 @@ async function exercise() {
   // O perfil bloqueia a rede externa. A falta da fonte precisa produzir um diagnóstico.
   submit();
   await wait(() => output() === 'DSLENS_PLUGIN_RESOLVE_RESOLUTION_FAILED', 'GitHub indisponível');
+  check(trace() === output() && !details().open, 'diagnóstico GitHub');
   check(external().length === 1 && external()[0].name === find('#source').href, 'fonte GitHub');
   await navigate('index.html#github-license-live');
   await wait(() => find('#source') && state('Aguardando consulta.'), 'link antigo GitHub');
@@ -210,6 +222,7 @@ async function exercise() {
       target.dataset.dslensOptions === JSON.stringify(options), 'configuração destacada');
     check(output() === 'Nome indisponível' &&
       example.querySelector('[data-dslens-result]').textContent === output(), 'conteúdo original');
+    check(trace() === 'DSLENS_PLUGIN_DEPENDENCY_FORMULAKIT_UNAVAILABLE', 'motivo da degradação');
     check(api.getState(target) === 'error' && api.getFormulaKitProvenance().state === 'unavailable' &&
       (await api.process(target)).code === 'DSLENS_PLUGIN_DEPENDENCY_FORMULAKIT_UNAVAILABLE', 'diagnóstico do plugin');
     check(!find('#output [data-dslens-loader]') && !find('#output [aria-busy]') &&

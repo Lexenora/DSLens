@@ -402,6 +402,8 @@ On startup, the ESM plugin queries the local JSON file for active users. The [de
 
 Plugin queries display the source, the actual HTML and the result or diagnostic. Select another example in the local demo to cancel a pending query.
 
+On the site, open **Diagnóstico e HTML enviado ao plugin** to inspect the state or code returned by the plugin and the query markup. Close the panel to see only the result. Opening or closing the panel does not repeat the query.
+
 Before running `npm test` or building the site, install the SCSS compiler with `npm ci --prefix site --ignore-scripts --no-audit --no-fund` from the repository root. Repeat after changes to `site/package-lock.json`.
 
 Generate the public site in `site/dist` with these commands.

@@ -170,6 +170,17 @@ async function sample(send, origin, route, width) {
   await key('Enter', 13);
   await until(success, 'recuperação');
   assert.ok(await inspect(focus + ' && ' + layout));
+  const summary = 'document.activeElement.matches("summary:focus-visible")';
+  for (let i = 0; i < 4 && !await inspect(summary); i++) await key('Tab', 9);
+  assert.ok(await inspect(summary));
+  const open = 'document.querySelector("details").open';
+  assert.equal(await inspect(open), false);
+  await key('Enter', 13);
+  await until(open, 'diagnóstico');
+  assert.ok(await inspect(layout + ' && document.querySelector("#trace").textContent === "resolved"'));
+  await key('Enter', 13);
+  await until('!' + open, 'resultado');
+  assert.ok(await inspect(summary + ' && ' + success));
   await send('Target.closeTarget', { targetId });
   console.log(JSON.stringify({ route, width, cpuRate, latency, downloadThroughput, uploadThroughput,
     cold, total, readyMs, paintMs, queryMs: Math.round(end - start), firstMs: Math.round(end),

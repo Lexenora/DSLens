@@ -402,6 +402,8 @@ A abertura consulta os usuários ativos do JSON local pelo plugin ESM. O catálo
 
 As consultas pelo plugin exibem a fonte, o HTML executado e o resultado ou diagnóstico. Selecione outro exemplo na demo local para interromper uma consulta em andamento.
 
+No site, abra **Diagnóstico e HTML enviado ao plugin** para conferir o estado ou o código retornado pelo plugin e a marcação da consulta. Feche o painel para ver só o resultado. Abrir ou fechar o painel não repete a consulta.
+
 Antes de executar `npm test` ou gerar o site, instale o compilador SCSS com `npm ci --prefix site --ignore-scripts --no-audit --no-fund` na raiz. Repita após alterações em `site/package-lock.json`.
 
 O site público é gerado em `site/dist` por:
