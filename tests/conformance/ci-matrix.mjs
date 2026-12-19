@@ -6,6 +6,8 @@ export async function checkMatrix(bytes, html) {
   assert.doesNotMatch(bytes.toString(), /innerHTML|eval\(|localStorage|sessionStorage|XMLHttpRequest|sendBeacon|Authorization/iu);
   assert.ok(html.includes("connect-src https://api.github.com;") && html.includes("form-action 'none'"));
   assert.ok(html.includes('./assets/ci.js') && html.includes('./assets/suite.css'));
+  assert.ok(html.includes('<code>npm run test:operator</code>') && html.includes('Consultar etapas'));
+  assert.doesNotMatch(html + bytes.toString(), /x-dslens-session|workflows\/tests\.yml\/dispatches|src="[^"]*start\.js"/iu);
   const { matrix } = await import('data:text/javascript;base64,' + bytes.toString('base64'));
   const run = {
     id: 12345, run_attempt: 2, repository: { full_name: 'Lexenora/DSLens' }, name: 'Tests',
