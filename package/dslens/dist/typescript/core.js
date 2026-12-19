@@ -15,6 +15,7 @@ const BLOCKED_HEADERS = new Set([
     'host',
     'transfer-encoding',
 ]);
+const isArray = Array.isArray;
 const BLOCKED_KEYS = new Set([
     '__proto__',
     'prototype',
@@ -92,7 +93,7 @@ function findExpressionClose(source, start) {
 }
 /** Valida o objeto request e aplica defaults sem coerção silenciosa. */
 function validateRequest(value) {
-    if (!value || typeof value !== 'object' || Array.isArray(value))
+    if (!value || typeof value !== 'object' || isArray(value))
         invalid();
     const input = value;
     if (Object.keys(input).some((key) => !['method', 'query', 'headers', 'body'].includes(key)))
@@ -107,7 +108,7 @@ function validateRequest(value) {
         if (method === 'GET' ||
             !body ||
             typeof body !== 'object' ||
-            Array.isArray(body))
+            isArray(body))
             invalid();
         const bodyObject = body;
         if (!['json', 'form', 'text'].includes(String(bodyObject.encoding)))
@@ -127,7 +128,7 @@ function validateRequest(value) {
     return { method, query, headers };
 }
 function validateScalarRecord(value) {
-    if (!value || typeof value !== 'object' || Array.isArray(value))
+    if (!value || typeof value !== 'object' || isArray(value))
         invalid();
     const result = Object.create(null);
     for (const [key, item] of Object.entries(value)) {
@@ -138,7 +139,7 @@ function validateScalarRecord(value) {
     return result;
 }
 function validateHeaders(value) {
-    if (!value || typeof value !== 'object' || Array.isArray(value))
+    if (!value || typeof value !== 'object' || isArray(value))
         invalid();
     const result = Object.create(null);
     for (const [key, item] of Object.entries(value)) {
@@ -148,7 +149,7 @@ function validateHeaders(value) {
             result[key] = item;
         else if (item &&
             typeof item === 'object' &&
-            !Array.isArray(item) &&
+            !isArray(item) &&
             typeof item.env === 'string' &&
             Object.keys(item).length === 1)
             result[key] = { env: item.env };
@@ -470,11 +471,11 @@ function applyStep(nodes, step, state) {
         else if (step.kind === 'text')
             pushDefined(result, selectText(node));
         else if (step.kind === 'index')
-            pushDefined(result, Array.isArray(node) ? node[step.index] : undefined);
+            pushDefined(result, isArray(node) ? ownValue(node, step.index) : undefined);
         else if (step.kind === 'wildcard')
             pushAll(result, selectChildren(node));
         else if (step.kind === 'filter' || step.kind === 'project') {
-            const candidates = Array.isArray(node) || isXmlNode(node) ? selectChildren(node) : [node];
+            const candidates = isArray(node) || isXmlNode(node) ? selectChildren(node) : [node];
             for (const candidate of candidates) {
                 if (step.kind === 'project')
                     projectMembers(candidate, step.predicate, step.direction, state, result);
@@ -514,20 +515,9 @@ function matchesMemberValue(value, predicate, state) {
 }
 function projectMembers(node, predicate, direction, state, result) {
     const testName = (predicate.kind === 'literal' || predicate.kind === 'token') && predicate.direction === 'name';
-    for (const { parent, name } of selectMembers(node, predicate.path, state)) {
-        // Só lê o valor se a comparação ou a projeção o exigir.
-        let value;
-        if (testName) {
-            if (!matchesMemberValue(name, predicate, state))
-                continue;
-            if (direction === 'value')
-                value = parent[name];
-        }
-        else if (predicate.kind !== 'exists' || direction === 'value') {
-            value = parent[name];
-            if (!matchesMemberValue(value, predicate, state))
-                continue;
-        }
+    for (const { name, value } of selectMembers(node, predicate.path, state)) {
+        if (!matchesMemberValue(testName ? name : value, predicate, state))
+            continue;
         if (result.length >= LIMITS.results)
             invalid();
         result.push(direction === 'name' ? name : value);
@@ -548,25 +538,26 @@ function selectMembers(node, path, state) {
     const members = [];
     for (const parent of new Set(parents)) {
         visit(state);
-        if (!parent || typeof parent !== 'object' || Array.isArray(parent) || isXmlNode(parent))
+        if (!parent || typeof parent !== 'object' || isArray(parent) || isXmlNode(parent))
             continue;
-        const keys = last.kind === 'property' ? [last.name] : Object.keys(parent);
+        const keys = last.kind === 'property' ? [last.name] : dataKeys(parent);
         for (const key of keys) {
             visit(state);
-            if (BLOCKED_KEYS.has(key) || !Object.prototype.hasOwnProperty.call(parent, key))
+            const value = ownValue(parent, key);
+            if (value === undefined)
                 continue;
             if (members.length >= LIMITS.results)
                 invalid();
-            members.push({ parent: parent, name: key });
+            members.push({ value, name: key });
         }
     }
     return members;
 }
 function matchesToken(value, term, state) {
-    if (Array.isArray(value)) {
-        for (const member of value) {
+    if (isArray(value)) {
+        for (let i = 0; i < value.length; i++) {
             visit(state);
-            if (member === term)
+            if (ownValue(value, i) === term)
                 return true;
         }
         return false;
@@ -586,39 +577,34 @@ function matchesToken(value, term, state) {
     return tokens.has(term);
 }
 function compareScalar(actual, operator, expected) {
-    const normalized = normalizeScalar(actual);
+    if (actual && typeof actual === 'object')
+        return false;
     if (operator === '=')
-        return normalized === expected;
+        return actual === expected;
     if (operator === '!=')
-        return normalized !== expected;
-    if (typeof normalized !== 'number' || typeof expected !== 'number')
+        return actual !== expected;
+    if (typeof actual !== 'number' || typeof expected !== 'number')
         return false;
     if (operator === '>')
-        return normalized > expected;
+        return actual > expected;
     if (operator === '>=')
-        return normalized >= expected;
+        return actual >= expected;
     if (operator === '<')
-        return normalized < expected;
-    return normalized <= expected;
+        return actual < expected;
+    return actual <= expected;
 }
-function normalizeScalar(value) {
-    if (value === null || value === undefined)
-        return null;
-    if (['string', 'number', 'boolean'].includes(typeof value))
+/** Aceita somente dados próprios. Descritores de acesso não têm valor de dados. */
+function ownValue(node, key) {
+    if (BLOCKED_KEYS.has(key))
+        return;
+    const value = Object.getOwnPropertyDescriptor(node, key)?.value;
+    if (typeof value !== 'function')
         return value;
-    return String(value);
 }
 function selectProperty(node, name) {
-    if (Array.isArray(node))
+    if (!node || typeof node !== 'object' || isArray(node))
         return [];
-    if (isXmlNode(node))
-        return xmlChildrenByName(node, name);
-    if (node &&
-        typeof node === 'object' &&
-        !BLOCKED_KEYS.has(name) &&
-        Object.prototype.hasOwnProperty.call(node, name))
-        return [node[name]];
-    return [];
+    return isXmlNode(node) ? xmlChildrenByName(node, name) : [ownValue(node, name)];
 }
 function selectAttribute(node, name) {
     if (!isXmlNode(node))
@@ -636,15 +622,25 @@ function selectText(node) {
         return node.textContent ?? '';
     return typeof node === 'string' || typeof node === 'number' || typeof node === 'boolean' ? String(node) : undefined;
 }
+function dataKeys(node) {
+    const keys = Object.keys(node);
+    if (keys.length > LIMITS.visitedNodes)
+        invalid();
+    return keys;
+}
 function selectChildren(node) {
-    if (Array.isArray(node))
-        return node;
+    if (isArray(node)) {
+        if (node.length > LIMITS.visitedNodes)
+            invalid();
+        const result = [];
+        for (let i = 0; i < node.length; i++)
+            pushDefined(result, ownValue(node, i));
+        return result;
+    }
     if (isXmlNode(node))
         return Array.from(node.childNodes).filter((child) => child.nodeType === 1);
     if (node && typeof node === 'object')
-        return Object.keys(node)
-            .filter((key) => !BLOCKED_KEYS.has(key))
-            .map((key) => node[key]);
+        return dataKeys(node).map((key) => ownValue(node, key)).filter((item) => item !== undefined);
     return [];
 }
 function selectRecursive(node, target, state, depth) {
@@ -656,20 +652,18 @@ function selectRecursive(node, target, state, depth) {
     return result;
 }
 function isXmlNode(value) {
-    if (!value || typeof value !== 'object' || !('nodeType' in value) ||
-        !('childNodes' in value) || !('tagName' in value))
+    if (!value || typeof value !== 'object' || !('nodeType' in value) || typeof Element === 'undefined')
         return false;
-    // Verifica o método do DOM sem executar getters de membros homônimos.
-    for (let proto = value; proto; proto = Object.getPrototypeOf(proto)) {
-        const method = Object.getOwnPropertyDescriptor(proto, 'getAttribute');
-        if (method)
-            return typeof method.value === 'function';
+    // A marca nativa aceita elementos de outro frame sem invocar métodos do dado.
+    try {
+        Element.prototype.hasAttribute.call(value, 'id');
+        return true;
     }
-    return false;
+    catch {
+        return false;
+    }
 }
 function xmlChildrenByName(node, name) {
-    if (!isXmlNode(node))
-        return [];
     return Array.from(node.childNodes).filter((child) => {
         const item = child;
         if (item.nodeType !== 1)
@@ -704,25 +698,33 @@ function materialize(values, mode) {
     const selected = mode === 'first' ? values[0] : values.length === 1 ? values[0] : values;
     if (selected === undefined || selected === null)
         return null;
-    if (Array.isArray(selected))
+    if (isArray(selected))
         return selected.length ? stableJson(selected) : null;
-    return typeof selected === 'object' && !isXmlNode(selected) ? String(selected) : String(toJsonValue(selected));
+    // O retorno legado de um mapa não deve chamar conversores fornecidos pelo dado.
+    if (isXmlNode(selected))
+        return selected.textContent ?? '';
+    return typeof selected === 'object' ? '[object Object]' : String(selected);
 }
-function toJsonValue(value) {
+function toJsonValue(value, state, depth) {
+    if (depth > LIMITS.recursiveDepth)
+        invalid();
+    visit(state);
     if (isXmlNode(value))
         return value.textContent ?? '';
-    if (Array.isArray(value))
-        return value.map(toJsonValue);
+    if (isArray(value)) {
+        if (value.length > LIMITS.visitedNodes)
+            invalid();
+        return Array.from({ length: value.length }, (_, i) => toJsonValue(ownValue(value, i), state, depth + 1));
+    }
     if (value && typeof value === 'object') {
-        const result = {};
-        for (const key of Object.keys(value).sort())
-            if (!BLOCKED_KEYS.has(key))
-                result[key] = toJsonValue(value[key]);
+        const result = Object.create(null);
+        for (const key of dataKeys(value).sort())
+            result[key] = toJsonValue(ownValue(value, key), state, depth + 1);
         return result;
     }
     return value;
 }
 function stableJson(value) {
-    return JSON.stringify(toJsonValue(value));
+    return JSON.stringify(toJsonValue(value, { visited: 0 }, 0));
 }
 //# sourceMappingURL=core.js.map

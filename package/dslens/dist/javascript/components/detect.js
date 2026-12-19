@@ -11,6 +11,7 @@ var BLOCKED_HEADERS = /* @__PURE__ */ new Set([
   "host",
   "transfer-encoding"
 ]);
+var isArray = Array.isArray;
 function parseDslExpression(source) {
   const prefix = source.match(/^\$\{\s*(["'])(.*?)\1/u);
   if (!prefix) return null;
@@ -57,7 +58,7 @@ function findExpressionClose(source, start) {
   return -1;
 }
 function validateRequest(value) {
-  if (!value || typeof value !== "object" || Array.isArray(value))
+  if (!value || typeof value !== "object" || isArray(value))
     invalid();
   const input = value;
   if (Object.keys(input).some(
@@ -71,7 +72,7 @@ function validateRequest(value) {
   const headers = validateHeaders(input.headers ?? {});
   const body = input.body;
   if (body !== void 0) {
-    if (method === "GET" || !body || typeof body !== "object" || Array.isArray(body))
+    if (method === "GET" || !body || typeof body !== "object" || isArray(body))
       invalid();
     const bodyObject = body;
     if (!["json", "form", "text"].includes(String(bodyObject.encoding)))
@@ -91,7 +92,7 @@ function validateRequest(value) {
   return { method, query, headers };
 }
 function validateScalarRecord(value) {
-  if (!value || typeof value !== "object" || Array.isArray(value))
+  if (!value || typeof value !== "object" || isArray(value))
     invalid();
   const result = /* @__PURE__ */ Object.create(null);
   for (const [key, item] of Object.entries(value)) {
@@ -102,14 +103,14 @@ function validateScalarRecord(value) {
   return result;
 }
 function validateHeaders(value) {
-  if (!value || typeof value !== "object" || Array.isArray(value))
+  if (!value || typeof value !== "object" || isArray(value))
     invalid();
   const result = /* @__PURE__ */ Object.create(null);
   for (const [key, item] of Object.entries(value)) {
     if (BLOCKED_HEADERS.has(key.toLowerCase()))
       invalid();
     if (typeof item === "string") result[key] = item;
-    else if (item && typeof item === "object" && !Array.isArray(item) && typeof item.env === "string" && Object.keys(item).length === 1)
+    else if (item && typeof item === "object" && !isArray(item) && typeof item.env === "string" && Object.keys(item).length === 1)
       result[key] = { env: item.env };
     else invalid();
   }

@@ -35,7 +35,8 @@ const BLOCKED_HEADERS = new Set([
   'host',
   'transfer-encoding',
 ]);
-const BLOCKED_KEYS = new Set([
+const isArray = Array.isArray;
+const BLOCKED_KEYS = new Set<string | number>([
   '__proto__',
   'prototype',
   'constructor',
@@ -130,7 +131,7 @@ function findExpressionClose(source: string, start: number): number {
 
 /** Valida o objeto request e aplica defaults sem coerção silenciosa. */
 function validateRequest(value: unknown): DslRequest {
-  if (!value || typeof value !== 'object' || Array.isArray(value))
+  if (!value || typeof value !== 'object' || isArray(value))
     invalid();
   const input = value as Record<string, unknown>;
   if (
@@ -150,7 +151,7 @@ function validateRequest(value: unknown): DslRequest {
       method === 'GET' ||
       !body ||
       typeof body !== 'object' ||
-      Array.isArray(body)
+      isArray(body)
     )
       invalid();
     const bodyObject = body as Record<string, unknown>;
@@ -174,7 +175,7 @@ function validateRequest(value: unknown): DslRequest {
 }
 
 function validateScalarRecord(value: unknown) {
-  if (!value || typeof value !== 'object' || Array.isArray(value))
+  if (!value || typeof value !== 'object' || isArray(value))
     invalid();
   const result: Record<string, string | number | boolean> = Object.create(null);
   for (const [key, item] of Object.entries(value)) {
@@ -186,7 +187,7 @@ function validateScalarRecord(value: unknown) {
 }
 
 function validateHeaders(value: unknown) {
-  if (!value || typeof value !== 'object' || Array.isArray(value))
+  if (!value || typeof value !== 'object' || isArray(value))
     invalid();
   const result: Record<string, string | DslEnvReference> = Object.create(null);
   for (const [key, item] of Object.entries(value)) {
@@ -196,7 +197,7 @@ function validateHeaders(value: unknown) {
     else if (
       item &&
       typeof item === 'object' &&
-      !Array.isArray(item) &&
+      !isArray(item) &&
       typeof (item as Record<string, unknown>).env === 'string' &&
       Object.keys(item).length === 1
     )
@@ -279,7 +280,7 @@ type Predicate =
 type PositivePredicate = Exclude<Predicate, { kind: 'not' }>;
 
 interface MapMember {
-  readonly parent: Record<string, unknown>;
+  readonly value: unknown;
   readonly name: string;
 }
 
@@ -554,11 +555,11 @@ function applyStep(
     if (step.kind === 'property') pushAll(result, selectProperty(node, step.name));
     else if (step.kind === 'attribute') pushDefined(result, selectAttribute(node, step.name));
     else if (step.kind === 'text') pushDefined(result, selectText(node));
-    else if (step.kind === 'index') pushDefined(result, Array.isArray(node) ? node[step.index] : undefined);
+    else if (step.kind === 'index') pushDefined(result, isArray(node) ? ownValue(node, step.index) : undefined);
     else if (step.kind === 'wildcard') pushAll(result, selectChildren(node));
     else if (step.kind === 'filter' || step.kind === 'project') {
       const candidates =
-        Array.isArray(node) || isXmlNode(node) ? selectChildren(node) : [node];
+        isArray(node) || isXmlNode(node) ? selectChildren(node) : [node];
       for (const candidate of candidates) {
         if (step.kind === 'project') projectMembers(candidate, step.predicate, step.direction, state, result);
         else if (matchesPredicate(candidate, step.predicate, state)) result.push(candidate);
@@ -599,16 +600,8 @@ function projectMembers(
   node: unknown, predicate: PositivePredicate, direction: 'name' | 'value', state: EvalState, result: unknown[],
 ): void {
   const testName = (predicate.kind === 'literal' || predicate.kind === 'token') && predicate.direction === 'name';
-  for (const { parent, name } of selectMembers(node, predicate.path, state)) {
-    // Só lê o valor se a comparação ou a projeção o exigir.
-    let value: unknown;
-    if (testName) {
-      if (!matchesMemberValue(name, predicate, state)) continue;
-      if (direction === 'value') value = parent[name];
-    } else if (predicate.kind !== 'exists' || direction === 'value') {
-      value = parent[name];
-      if (!matchesMemberValue(value, predicate, state)) continue;
-    }
+  for (const { name, value } of selectMembers(node, predicate.path, state)) {
+    if (!matchesMemberValue(testName ? name : value, predicate, state)) continue;
     if (result.length >= LIMITS.results) invalid();
     result.push(direction === 'name' ? name : value);
   }
@@ -628,23 +621,24 @@ function selectMembers(node: unknown, path: readonly SelectorStep[], state: Eval
   const members: MapMember[] = [];
   for (const parent of new Set(parents)) {
     visit(state);
-    if (!parent || typeof parent !== 'object' || Array.isArray(parent) || isXmlNode(parent)) continue;
-    const keys = last.kind === 'property' ? [last.name] : Object.keys(parent);
+    if (!parent || typeof parent !== 'object' || isArray(parent) || isXmlNode(parent)) continue;
+    const keys = last.kind === 'property' ? [last.name] : dataKeys(parent);
     for (const key of keys) {
       visit(state);
-      if (BLOCKED_KEYS.has(key) || !Object.prototype.hasOwnProperty.call(parent, key)) continue;
+      const value = ownValue(parent, key);
+      if (value === undefined) continue;
       if (members.length >= LIMITS.results) invalid();
-      members.push({ parent: parent as Record<string, unknown>, name: key });
+      members.push({ value, name: key });
     }
   }
   return members;
 }
 
 function matchesToken(value: unknown, term: string, state: EvalState): boolean {
-  if (Array.isArray(value)) {
-    for (const member of value) {
+  if (isArray(value)) {
+    for (let i = 0; i < value.length; i++) {
       visit(state);
-      if (member === term) return true;
+      if (ownValue(value, i) === term) return true;
     }
     return false;
   }
@@ -666,34 +660,26 @@ function compareScalar(
   operator: CompareOperator,
   expected: string | number | boolean | null,
 ): boolean {
-  const normalized = normalizeScalar(actual);
-  if (operator === '=') return normalized === expected;
-  if (operator === '!=') return normalized !== expected;
-  if (typeof normalized !== 'number' || typeof expected !== 'number') return false;
-  if (operator === '>') return normalized > expected;
-  if (operator === '>=') return normalized >= expected;
-  if (operator === '<') return normalized < expected;
-  return normalized <= expected;
+  if (actual && typeof actual === 'object') return false;
+  if (operator === '=') return actual === expected;
+  if (operator === '!=') return actual !== expected;
+  if (typeof actual !== 'number' || typeof expected !== 'number') return false;
+  if (operator === '>') return actual > expected;
+  if (operator === '>=') return actual >= expected;
+  if (operator === '<') return actual < expected;
+  return actual <= expected;
 }
 
-function normalizeScalar(value: unknown): string | number | boolean | null {
-  if (value === null || value === undefined) return null;
-  if (['string', 'number', 'boolean'].includes(typeof value))
-    return value as string | number | boolean;
-  return String(value);
+/** Aceita somente dados próprios. Descritores de acesso não têm valor de dados. */
+function ownValue(node: object, key: string | number): unknown {
+  if (BLOCKED_KEYS.has(key)) return;
+  const value: unknown = Object.getOwnPropertyDescriptor(node, key)?.value;
+  if (typeof value !== 'function') return value;
 }
 
 function selectProperty(node: unknown, name: string): readonly unknown[] {
-  if (Array.isArray(node)) return [];
-  if (isXmlNode(node)) return xmlChildrenByName(node, name);
-  if (
-    node &&
-    typeof node === 'object' &&
-    !BLOCKED_KEYS.has(name) &&
-    Object.prototype.hasOwnProperty.call(node, name)
-  )
-    return [(node as Record<string, unknown>)[name]];
-  return [];
+  if (!node || typeof node !== 'object' || isArray(node)) return [];
+  return isXmlNode(node) ? xmlChildrenByName(node, name) : [ownValue(node, name)];
 }
 
 function selectAttribute(node: unknown, name: string): unknown {
@@ -711,16 +697,25 @@ function selectText(node: unknown): unknown {
   return typeof node === 'string' || typeof node === 'number' || typeof node === 'boolean' ? String(node) : undefined;
 }
 
+function dataKeys(node: object): string[] {
+  const keys = Object.keys(node);
+  if (keys.length > LIMITS.visitedNodes) invalid();
+  return keys;
+}
+
 function selectChildren(node: unknown): readonly unknown[] {
-  if (Array.isArray(node)) return node;
+  if (isArray(node)) {
+    if (node.length > LIMITS.visitedNodes) invalid();
+    const result: unknown[] = [];
+    for (let i = 0; i < node.length; i++) pushDefined(result, ownValue(node, i));
+    return result;
+  }
   if (isXmlNode(node))
     return Array.from((node as Element).childNodes).filter(
       (child) => (child as Node).nodeType === 1,
     );
   if (node && typeof node === 'object')
-    return Object.keys(node)
-      .filter((key) => !BLOCKED_KEYS.has(key))
-      .map((key) => (node as Record<string, unknown>)[key]);
+    return dataKeys(node).map((key) => ownValue(node, key)).filter((item) => item !== undefined);
   return [];
 }
 
@@ -738,18 +733,17 @@ function selectRecursive(
 }
 
 function isXmlNode(value: unknown): value is Element {
-  if (!value || typeof value !== 'object' || !('nodeType' in value) ||
-      !('childNodes' in value) || !('tagName' in value)) return false;
-  // Verifica o método do DOM sem executar getters de membros homônimos.
-  for (let proto: object | null = value; proto; proto = Object.getPrototypeOf(proto)) {
-    const method = Object.getOwnPropertyDescriptor(proto, 'getAttribute');
-    if (method) return typeof method.value === 'function';
+  if (!value || typeof value !== 'object' || !('nodeType' in value) || typeof Element === 'undefined') return false;
+  // A marca nativa aceita elementos de outro frame sem invocar métodos do dado.
+  try {
+    Element.prototype.hasAttribute.call(value, 'id');
+    return true;
+  } catch {
+    return false;
   }
-  return false;
 }
 
-function xmlChildrenByName(node: unknown, name: string): readonly unknown[] {
-  if (!isXmlNode(node)) return [];
+function xmlChildrenByName(node: Element, name: string): readonly unknown[] {
   return Array.from(node.childNodes).filter((child) => {
     const item = child as Element;
     if (item.nodeType !== 1) return false;
@@ -783,22 +777,28 @@ function materialize(
   if (mode === 'all') return stableJson(values);
   const selected = mode === 'first' ? values[0] : values.length === 1 ? values[0] : values;
   if (selected === undefined || selected === null) return null;
-  if (Array.isArray(selected)) return selected.length ? stableJson(selected) : null;
-  return typeof selected === 'object' && !isXmlNode(selected) ? String(selected) : String(toJsonValue(selected));
+  if (isArray(selected)) return selected.length ? stableJson(selected) : null;
+  // O retorno legado de um mapa não deve chamar conversores fornecidos pelo dado.
+  if (isXmlNode(selected)) return selected.textContent ?? '';
+  return typeof selected === 'object' ? '[object Object]' : String(selected);
 }
 
-function toJsonValue(value: unknown): unknown {
+function toJsonValue(value: unknown, state: EvalState, depth: number): unknown {
+  if (depth > LIMITS.recursiveDepth) invalid();
+  visit(state);
   if (isXmlNode(value)) return (value as Element).textContent ?? '';
-  if (Array.isArray(value)) return value.map(toJsonValue);
+  if (isArray(value)) {
+    if (value.length > LIMITS.visitedNodes) invalid();
+    return Array.from({ length: value.length }, (_, i) => toJsonValue(ownValue(value, i), state, depth + 1));
+  }
   if (value && typeof value === 'object') {
-    const result: Record<string, unknown> = {};
-    for (const key of Object.keys(value).sort())
-      if (!BLOCKED_KEYS.has(key)) result[key] = toJsonValue((value as Record<string, unknown>)[key]);
+    const result: Record<string, unknown> = Object.create(null);
+    for (const key of dataKeys(value).sort()) result[key] = toJsonValue(ownValue(value, key), state, depth + 1);
     return result;
   }
   return value;
 }
 
 function stableJson(value: unknown): string {
-  return JSON.stringify(toJsonValue(value));
+  return JSON.stringify(toJsonValue(value, { visited: 0 }, 0));
 }
