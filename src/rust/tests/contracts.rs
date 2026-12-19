@@ -1,0 +1,162 @@
+// Origem: https://github.com/jcempro/DSLens | Autor: JeanCarloEM | MPL-2.0 https://mozilla.org/MPL/2.0/
+
+use dslens::{abi::*, execute, hasParserExpression, resolveDslData, resolveParserExpression};
+use serde_json::{Value, json};
+use std::{
+    io::Write,
+    process::{Command, Stdio},
+    ptr,
+};
+
+fn compare(bytes: &[u8], code: u8) -> Value {
+    let (status, body) = execute(bytes);
+    assert_eq!(status, code);
+    let response: Value = serde_json::from_slice(&body).unwrap();
+    assert_eq!(response["ok"], code == 0);
+    assert_eq!(response["error"].is_null(), code == 0);
+    assert!(response["metadata"].is_object());
+    if code != 0 {
+        assert!(response["value"].is_null())
+    }
+    let mut child = Command::new(env!("CARGO_BIN_EXE_dslens-cli"))
+        .stdin(Stdio::piped())
+        .stdout(Stdio::piped())
+        .stderr(Stdio::piped())
+        .spawn()
+        .unwrap();
+    child.stdin.take().unwrap().write_all(bytes).unwrap();
+    let result = child.wait_with_output().unwrap();
+    assert_eq!(result.status.code(), Some(code.into()));
+    assert!(result.stderr.is_empty());
+    assert_eq!(result.stdout, [&body[..], b"\n"].concat());
+    let mut out = DslensBuffer::default();
+    unsafe {
+        assert_eq!(
+            dslens_execute_v1(bytes.as_ptr(), bytes.len(), &mut out),
+            i32::from(code)
+        );
+        assert_eq!(std::slice::from_raw_parts(out.data, out.len), body);
+        assert_eq!(dslens_execute_v1(bytes.as_ptr(), bytes.len(), &mut out), -1);
+        dslens_free_v1(&mut out);
+        assert!(out.data.is_null() && out.len == 0);
+        dslens_free_v1(&mut out);
+    }
+    response
+}
+fn send(operation: &str, args: Value, code: u8) -> Value {
+    compare(
+        &serde_json::to_vec(&json!({"operation":operation,"args":args})).unwrap(),
+        code,
+    )
+}
+#[test]
+fn v1() {
+    let v: Value =
+        serde_json::from_str(include_str!("../../../tests/conformance/v1.json")).unwrap();
+    for c in v["cases"].as_array().unwrap() {
+        let data = &v["data"];
+        let path = c["path"].as_str().unwrap();
+        assert_eq!(json!(resolveDslData(data, path, None)), c["expected"]);
+        assert_eq!(
+            send("resolveDslData", json!([data, path]), 0)["value"],
+            c["expected"]
+        );
+    }
+    for c in v["detection"].as_array().unwrap() {
+        let input = c["input"].as_str().unwrap();
+        assert_eq!(hasParserExpression(input), c["expected"]);
+        assert_eq!(
+            send("hasParserExpression", json!([input]), 0)["value"],
+            c["expected"].to_string()
+        );
+    }
+}
+#[test]
+fn sources() {
+    let plain = "Ação \u{1f4a1}\0";
+    assert_eq!(
+        resolveParserExpression(plain, None, None).as_deref(),
+        Some(plain)
+    );
+    assert_eq!(
+        send("resolveParserExpression", json!([plain, {}]), 0)["value"],
+        plain
+    );
+    for (text, code) in [
+        ("prefixo ${'http://example.test'}", "INVALID_EXPRESSION"),
+        ("${'file:///secret'}", "INVALID_SOURCE"),
+        ("${'https://example.test'}[x]", "INVALID_PATH"),
+        ("${'https://example.test'}", "UNSUPPORTED_CAPABILITY"),
+        (
+            "${'https://example.test';{\"method\":\"HEAD\"}}.status",
+            "UNSUPPORTED_CAPABILITY",
+        ),
+    ] {
+        let r = send("resolveParserExpression", json!([text]), 1);
+        assert_eq!(r["error"]["code"], code);
+        assert!(!r.to_string().contains("secret"));
+    }
+}
+#[test]
+fn protocol() {
+    for input in [
+        b"".as_slice(),
+        b"\xff",
+        b"{}{}",
+        br#"["hasParserExpression",["x"]]"#,
+        br#"{"operation":"hasParserExpression","args":["x"],"extra":1}"#,
+        br#"{"operation":"hasParserExpression","args":[],"args":["x"]}"#,
+        br#"{"operation":"resolveDslData","args":[{},1]}"#,
+        br#"{"operation":"resolveParserExpression","args":["x",false]}"#,
+        br#"{"operation":"other","args":[]}"#,
+    ] {
+        assert_eq!(compare(input, 2)["error"]["stage"], "input");
+    }
+    let mut bytes = br#"{"operation":"hasParserExpression","args":["x"]}"#.to_vec();
+    bytes.resize(dslens::MAX_INPUT, b' ');
+    compare(&bytes, 0);
+    bytes.push(b' ');
+    compare(&bytes, 2);
+}
+#[test]
+fn limits_and_callbacks() {
+    let data = json!({"users":[{"name":"José","id":1},{"name":"José","id":2}],"a.b":"ok","secret":"${'http://example.test'}"});
+    assert_eq!(
+        resolveDslData(&data, ".users[@name='José'].id", None).as_deref(),
+        Some("1")
+    );
+    assert_eq!(
+        resolveDslData(&data, ".[\"a.b\"]", None).as_deref(),
+        Some("ok")
+    );
+    assert_eq!(
+        send("resolveDslData", json!([data, ".secret"]), 1)["error"]["code"],
+        "CHAIN_FORBIDDEN"
+    );
+    let cb = |_: &str, _: &str| panic!("callback");
+    assert_eq!(resolveDslData(&data, "..", Some(&cb)), None);
+    for path in [
+        ".missing[-1]".into(),
+        ".a".repeat(65),
+        " ".repeat(2049),
+        format!(".{}", "x".repeat(513)),
+        "[@x='a']".repeat(33),
+    ] {
+        assert_eq!(
+            send("resolveDslData", json!([{}, path]), 1)["error"]["code"],
+            "INVALID_PATH"
+        );
+    }
+}
+#[test]
+fn abi_arguments() {
+    assert_eq!(dslens_abi_version(), 1);
+    let mut out = DslensBuffer::default();
+    unsafe {
+        assert_eq!(dslens_execute_v1(ptr::null(), 0, ptr::null_mut()), -1);
+        assert_eq!(dslens_execute_v1(ptr::null(), 1, &mut out), -1);
+        assert_eq!(dslens_execute_v1(ptr::null(), 0, &mut out), 2);
+        dslens_free_v1(&mut out);
+        dslens_free_v1(ptr::null_mut());
+    }
+}
