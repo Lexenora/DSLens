@@ -60,4 +60,5 @@ assert.deepEqual(rust.steps.map(s => s.run).filter(Boolean), [
   'python -I -B tests/conformance/rust_python.py',
   'npm ci --prefix src/rust/bindings/node --ignore-scripts --no-audit --no-fund',
   'node tests/conformance/rust_node.mjs',
+  'python -I -B tests/conformance/rust_clients.py',
 ]);

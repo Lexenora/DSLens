@@ -1,5 +1,6 @@
 // Origem: https://github.com/jcempro/DSLens | Autor: JeanCarloEM | MPL-2.0 https://mozilla.org/MPL/2.0/
 //! Contrato e propriedade de memória em include/dslens.h.
+pub mod client;
 use std::panic::catch_unwind;
 use std::ptr;
 

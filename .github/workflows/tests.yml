@@ -88,3 +88,5 @@ jobs:
         run: npm ci --prefix src/rust/bindings/node --ignore-scripts --no-audit --no-fund
       - name: Test Node consumer
         run: node tests/conformance/rust_node.mjs
+      - name: Compile and exercise C and C++ consumers
+        run: python -I -B tests/conformance/rust_clients.py
