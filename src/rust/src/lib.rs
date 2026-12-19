@@ -21,6 +21,9 @@ enum Failure {
     Chain,
     Unsupported,
     Internal,
+    PathAt(usize),
+    RegexLimit(usize),
+    RegexSyntax(usize),
 }
 
 impl Failure {
@@ -28,7 +31,7 @@ impl Failure {
         match self {
             Self::Usage => ("INVALID_EXPRESSION", "input", "Pedido inválido."),
             Self::Expression => ("INVALID_EXPRESSION", "expression", "Expressão inválida."),
-            Self::Path => (
+            Self::Path | Self::PathAt(_) => (
                 "INVALID_PATH",
                 "path",
                 "Caminho inválido ou limite excedido.",
@@ -40,8 +43,19 @@ impl Failure {
                 "fetch",
                 "Transporte indisponível neste perfil.",
             ),
+            Self::RegexLimit(_) => ("REGEX_LIMIT", "regex", "Limite de trabalho excedido."),
+            Self::RegexSyntax(_) => ("INVALID_PATH", "regex", "Padrão ou flags inválidos."),
             Self::Internal => ("INTERNAL_FAILURE", "runtime", "Falha interna."),
         }
+    }
+}
+
+fn diagnostic(failure: &Failure) -> String {
+    let code = failure.info().0;
+    match failure {
+        Failure::PathAt(pos) => format!("{code} select {pos}"),
+        Failure::RegexLimit(pos) | Failure::RegexSyntax(pos) => format!("{code} regex {pos}"),
+        _ => code.into(),
     }
 }
 
@@ -50,7 +64,7 @@ fn report(result: Resolution, callback: Callback<'_>) -> Option<String> {
         Ok(v) => v,
         Err(err) => {
             if let Some(cb) = callback {
-                let _ = catch_unwind(AssertUnwindSafe(|| cb(err.info().0, "error")));
+                let _ = catch_unwind(AssertUnwindSafe(|| cb(&diagnostic(&err), "error")));
             }
             None
         }
@@ -116,16 +130,18 @@ fn envelope(result: Resolution) -> (u8, Vec<u8>) {
         Ok(value) => (0, value, Value::Null),
         Err(failure) => {
             let (code, stage, message) = failure.info();
+            let mut error = json!({"code":code,"stage":stage,"message":message});
+            if let Failure::PathAt(pos) | Failure::RegexLimit(pos) | Failure::RegexSyntax(pos) =
+                failure
+            {
+                error["position"] = json!(pos);
+            }
             let status = if matches!(failure, Failure::Usage) {
                 2
             } else {
                 1
             };
-            (
-                status,
-                None,
-                json!({"code":code,"stage":stage,"message":message}),
-            )
+            (status, None, error)
         }
     };
     let response = json!({"ok":status==0,"value":value,"error":error,

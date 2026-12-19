@@ -166,6 +166,10 @@ fn json_profiles() {
     for source in [
         include_str!("../../../tests/conformance/selectors-v3.json"),
         include_str!("../../../tests/conformance/selectors-v4.json"),
+        include_str!("../../../tests/conformance/selectors-v4-text.json"),
+        include_str!("../../../tests/conformance/selectors-v4-occurrences.json"),
+        include_str!("../../../tests/conformance/selectors-v4-regex.json"),
+        include_str!("../../../tests/conformance/selectors-v4-formats.json"),
     ] {
         let v: Value = serde_json::from_str(source).unwrap();
         let data = &v["data"];
@@ -270,4 +274,85 @@ fn nested_filters() {
         let query = format!("{}{}", "[?(@".repeat(n), ")]".repeat(n));
         send("resolveDslData", json!([[1], query]), status);
     }
+}
+
+#[test]
+fn regex_guards() {
+    let path = r#"all([?(regex(@,"^a+$",""))])"#;
+    for data in [
+        json!(["a", "a".repeat(10_000)]),
+        json!(vec!["a".repeat(600); 10]),
+    ] {
+        let err = send("resolveDslData", json!([data, path]), 1);
+        assert_eq!(err["error"]["code"], "REGEX_LIMIT");
+        assert_eq!(err["error"]["position"], 7);
+    }
+    for pattern in ["(a+)+$", "x*y*", "a{10000}", "a?a?a?a?a?a?a?", "segredo["] {
+        let path = format!(r#"  count(.items[?(regex(@.n,"{pattern}",""))])"#);
+        let err = send("resolveDslData", json!([{}, path]), 1);
+        assert_eq!(err["error"]["code"], "INVALID_PATH");
+        assert_eq!(err["error"]["position"], path.find("regex(").unwrap());
+        assert!(!err.to_string().contains("segredo"));
+    }
+    assert_eq!(
+        resolveDslData(&json!(["a", "aa", "x"]), path, None).as_deref(),
+        Some("[\"a\",\"aa\"]")
+    );
+}
+
+#[test]
+fn projection_bounds() {
+    let data = json!([{"a":1,"b":2},{"a":null},{"a":3}]);
+    assert_eq!(
+        resolveDslData(&data, "all([?(@.a)]->name[?(@='a')])", None).as_deref(),
+        Some("[\"a\",\"a\",\"a\"]")
+    );
+    for path in [
+        "[?(!!@.a)]->value",
+        "[?(@)]->name",
+        "[?(@[0])]->name",
+        "[?(@..a)]->value",
+    ] {
+        assert_eq!(
+            send("resolveDslData", json!([data, path]), 1)["error"]["code"],
+            "INVALID_PATH"
+        );
+    }
+    let large = json!(vec![json!({"a":true}); 1025]);
+    assert_eq!(
+        send("resolveDslData", json!([large, "count([?(@.a)]->name)"]), 1)["error"]["code"],
+        "INVALID_PATH"
+    );
+}
+
+#[test]
+fn diagnostics() {
+    let cases: Value = serde_json::from_str(include_str!(
+        "../../../tests/conformance/selectors-v4-diagnostics.json"
+    ))
+    .unwrap();
+    for case in cases.as_array().unwrap() {
+        let path = case["path"].as_str().unwrap();
+        let report = std::cell::RefCell::new(Vec::new());
+        let cb = |message: &str, level: &str| {
+            report
+                .borrow_mut()
+                .push((message.to_owned(), level.to_owned()))
+        };
+        assert_eq!(resolveDslData(&Value::Null, path, Some(&cb)), None);
+        assert_eq!(
+            *report.borrow(),
+            vec![(
+                format!("INVALID_PATH select {}", case["position"]),
+                "error".to_owned()
+            )],
+            "{path}"
+        );
+        let r = send("resolveDslData", json!([{}, path]), 1);
+        assert_eq!(r["error"]["position"], case["position"]);
+        assert!(!r.to_string().contains("secret"));
+    }
+    let path = r#"  count([?(regex(@,"[",""))])   "#;
+    let r = send("resolveDslData", json!([{}, path]), 1);
+    assert_eq!(r["error"]["position"], path.find("regex(").unwrap());
 }
