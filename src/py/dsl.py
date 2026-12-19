@@ -191,7 +191,7 @@ try:
 
     _YAML_AVAILABLE = True
 except Exception:
-    _YAML_AVAILABLE = False  # PROTECAO: fallback silencioso
+    _YAML_AVAILABLE = False
 
 # =========================
 # ESTADO GLOBAL
@@ -561,7 +561,8 @@ def _parse_content(raw, callback):
         except Exception:
             pass
 
-    _emit('parse failed', 'w', callback)
+    message = 'parse failed' if _YAML_AVAILABLE else 'parse failed (YAML_UNAVAILABLE)'
+    _emit(message, 'w', callback)
     return None
 
 

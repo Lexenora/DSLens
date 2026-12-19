@@ -620,12 +620,13 @@ function _parse_content {
 
   if ($script:__YAML_AVAILABLE) {
     try {
-      return $raw | ConvertFrom-Yaml
+      return $raw | ConvertFrom-Yaml -ErrorAction Stop
     }
     catch {}
   }
 
-  _emit "parse failed" "w" $callback
+  $message = if ($script:__YAML_AVAILABLE) { 'parse failed' } else { 'parse failed (YAML_UNAVAILABLE)' }
+  try { [void](_emit $message 'w' $callback) } catch {}
   return $null
 }
 
@@ -1246,29 +1247,30 @@ function _matches_token {
 }
 
 function _compare_scalar {
+  # O parser devolve literais numéricos como Double. Não coagir booleanos ou objetos.
   param($actual, [string]$operator, $expected)
-  if ($actual -is [string] -or $expected -is [string]) {
-    $equal = $actual -is [string] -and $expected -is [string] -and [StringComparer]::Ordinal.Equals($actual, $expected)
-    return (($operator -eq '=' -and $equal) -or ($operator -eq '!=' -and -not $equal))
-  }
-  $a = _normalize_scalar $actual
-  if ($operator -eq '=') { return ($a -eq $expected) }
-  if ($operator -eq '!=') { return ($a -ne $expected) }
-  if ($a -isnot [ValueType] -or $expected -isnot [ValueType]) { return $false }
-  switch ($operator) {
-    '>' { return ([double]$a -gt [double]$expected) }
-    '>=' { return ([double]$a -ge [double]$expected) }
-    '<' { return ([double]$a -lt [double]$expected) }
-    '<=' { return ([double]$a -le [double]$expected) }
-  }
-  return $false
-}
-
-function _normalize_scalar {
-  param($value)
-  if ([object]::ReferenceEquals($value, $script:__DSL_NULL)) { return $null }
-  if ($null -eq $value -or $value -is [string] -or $value -is [ValueType]) { return $value }
-  return [string]$value
+  if ([object]::ReferenceEquals($actual, $script:__DSL_NULL)) { $actual = $null }
+  if ($null -eq $actual) {
+    $equal = $null -eq $expected
+  } elseif ($actual -is [string]) {
+    $equal = $expected -is [string] -and [StringComparer]::Ordinal.Equals($actual, $expected)
+  } elseif ($actual -is [bool]) {
+    $equal = $expected -is [bool] -and $actual -eq $expected
+  } elseif ($actual -is [int] -or $actual -is [long] -or $actual -is [double] -or
+            $actual -is [decimal] -or $actual -is [float] -or $actual -is [bigint] -or
+            $actual -is [uint32] -or $actual -is [uint64] -or $actual -is [int16] -or
+            $actual -is [uint16] -or $actual -is [byte] -or $actual -is [sbyte]) {
+    $equal = $expected -is [double] -and [double]$actual -eq $expected
+    if ($expected -is [double]) {
+      switch ($operator) {
+        '>' { return ([double]$actual -gt $expected) }
+        '>=' { return ([double]$actual -ge $expected) }
+        '<' { return ([double]$actual -lt $expected) }
+        '<=' { return ([double]$actual -le $expected) }
+      }
+    }
+  } else { return $false }
+  return (($operator -eq '=' -and $equal) -or ($operator -eq '!=' -and -not $equal))
 }
 
 function _is_own_data_property {
@@ -1282,15 +1284,21 @@ function _select_property {
   #>
   param($node, [string]$name, $state)
   if ($node -is [Xml.XmlNode]) { return _xml_children $node $state $name }
-  if ($name -in @('__proto__', 'prototype', 'constructor')) { return @() }
+  if ($name -cin @('__proto__', 'prototype', 'constructor')) { return @() }
+  if ([object]::ReferenceEquals($node, $script:__DSL_NULL)) { return @() }
   if ($node -is [Collections.IDictionary]) {
-    if (-not $node.psbase.Contains($name)) { return @() }
-    if ($null -eq $node[$name]) { return @(,$script:__DSL_NULL) }
-    return @(,$node[$name])
+    foreach ($key in $node.psbase.Keys) {
+      _visit $state
+      if ($key -isnot [string] -or -not [StringComparer]::Ordinal.Equals($key, $name)) { continue }
+      $value = $node[$key]
+      if ($null -eq $value) { return @(,$script:__DSL_NULL) }
+      return @(,$value)
+    }
+    return @()
   }
   try {
     $prop = $node.PSObject.Properties[$name]
-    if (_is_own_data_property $prop) {
+    if ((_is_own_data_property $prop) -and [StringComparer]::Ordinal.Equals($prop.Name, $name)) {
       if ($null -eq $prop.Value) { return @(,$script:__DSL_NULL) }
       return @(,$prop.Value)
     }
