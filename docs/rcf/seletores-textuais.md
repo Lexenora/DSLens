@@ -1,5 +1,7 @@
 # Seletores textuais e projeção
 
+**Português (Brasil)** · [English (US)](../i18n/en-US/rcf/seletores-textuais.md) · [Español](../i18n/es/rcf/seletores-textuais.md)
+
 ## Extensão da gramática
 
 O perfil adicional v4 DEVE preservar cada expressão válida e seus resultados nos perfis v1–v3. Em um filtro `[?(...)]`, conserva existência e comparadores escalares. Acrescenta os predicados fechados `literal(operando, texto)`, `token(operando, texto)`, `regex(operando, padrão, flags)` e a negação prefixa `!`. Os argumentos textuais usam a string delimitada do seletor. `!` abrange um predicado inteiro ou um grupo entre parênteses, inclusive a comparação e o teste de existência. Funções de usuário, aritmética e avaliação de código permanecem fora da gramática. [PENDENTE-CODIGO]

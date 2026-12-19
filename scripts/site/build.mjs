@@ -3,6 +3,7 @@ import { writeFile, lstat, mkdir, mkdtemp, readFile, readdir, realpath, rename, 
 import { dirname, join } from 'node:path';
 import boundaryApi from '../../.ia.rules/core/runtime/scripts/repository-boundary.js';
 import { loadHistory, writePortal } from './portal.mjs';
+import { checkLanguages } from './check-languages.mjs';
 import { sources, sourceBytes, verifySite } from './verify.mjs';
 
 const { assertRepositoryTarget, resolveRepositoryBoundary } = boundaryApi;
@@ -27,6 +28,7 @@ async function inspect(path) {
 async function build() {
   const args = process.argv.slice(2);
   if (args.length && (args.length !== 1 || args[0] !== '--published')) throw Error('SITE_MODO');
+  checkLanguages();
   const data = loadHistory(args[0] === '--published');
   await mkdir(cache, { recursive: true });
   if (await realpath(cache) !== cache || await realpath('site') !== target('site')) throw Error('SITE_RAIZ');

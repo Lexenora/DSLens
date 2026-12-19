@@ -32,6 +32,8 @@
     "dist",
     "src",
     "README.md",
+    "docs/i18n/en-US/README.md",
+    "docs/i18n/es/README.md",
     "LICENSE"
   ],
   "exports": {

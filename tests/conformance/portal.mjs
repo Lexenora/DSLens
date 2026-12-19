@@ -50,8 +50,13 @@ assert.ok((await readFile(join(site, 'index.html'), 'utf8')).includes('href="./d
 for (const name of paths) {
   if (!name.startsWith('docs/') || !name.endsWith('.html')) continue;
   const html = await readFile(join(site, name), 'utf8');
-  assert.ok(html.includes('/blob/' + head + '/') && html.includes('Revisão ' + head.slice(0, 10)));
-  assert.ok(html.includes('<summary>') && html.includes('aria-label="Versões"'));
+  const lang = name === 'docs/index.html' ? 'en-US' : name.match(/\/i18n\/(en-US|es)\//u)?.[1] ?? 'pt-BR';
+  const [revision, versions] = {
+    'pt-BR': ['Revisão', 'Versões'], 'en-US': ['Revision', 'Versions'], es: ['Revisión', 'Versiones'],
+  }[lang];
+  assert.ok(html.includes('<html lang="' + lang + '">'), name);
+  assert.ok(html.includes('/blob/' + head + '/') && html.includes(revision + ' ' + head.slice(0, 10)));
+  assert.ok(html.includes('<summary>') && html.includes('aria-label="' + versions + '"'));
   assert.ok(!/<script\b|\sonclick=/iu.test(html));
   pages.set(name, html);
 }

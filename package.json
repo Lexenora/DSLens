@@ -149,6 +149,7 @@
     "publish:verify": "node scripts/publish/flow.mjs verify",
     "manifests:generate": "node scripts/manifests/generate.mjs",
     "manifests:validate": "node scripts/manifests/validate.mjs",
+    "docs:check": "node scripts/site/check-languages.mjs",
     "site:build": "node scripts/site/build.mjs",
     "site:preview": "node scripts/site/preview.mjs",
     "site:publish": "npm run publish:pages --",

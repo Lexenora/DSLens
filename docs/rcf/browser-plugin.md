@@ -1,5 +1,7 @@
 # Sub-RCF — plugin browser documental
 
+**Português (Brasil)** · [English (US)](../i18n/en-US/rcf/browser-plugin.md) · [Español](../i18n/es/rcf/browser-plugin.md)
+
 ## 1. Escopo, identidade e desacoplamento
 
 Este arquivo especializa `../../RCF.md` para a camada opcional que integra DSLens a documentos HTML/Markdown executados em navegador. O plugin DEVE depender da API browser pública da biblioteca, permanecer distribuível e versionável separadamente e NÃO DEVE transferir DOM, markup, estilo, lifecycle de documento ou funções utilitárias para o núcleo DSLens. [PENDENTE-CODIGO]

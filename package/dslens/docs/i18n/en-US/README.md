@@ -1,0 +1,480 @@
+# DSLens
+
+[Português (Brasil)](../../../README.md) · **English (US)** · [Español](../es/README.md)
+
+[![Languages](https://img.shields.io/badge/linguagens-PowerShell%20%7C%20Python%20%7C%20TypeScript%20%7C%20JavaScript-3178c6)](RCF.md)
+[![Runtimes](https://img.shields.io/badge/runtimes-PowerShell%205.1%2B%20%7C%20Python%203.11%2B%20%7C%20Node.js%2020.19%2B-43853d)](RCF.md)
+[![Environments](https://img.shields.io/badge/ambientes-Windows%20%7C%20Linux%20%7C%20Browser%20%7C%20Worker-blue)](rcf/typescript-javascript.md)
+[![License](https://img.shields.io/badge/licen%C3%A7a-MPL--2.0-brightgreen)](../../../LICENSE)
+[![Tests on dev](https://github.com/Lexenora/DSLens/actions/workflows/tests.yml/badge.svg?branch=dev)](https://github.com/Lexenora/DSLens/actions/workflows/tests.yml?query=branch%3Adev)
+
+> A cross-language library for declaratively resolving dynamic endpoints and values through a navigation DSL over structured remote data.
+
+DSLens is a specification and a family of libraries for finding values in JSON, XML and YAML using a declarative expression. It works like a selector for structured APIs, with explicit input, predictable navigation and equivalent results in every certified language.
+
+```text
+${"https://api.example.com/data"}.items[0].download.url
+```
+
+The project is under development. PowerShell, Python, TypeScript and JavaScript implement the shared contract. You can import TypeScript directly or use the JavaScript artifacts transpiled from it for clients and servers.
+
+## What's available today
+
+- PowerShell 5.1 and 7.4+ support [src/ps/dsl.ps1](../../../src/ps/dsl.ps1), with detection, HTTP(S) GET and POST, HEAD metadata queries, conditional JSON/XML/YAML support, navigation, in-memory caching and fail-safe returns.
+- [PowerShell test that requires network access](../../../src/ps/dsl.test.ps1).
+- Python's [src/py/dsl.py](../../../src/py/dsl.py) still has differences that will be addressed using the same conformance vectors as the other languages.
+- [Conformance vectors](../../../tests/conformance) cover structural, text and transport profiles. [Historical results](../../../tests/expected.json) are partial.
+
+The npm package `@jeancarloem/dslens` is built in `package/dslens` from the root manifest. It includes importable TypeScript, ESM and CommonJS JavaScript for browsers, workers and servers, declarations, source maps, a minified build and a public manifest. Governance files and development dependencies stay out of the consumer package.
+
+The versioned TypeScript configuration keeps `target`, `module` and the base library at `ES2020`. Each build automatically derives `target` and the ECMAScript library as `ES(max(2020, ano UTC atual - 5))` while `module` remains `ES2020`. In 2026 the effective target is `ES2021`. The `@jeancarloem/dslens/build-target` subpath provides the resolved metadata.
+
+## Installation and imports
+
+```bash
+npm install @jeancarloem/dslens
+```
+
+Main entry points
+
+```ts
+import { resolveDslData } from '@jeancarloem/dslens';
+import { resolveParserExpression } from '@jeancarloem/dslens/browser';
+```
+
+Individual components
+
+```ts
+import { hasParserExpression } from '@jeancarloem/dslens/components/detect';
+import { resolveDslData } from '@jeancarloem/dslens/components/resolve-data';
+import { resolveParserExpression } from '@jeancarloem/dslens/components/resolve-source';
+```
+
+Browser entry points by component
+
+```html
+<script type="module">
+  import { resolveParserExpression } from '@jeancarloem/dslens/browser/components/resolve-source';
+</script>
+```
+
+The package ships compiled ESM and CommonJS JavaScript, `.d.ts` declarations, approved source maps, `browser.min.js`, public manifests and TypeScript source only through the explicit `./typescript` subpath. The local build declares load-time side effects for the plugin, stylesheet and combined entry. Component imports allow unused code to be removed.
+
+<!-- Start of AI-assisted section -->
+## Usage
+
+### Query data without loading the plugin
+
+Once the core is installed, the same module works in JavaScript and TypeScript. This query returns the text `Recife` without accessing the network.
+
+```js
+import { resolveDslData } from '@jeancarloem/dslens/browser';
+
+const cidade = resolveDslData({ local: { cidade: 'Recife' } }, '.local.cidade');
+console.log(cidade);
+```
+
+### Display results in HTML or Markdown
+
+The plugin is experimental in the `dev` build. The version on npm does not yet include these entry points. To try the local package, run `npm ci --ignore-scripts` and `npm run build:dslens` in the DSLens root. In the test application, run `npm install /caminho/para/DSLens/package/dslens`.
+
+This example expects a server that returns `{"cidade":"Recife"}` at `/dados.json`. Replace the URL with the actual address and enable CORS if the origin differs. The same snippet works in Markdown that preserves HTML and `data-*` attributes.
+
+```html
+<span id="cidade" data-dslens-plugin
+  data-dslens-expression='${"https://example.org/dados.json"}.cidade'
+  data-dslens-options='{"placeholder":true,"loading":true,"loadingPosition":"after"}'><span data-dslens-result>Local indisponível</span></span>
+```
+
+Without JavaScript the original text stays visible. During the query, `placeholder` keeps that text and `loading` displays an indicator after it. The result replaces only the contents of `data-dslens-result` as plain text. Errors preserve the original by default.
+
+In a project with a bundler that supports CSS, the two imports below enable the initial scan and tracking of elements added later. The example also registers an indicator and requests a manual refresh.
+
+```js
+import '@jeancarloem/dslens/plugin.css';
+import * as plugin from '@jeancarloem/dslens/plugin';
+
+plugin.registerLoader('pontos', doc => doc.createTextNode('…'));
+const host = document.getElementById('cidade');
+if (host) await plugin.process(host, { loader: 'pontos', force: true });
+```
+
+To control a region, use `await plugin.scan(raiz)` or `plugin.observe(raiz)` and finish with `plugin.disconnect(raiz)`. Setting `"observe":false` on an element reserves processing for explicit calls. For an open shadow root, pass `elemento.shadowRoot`.
+
+The `pipeline` field accepts compositions such as `$.externa($.interna(@))`. These names illustrate the syntax. DSLens provides no local `$` functions. Without verified FormulaKit provenance, the example preserves the original text even when `formulaKitPolicy` is `ignore`. If there is no text, it uses `formulaKitFallback` (default `[error]`).
+
+### Choose a loading method
+
+- To include styles in the same module, replace both imports in the example with `import * as plugin from '@jeancarloem/dslens/all-in-one';`. The name `plugin` keeps calls to `registerLoader` and `process` valid. The page's style policy must allow insertion.
+- Without a bundler, serve the files from `dist/javascript` and `dist/css` in the package. Load `dslens-plugin.css` and then, in order, `dslens.browser.min.js` and `dslens-plugin.browser.min.js` with `defer`. Access the API at `globalThis.DSLens.browserPlugin`.
+- For a single script with CSS, use `dslens-all.browser.min.js`. The script accepts `nonce`. If the policy prohibits embedded styles, use the separate stylesheet.
+
+The `@jeancarloem/dslens/manifests/plugin` manifest records signatures, defaults, limits and build hashes.
+
+### React and Preact
+
+The component receives the full expression in `expressao`. The ref points to the mounted element. The effect starts the query and cleanup cancels it when the expression changes or the component unmounts. Load the plugin stylesheet once in the application.
+
+```js
+import { createElement as h, useEffect, useRef } from 'react';
+import { process as resolver, dispose } from '@jeancarloem/dslens/plugin';
+
+export function Cidade({ expressao }) {
+  const ref = useRef(null);
+  useEffect(() => {
+    const host = ref.current;
+    if (!host) return;
+    void resolver(host);
+    return () => dispose(host);
+  }, [expressao]);
+  return h('span', {
+    ref,
+    'data-dslens-plugin': '',
+    'data-dslens-expression': expressao,
+    'data-dslens-options': '{"observe":false}'
+  }, h('span', { 'data-dslens-result': '' }, 'Local indisponível'));
+}
+```
+
+For Preact, replace the first import with the two below. The consuming application supplies the frameworks.
+
+```js
+import { h } from 'preact';
+import { useEffect, useRef } from 'preact/hooks';
+```
+<!-- End of AI-assisted section -->
+
+## Component manifests
+
+The compact index is at [manifests/components/index.json](../../../manifests/components/index.json). Each component has a machine-readable manifest and a human-readable document.
+
+- [detect](../../../docs/components/detect.md) handles parsing and detection.
+- [resolve-data](../../../docs/components/resolve-data.md) selects locally without I/O.
+- [resolve-source](../../../docs/components/resolve-source.md) fetches JSON on the client and resolves it.
+
+Machine and AI usage
+
+```js
+const index = await import(
+  '@jeancarloem/dslens/manifests/components',
+  {
+    with: { type: 'json' },
+  }
+);
+const target = index.default.components.find(
+  (item) => item.id === 'resolve-data',
+);
+const manifest = await import(
+  `@jeancarloem/dslens/manifests/components/${target.id}`,
+  {
+    with: { type: 'json' },
+  }
+);
+```
+
+The index omits full contracts. Load only the manifest for the component you need.
+
+## Documented stable syntax
+
+The canonical v1 profile uses exactly one expression with an HTTP(S) source.
+
+```text
+${"SOURCE"}.field.items[0].assets[@name="release"].url
+```
+
+Documented operators
+
+- `.field` accesses a literal member.
+- `[0]` uses a zero-based index.
+- `[@name="release"]` selects the first exact text match.
+
+The historical profile accepts single and double quotes. Text without DSL passes through unchanged. Malformed expressions, missing paths, incompatible types, multiple expressions and nested results produce a normalized failure.
+
+The v2 profile accepts an optional `request` by name or as an equivalent second positional argument.
+
+```text
+${"https://api.example.com"; request={"method":"POST","headers":{"Authorization":{"env":"TOKEN"}},"body":{"encoding":"json","value":{"id":1}}}}.result
+${"https://api.example.com"; {"method":"POST","body":{"encoding":"json","value":{"id":1}}}}.result
+```
+
+Without the second argument, the default remains `GET` with no body or custom headers. Future parameters other than `request` will require explicit names.
+
+### Query HTTP metadata
+
+Specify `"method":"HEAD"` to select the status, sanitized final URL or a header. Public query parameters travel with HTTP HEAD. A body, sensitive header or header from `env` selects POST. Use an authorized route for that POST and supply the environment value in the facade options.
+
+```text
+${"https://api.example.com/items";{"method":"HEAD"}}.status
+${"https://api.example.com/items";{"method":"HEAD","query":{"page":2}}}.headers.["content-type"]
+${"https://api.example.com/items";request={"method":"HEAD","headers":{"X-Key":{"env":"KEY"}},"body":{"encoding":"json","value":{"id":7}}}}.status
+```
+
+In the first example, a missing resource can return `404` and still expose headers. In the third, an endpoint that finishes with `204 No Content` returns `204` for `.status`. Selecting `.body` yields no value. Browsers only show the application headers exposed by Fetch and CORS. For cross-origin queries the server can expose a custom header with `Access-Control-Expose-Headers`.
+
+**Backend contract.** The metadata route receives the same authentication and payload as the corresponding POST. Check authorization, calculate only the required metadata, send headers and end the response. Use 204 for success without content when appropriate. Preserve the actual error status. Keep credentials in headers and private data in the body. A 405 or 501 from HEAD remains queryable and generates a capability diagnostic.
+
+If the server starts sending a body, the adapter closes the response as soon as it receives the headers. The transport may already have received some bytes. To prevent body transfer at the source, implement HTTP HEAD or a POST that ends after headers. The URL passed to the selector omits credentials, query and fragment.
+
+Historical documentation mentions backticks, inline content, files, `.find()` and partial interpolation. For request parameters, use the `request` object above. The next section covers v3 wildcards.
+
+## Structural selectors
+
+Profile v3 extends paths while preserving earlier valid syntax. The root is implicit. Omit `$` from DSLens paths.
+
+Available operators
+
+- `.name` selects a property or element.
+- `.["display.name"]` selects a delimited property.
+- `[0]` uses a positive index.
+- `[*]` selects all direct items.
+- `..email` performs a bounded recursive search.
+- `[?(@.active = true)]` applies a safe scalar filter.
+- `.@id` selects an XML attribute.
+- `.text()` selects XML text.
+- `first(...)`, `all(...)`, `count(...)`, `exists(...)` specify cardinality.
+
+JSON example
+
+```json
+{
+  "users": [
+    { "name": "Ana", "active": true },
+    { "name": "Bruno", "active": false }
+  ]
+}
+```
+
+```text
+.users[?(@.active = true)].name
+```
+
+Result
+
+```text
+Ana
+```
+
+Equivalent YAML example
+
+```yaml
+users:
+  - name: Ana
+    active: true
+  - name: Bruno
+    active: false
+```
+
+```text
+.users[?(@.active = true)].name
+```
+
+Result
+
+```text
+Ana
+```
+
+Results use compact JSON when the query yields more than one item or uses `all(...)`.
+
+```text
+all(.users[*].name)
+```
+
+```json
+["Ana", "Bruno"]
+```
+
+Absence returns `null`, `None` or `$null` in the binding. Check existence explicitly.
+
+```text
+exists(.users[?(@.active = true)].name)
+```
+
+```text
+true
+```
+
+XML example
+
+```xml
+<catalog xmlns:x="urn:test">
+  <book id="b1"><title>Ana</title></book>
+  <x:book id="b2">Bruno</x:book>
+</catalog>
+```
+
+```text
+first(.book.@id)
+.book.title.text()
+.["{urn:test}book"].text()
+```
+
+Results
+
+```text
+b1
+Ana
+Bruno
+```
+
+Using a URL or API preserves the source expression.
+
+```text
+${"http://127.0.0.1:3000/users"}.users[?(@.active = true)].name
+${"http://127.0.0.1:3000/users"; {"query":{"page":1}}}all(.users[*].name)
+```
+
+In tests, a deterministic local server simulates the remote API. External endpoints are confined to the `test:real` profile.
+
+Profile v3 limits queries to 2,048 characters, 64 steps, 32 levels of recursion, 10,000 visited nodes, 1,024 results, 32 filters and 512 characters per literal. It rejects negative indices, slices, field unions, sorting, transformational projections, `.find()`, arbitrary XPath, HTML and XML containing `DOCTYPE`.
+
+## Text selectors and projection
+
+Profile v4 keeps the structural operators and adds substring, token, regular expression and member name searches. Use `token` to find a whole class and `literal` to also find a substring within another word.
+
+```js
+import { resolveDslData } from '@jeancarloem/dslens/components/resolve-data';
+
+const data = { items: [{ id: 1, classe: "botao lume" }, { id: 2, classe: "vagalume" }] };
+resolveDslData(data, 'all(.items[?(token(@.classe,"lume"))].id)'); // "[1]"
+resolveDslData(data, 'all(.items[?(literal(@.classe,"lume"))].id)'); // "[1,2]"
+```
+
+The filter selects the item. The `.id` step returns its property. To get the name or value of each positive match, use `->name` or `->value`. See the [guide with queries and results](../../../docs/components/resolve-data.md) and the [v4 grammar](rcf/seletores-textuais.md).
+
+## Current PowerShell usage
+
+Import
+
+```powershell
+. ./src/ps/dsl.ps1
+$value = resolveParserExpression '${"https://api.github.com"}.current_user_url'
+```
+
+Direct execution
+
+```powershell
+pwsh -File ./src/ps/dsl.ps1 '${"https://api.github.com"}.current_user_url'
+```
+
+The `DSL_INPUT` environment variable can also supply input when no argument is present. Resolution is synchronous and returns text or `$null`. The optional callback receives a message and type.
+
+```powershell
+$callback = { param($message, $type) Write-Host "[$type] $message" }
+resolveParserExpression '${"https://api.github.com"}.current_user_url' @{} $callback
+```
+
+All languages share the canonical names `hasParserExpression(source)`, `resolveDslData(data, path, callback?)` and `resolveParserExpression(source, options?, callback?)`. Historical PowerShell and Python snake_case names remain compatible aliases.
+
+Network examples depend on the remote service. Keep using the [offline conformance vectors](../../../tests/conformance) for verification.
+
+## Planned synchronous and asynchronous modes
+
+The synchronous contract will remain canonical for parsing and navigating available data. Browsers will need no synchronous fetch. An asynchronous facade will retrieve data and reuse the synchronous core. This separation will support direct use, `Promise`, cancellation and workers while keeping synchronous clients synchronous.
+
+## Planned architecture
+
+- Language- and environment-independent core
+- Idiomatic bindings for each language
+- Separate adapters for browsers, workers, Node.js and servers
+- Optional typed hooks
+- Public contract in a schema-validated manifest
+- Shared vectors for comparing results and failures
+- Builds only for verified consumers
+
+Syntax and semantics are canonical. No programming language takes priority. TypeScript will provide an optionally importable implementation and the source for transpiling JavaScript artifacts in this family. Importing the browser core will require no Node.js, DOM, bundler or external service. The package will offer executable JavaScript, types and TypeScript source through an explicit subpath.
+
+## Planned distribution
+
+Implemented channels include Git, Git submodules, a buildable npm package, ESM imports, explicit TypeScript and a JavaScript file for clients/CDNs. The submodule checkout can use any path. Implementations are independent of the folder name and current directory.
+
+Artifacts include ESM and CommonJS for core, browser, worker and server, declarations, source maps and optimized client-side JavaScript. Development builds also produce browser IIFE scripts. UMD remains excluded.
+
+## Demo, site and examples
+
+The [local demo](../../../demo/offline/index.html) reuses the shared [demo/shared/demo-core.js](../../../demo/shared/demo-core.js) core. The `npm run site:build` command copies the same code to the Pages site.
+
+Example categories
+
+- `live` makes a real client-side request, such as `https://api.github.com/repos/jcempro/DSLens`.
+- `offline` uses a versioned local fixture, such as the JSON and XML in [demo/offline/fixtures](../../../demo/offline/fixtures).
+- `documental` describes a limitation without simulating results, such as YAML in the browser without a required parser.
+
+Each example shows a source link, format, exact command, status, duration and actual result. The demo reports CORS issues, timeouts, invalid responses and incompatible sources as states and never fabricates results.
+
+Generate the public site in `site/dist` with these commands.
+
+```bash
+npm run site:build
+npm run site:preview
+```
+
+Content and Pages publishing uses the `publish` namespace. The `release` namespace is reserved for releases.
+
+```bash
+npm run publish:check
+npm run publish:build
+npm run publish:dry-run
+npm run publish:verify
+npm run publish:pages
+```
+
+`npm run publish` runs the complete Pages workflow. `npm run site:publish` remains a temporary alias for `publish:pages` without triggering a release. The custom [Pages](../../../.github/workflows/pages.yml) workflow runs manually via `workflow_dispatch`. A `push` does not publish the site. Local publishing checks `GH_TOKEN`/`GITHUB_TOKEN` first, then the HTTPS token in the local Git credential helper, then an authenticated GitHub CLI (`gh auth login`). Git SSH authentication does not expose an API token for `workflow_dispatch`.
+
+## Releases, packages and publishing
+
+Safe local commands
+
+```bash
+npm run release:check
+npm run release:prepare
+npm run release:build
+npm run release:pack
+npm run release:test
+npm run release:dry-run
+npm run release:verify
+npm run npm:verify
+```
+
+`release:dry-run` validates the branch, manifests, build, site, distribution map, tarball and tests without creating a tag, release, npm package or Pages deployment. Software releases use `release` and content/Pages publishing uses `publish`. Everyday commands such as `build`, `test`, `prepare`, `site:build` and opening the demo publish nothing.
+
+## Contracts and manifests
+
+- [Global RCF](RCF.md) covers semantics, invariants, compatibility and decisions.
+- [PowerShell](rcf/powershell.md) documents the historical binding and known differences.
+- [Python](rcf/python.md) covers runtime, distribution and convergence with the shared contract.
+- [TypeScript/JavaScript](rcf/typescript-javascript.md) covers browsers, workers, Node.js and npm.
+- See the [browser plugin](rcf/browser-plugin.md) and [plugin manifest](../../../manifests/plugin.json) to check the experimental contract.
+- [Distribution](rcf/distribution.md) covers artifacts, paths and publishing.
+- The [manifest schema](../../../schemas/dslens-manifest.schema.json) describes the public machine-readable format.
+- [Work in progress](../../../handoff.md) is a generated view of the canonical operational record.
+
+The [public manifest](../../../manifests/dslens.json) identifies environment profiles and query limits. Validation checks the profiles and the copy shipped in the package. For raw YAML, Python uses PyYAML and PowerShell uses `ConvertFrom-Yaml`. Both are optional. JavaScript accepts preloaded maps and sequences.
+
+## Compatibility and security
+
+The core prohibits HTML, scraping, `eval`, arbitrary execution, heuristics and remote mutations. The source facade supports GET, POST and HEAD metadata queries depending on the environment. Expected failures return absence and safe telemetry. Diagnostics must never expose secrets.
+
+Parity is required for results, errors, normalization, ordering, defaults, synchronous behavior and side effects. The RCF defines the authoritative syntax and semantics. No single implementation is sufficient evidence.
+
+## Development and contributions
+
+Before changing behavior, read [AGENTS.md](../../../AGENTS.md), [RCF.md](RCF.md) and the relevant sub-RCF. Public changes must keep the contract, implementation, manifest, documentation and tests in sync. New features require shared vectors and must avoid heuristics and silent differences between languages.
+
+The canonical operational record maintains the convergence and implementation tasks (FTs) that govern incremental work.
+
+When adding, changing or removing README or RCF content, update PT-BR, EN-US and ES together, including the modules in `docs/rcf`. Translations live in `docs/i18n`. Check meaning, requirements and exceptions across all editions before recording review with `npm run docs:check -- --reviewed`. Run `npm run build:dslens` to refresh the package READMEs and `npm run docs:check` to verify the set. The portal opens these documents in English by default.
+
+## Testing and continuous integration
+
+`npm test` is the single entry point for type checking, builds, unit tests, cross-language conformance, schemas, budgets and end-to-end tests. The deterministic profile uses mocks and generated local fixtures. `npm run test:real` adds a live public API without making it a CI requirement.
+
+To run the React and Preact examples in Chrome, run `npm ci --ignore-scripts --no-audit --no-fund` in `tests/conformance/frameworks`. In the root directory, set `DSLENS_BROWSER_EXECUTABLE` to the Chrome path and set `DSLENS_FRAMEWORKS=1` before running `npm test`. Example dependencies stay outside the DSLens package.
+
+The **Tests on dev** badge tracks the development branch workflow. The runner shows `START` at the start of each stage and `PASS` or `FAIL` at the end. The `profile` field identifies the test environment and `durationMs` measures elapsed milliseconds. On failure, `cause` identifies the cause without reproducing raw subprocess output. `RESULT` reports the number of stages passed and the exit code. The first failure takes precedence in nested stages.
+
+Local terminal output is compact, readable and colored when supported. CI disables colors and keeps a stable structure for automation and agents. The test workflow runs on runtime or configuration changes, accepts manual triggers and skips documentation-only commits.
+
+## License and authorship
+
+[Mozilla Public License 2.0](../../../LICENSE). The primary author is [JeanCarloEM](https://jeancarloem.com). See the [jcempro/DSLens](https://github.com/jcempro/DSLens) repository.

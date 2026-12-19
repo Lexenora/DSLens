@@ -1,5 +1,7 @@
 # RCF global — DSLens
 
+**Português (Brasil)** · [English (US)](docs/i18n/en-US/RCF.md) · [Español](docs/i18n/es/RCF.md)
+
 ## 1. Autoridade, escopo e conformidade
 
 Este RCF define o contrato funcional, arquitetural e público do DSLens. Ele DEVE complementar `./AGENTS.md`; processamento da IA, FT, Git e operação do repositório permanecem sob a norma superior. Sub-RCFs DEVEM especializar somente o próprio escopo e NÃO DEVEM enfraquecer este arquivo.

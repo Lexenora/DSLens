@@ -411,6 +411,7 @@ nullish: null
     run('manifests:validate', process.execPath, [
       'scripts/manifests/validate.mjs',
     ]);
+    run('documentation-languages', process.execPath, ['tests/conformance/languages.mjs']);
     run('site:build', process.execPath, ['scripts/site/build.mjs']);
     run('portal', process.execPath, ['tests/conformance/portal.mjs']);
     run('site-integrity', process.execPath, ['tests/conformance/site-integrity.mjs']);

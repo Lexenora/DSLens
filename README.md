@@ -1,5 +1,7 @@
 # DSLens
 
+**Português (Brasil)** · [English (US)](docs/i18n/en-US/README.md) · [Español](docs/i18n/es/README.md)
+
 [![Linguagens](https://img.shields.io/badge/linguagens-PowerShell%20%7C%20Python%20%7C%20TypeScript%20%7C%20JavaScript-3178c6)](RCF.md)
 [![Runtimes](https://img.shields.io/badge/runtimes-PowerShell%205.1%2B%20%7C%20Python%203.11%2B%20%7C%20Node.js%2020.19%2B-43853d)](RCF.md)
 [![Ambientes](https://img.shields.io/badge/ambientes-Windows%20%7C%20Linux%20%7C%20Browser%20%7C%20Worker-blue)](docs/rcf/typescript-javascript.md)
@@ -460,6 +462,8 @@ A paridade obrigatória abrange resultado, erro, normalização, ordenação, de
 Antes de alterar comportamento, leia [AGENTS.md](AGENTS.md), [RCF.md](RCF.md) e o sub-RCF aplicável. Mudança pública deve sincronizar contrato, implementação, manifesto, documentação e testes. Recursos novos precisam de vetores comuns e não podem introduzir heurística ou divergência silenciosa entre linguagens.
 
 As FTs de convergência e implementação são mantidas na memória operacional canônica e governam a execução incremental.
+
+Ao incluir, alterar ou remover conteúdo do README ou do RCF, atualize PT-BR, EN-US e ES juntos, inclusive os módulos em `docs/rcf`. As traduções ficam em `docs/i18n`. Confira o sentido, os requisitos e as exceções nas três edições antes de registrar a revisão com `npm run docs:check -- --reviewed`. Execute `npm run build:dslens` para atualizar os READMEs do pacote e `npm run docs:check` para verificar o conjunto. O portal abre esses documentos em inglês por padrão.
 
 ## Testes e integração contínua
 

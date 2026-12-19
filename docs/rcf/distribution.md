@@ -1,5 +1,7 @@
 # Sub-RCF — Distribuição, builds e manifestos
 
+**Português (Brasil)** · [English (US)](../i18n/en-US/rcf/distribution.md) · [Español](../i18n/es/rcf/distribution.md)
+
 ## 1. Escopo
 
 Este arquivo especializa `../../RCF.md` para canais, artefatos, resolução de paths, manifestos e publicação. Canal NÃO DEVE alterar semântica.

@@ -1,5 +1,7 @@
 # Sub-RCF — TypeScript, JavaScript e npm
 
+**Português (Brasil)** · [English (US)](../i18n/en-US/rcf/typescript-javascript.md) · [Español](../i18n/es/rcf/typescript-javascript.md)
+
 ## 1. Escopo e estado
 
 Este arquivo especializa `../../RCF.md` para TypeScript, JavaScript, browser, worker, Node.js e npm. Artefato somente DEVE ser apresentado como concluído quando constar do manifesto e possuir validação correspondente.

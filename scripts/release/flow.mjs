@@ -144,10 +144,12 @@ async function npmVerify() {
     assert.equal(archive.version, pkg.version);
     assert.equal(archive.filename, 'jeancarloem-dslens-' + pkg.version + '.tgz');
     assert.deepEqual(archive.files, preview.files);
+    const readmes = new Set(['README.md', 'docs/i18n/en-US/README.md', 'docs/i18n/es/README.md']);
     for (const { path } of archive.files) {
-      assert.match(path, /^(?:dist\/|src\/|README\.md$|LICENSE$|package\.json$)/u);
+      if (!readmes.delete(path)) assert.match(path, /^(?:dist\/|src\/|LICENSE$|package\.json$)/u);
       assert.doesNotMatch(path, /(?:^|\/)(?:\.\.?|\.git|\.ia\.rules|node_modules)(?:\/|$)/u);
     }
+    assert.equal(readmes.size, 0, 'README ausente no pacote');
     await writeFile(join(directory, 'package.json'), '{"type":"module","private":true}\n');
     for (const file of ['npm-installed.mjs', 'head-http.mjs']) {
       await copyFile('tests/conformance/' + file, join(directory, file));

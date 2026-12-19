@@ -1,5 +1,7 @@
 # Sub-RCF — Python
 
+**Português (Brasil)** · [English (US)](../i18n/en-US/rcf/python.md) · [Español](../i18n/es/rcf/python.md)
+
 ## 1. Escopo e precedência
 
 Este arquivo especializa `../../RCF.md` para `./src/py/dsl.py`. O RCF global prevalece. Python DEVE constituir implementação equivalente e DEVE ser atualizado até plena conformidade, sem precedência inferior ou superior às demais linguagens.

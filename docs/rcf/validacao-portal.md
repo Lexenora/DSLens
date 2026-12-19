@@ -1,5 +1,7 @@
 # Validação integrada, site e portal do DSLens
 
+**Português (Brasil)** · [English (US)](../i18n/en-US/rcf/validacao-portal.md) · [Español](../i18n/es/rcf/validacao-portal.md)
+
 ## Suíte e dados
 
 O catálogo de testes DEVE mapear entradas, formatos e perfis públicos a casos estáveis, com saída ou erro esperado. As implementações compartilham vetores para os contratos equivalentes, preservando casos próprios dos ambientes. O comando npm test e o workflow executam a suíte determinística e propagam seu código de saída. A execução em rede real é opt-in e falha externa tem diagnóstico identificável. Toda correção funcional recebe caso de regressão. O badge do README aponta para execução verificável do workflow e identifica a branch representada. [PENDENTE-CODIGO]

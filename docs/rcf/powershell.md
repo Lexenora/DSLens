@@ -1,5 +1,7 @@
 # Sub-RCF — PowerShell
 
+**Português (Brasil)** · [English (US)](../i18n/en-US/rcf/powershell.md) · [Español](../i18n/es/rcf/powershell.md)
+
 ## 1. Escopo e precedência
 
 Este arquivo especializa `../../RCF.md` para `./src/ps/dsl.ps1`. O RCF global prevalece. A implementação existente DEVE ser atualizada até plena conformidade, preservando compatibilidade pública válida e correções defensivas.

@@ -9,6 +9,7 @@ import {
 } from 'node:fs/promises';
 import { execFileSync } from 'node:child_process';
 import { build } from 'esbuild';
+import { edition, languages } from '../site/languages.mjs';
 import { validatePluginManifest } from '../manifests/plugin.mjs';
 import { buildBrowserGlobals } from './browser-globals.mjs';
 import {
@@ -127,7 +128,8 @@ await build({
   banner: { js: banner },
 });
 await cp('src/ts', 'package/dslens/src', { recursive: true });
-await cp('README.md', 'package/dslens/README.md');
+const readmes = Object.keys(languages).map(lang => edition('README.md', lang));
+for (const file of readmes) await cp(file, 'package/dslens/' + file);
 await cp('LICENSE', 'package/dslens/LICENSE');
 const rootPackage = JSON.parse(
   await readFile('package.json', 'utf8'),
@@ -161,7 +163,7 @@ const publicPackage = {
   sideEffects: ['./dist/javascript/plugin.js', './dist/css/dslens-plugin.css', './dist/javascript/all-in-one.js'],
   engines: rootPackage.engines,
   keywords: rootPackage.keywords,
-  files: ['dist', 'src', 'README.md', 'LICENSE'],
+  files: ['dist', 'src', ...readmes, 'LICENSE'],
   exports: {
     '.': {
       types: './dist/typescript/index.d.ts',

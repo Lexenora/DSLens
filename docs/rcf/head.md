@@ -1,5 +1,7 @@
 # Resolução de metadados HTTP
 
+**Português (Brasil)** · [English (US)](../i18n/en-US/rcf/head.md) · [Español](../i18n/es/rcf/head.md)
+
 ## Declaração e transporte
 
 O consumidor DEVE declarar `"method":"HEAD"` no mesmo objeto `request` posicional ou nomeado de §5.1 do RCF global. A grafia, validação e codificação de query, headers, referências de ambiente e body seguem v2. GET e POST explícitos mantêm seus contratos, inclusive o retorno por corpo. O modo lógico HEAD produz só metadados. [3242097]

@@ -26,6 +26,10 @@ header a, nav a { text-decoration: none; }
 details { position: relative; margin-inline-start: auto; max-width: 100%; overflow-wrap: anywhere; }
 summary { cursor: pointer; padding: .5rem .9rem; background: var(--surface); border-radius: .45rem; }
 details nav { position: absolute; right: 0; width: min(20rem, 88vw); border: 1px solid var(--line); background: var(--surface); max-height: 60vh; overflow: auto; z-index: 1; padding: .6rem; }
+.languages { display: flex; flex-wrap: wrap; gap: .25rem .6rem; margin-top: .5rem; }
+.languages a { border: 0; border-bottom: .16rem solid transparent; color: var(--accent); }
+.languages a[aria-current] { border-color: var(--accent); color: var(--text); }
+.languages a:hover { color: var(--focus); }
 .layout { display: grid; grid-template-columns: 14rem minmax(0, 1fr); gap: clamp(1.5rem, 5vw, 5rem); }
 .layout > nav { padding-top: 1rem; }
 nav h2, .source { color: var(--muted); letter-spacing: .07em; text-transform: uppercase; font-size: .78rem; font-weight: 650; margin: 1.5rem 0 .4rem; }

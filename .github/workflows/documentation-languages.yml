@@ -1,0 +1,35 @@
+# DSLens · JeanCarloEM · MPL-2.0 · RCF §1.1
+name: Idiomas do README e do RCF
+
+on:
+  push:
+    paths: &documents
+      - README.md
+      - RCF.md
+      - 'docs/rcf/**'
+      - 'docs/i18n/**'
+      - 'package/dslens/**/README.md'
+      - 'package/dslens/README.md'
+      - 'config/documentation*.json'
+      - 'scripts/site/*languages.mjs'
+      - 'scripts/site/portal.mjs'
+      - 'tests/conformance/languages.mjs'
+      - '.github/workflows/documentation-languages.yml'
+  pull_request:
+    paths: *documents
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  languages:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-node@v6
+        with:
+          node-version: '22'
+      - run: npm run docs:check
+      - run: node tests/conformance/languages.mjs

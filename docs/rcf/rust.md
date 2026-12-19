@@ -1,5 +1,7 @@
 # Família Rust, CLI e ABI
 
+**Português (Brasil)** · [English (US)](../i18n/en-US/rcf/rust.md) · [Español](../i18n/es/rcf/rust.md)
+
 ## Contrato público
 
 A família Rust DEVE implementar os mesmos perfis, três operações, tipos lógicos, posições de argumentos, callbacks, resultados textuais, ausência e códigos normalizados definidos no RCF §§5–7. O núcleo deve aceitar dados estruturados sem rede. Resolução de fonte, callbacks e assincronia são adaptados à capacidade declarada do ambiente. A documentação demonstra a mesma consulta, resultado e falha em Rust, C, C++, Python e Node. As implementações anteriores conservam suas assinaturas e regras de depreciação. [PENDENTE-CODIGO]
