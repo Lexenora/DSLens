@@ -108,6 +108,31 @@ export async function confirmRead(fetch, matches, pause = wait) {
   throw Error('O GitHub ainda não confirmou a atualização da release');
 }
 
+function issueLifecycle(version, dryRun) {
+  const args = [file('.ia.rules/core/runtime/scripts/issue-lifecycle.js'), 'complete-release',
+    version, '--role', 'constructor', '--authorize'];
+  if (dryRun) args.push('--dry-run');
+  return JSON.parse(execFileSync(process.execPath, args, {
+    windowsHide: true, encoding: 'utf8', timeout: 120000,
+    env: { ...process.env, AGENTS_GITHUB_TOKEN: dryRun ? '' : process.env.GH_TOKEN },
+  }));
+}
+
+/** O manifesto já verificado limita o efeito do módulo oficial antes do commit de release. */
+export function completeIssues({ version, fronts }, run = issueLifecycle, stage = git) {
+  const expected = fronts.filter(item => item.eligibleForClosure).map(({ ft, issueId }) => ({ ft, issueId }));
+  if (!expected.length) return;
+  for (const dryRun of [true, false]) {
+    const receipt = run(version, dryRun);
+    assert.equal(receipt.version, version);
+    assert.equal(receipt.code, dryRun ? 'ISSUE_RELEASE_DRY_RUN' : 'RELEASE_ISSUES_COMPLETED');
+    assert.equal(receipt.published, !dryRun);
+    assert.deepEqual(receipt.issues.map(({ ft, issueId }) => ({ ft, issueId })), expected,
+      'Frentes divergentes no ciclo de issues');
+  }
+  stage('add', '--', '.ia.rules/continue.ia');
+}
+
 /** O gatilho é o único arquivo do commit. A revisão de produto precede o commit de artefatos. */
 async function main(env) {
   assert.equal(env.GITHUB_REPOSITORY, repo);
@@ -160,6 +185,7 @@ async function main(env) {
   assert.equal(api('git/ref/tags/' + tag).object.sha, sha);
   assert.deepEqual(missingAssets(published.assets, assets), []);
   hooks.runReleaseHook('published', { version, commit: sha, url: published.html_url });
+  completeIssues(index);
   git('config', '--local', 'user.name', 'github-actions[bot]');
   git('config', '--local', 'user.email', '41898282+github-actions[bot]@users.noreply.github.com');
   workflow.finalizeRelease([version, 'release']);

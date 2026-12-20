@@ -97,7 +97,7 @@ assert.deepEqual(release.concurrency, {
 assert.deepEqual(Object.keys(release.jobs).sort(), ['assemble', 'publish', 'verify']);
 const { assemble, verify, publish } = release.jobs;
 assert.equal(assemble.if, "github.event_name == 'push' && github.repository == 'Lexenora/DSLens' && github.ref == 'refs/heads/dev'");
-assert.deepEqual(assemble.permissions, { actions: 'read', contents: 'write' });
+assert.deepEqual(assemble.permissions, { actions: 'read', contents: 'write', issues: 'write' });
 assert.equal(assemble['runs-on'], 'ubuntu-latest');
 assert.equal(assemble.needs, undefined);
 assert.deepEqual(assemble.steps, [

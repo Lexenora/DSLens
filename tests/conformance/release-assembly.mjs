@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { assemble, collect, describeFronts, file, hash, json, releaseFronts, stage, verifyFolder } from '../../scripts/release/assembly.mjs';
-import { confirmRead, createDraft, missingAssets, validateRun, verifyBundle } from '../../scripts/release/github.mjs';
+import { completeIssues, confirmRead, createDraft, missingAssets, validateRun, verifyBundle } from '../../scripts/release/github.mjs';
 import { projectVersion } from '../../scripts/release/version.mjs';
 import { packageFilename } from '../../scripts/release/npm-archive.mjs';
 
@@ -45,6 +45,27 @@ assert.throws(() => releaseFronts(version, front(102, 'em_andamento', version)))
 assert.throws(() => releaseFronts(version, delivered.replace('issue_number=2', 'issue_number=3')));
 assert.deepEqual(releaseFronts(version, delivered + front(102, 'concluido', version)),
   ['FT-101', 'FT-102'].map(ft => ({ ft, issueId, eligibleForClosure: true })));
+completeIssues({ version, fronts: releaseFronts(version, partial) }, assert.fail, assert.fail);
+const ready = { version, fronts: releaseFronts(version, delivered + front(102, 'concluido', version)) };
+const steps = [];
+function lifecycle(target, dryRun) {
+  steps.push(dryRun ? 'preview' : 'complete');
+  return { version: target, published: !dryRun, code: dryRun ? 'ISSUE_RELEASE_DRY_RUN' : 'RELEASE_ISSUES_COMPLETED',
+    issues: ready.fronts.map(({ ft }) => ({ ft, issueId, repository: 'Lexenora/DSLens', issue: 2 })) };
+}
+assert.throws(() => completeIssues(ready, (...args) => ({ ...lifecycle(...args), issues: [] }), assert.fail),
+  /Frentes divergentes/u);
+assert.deepEqual(steps.splice(0), ['preview']);
+assert.throws(() => completeIssues(ready, (target, dryRun) => {
+  if (!dryRun) throw Error('ISSUE_CLOSE_FAILED');
+  return lifecycle(target, dryRun);
+}, assert.fail), /ISSUE_CLOSE_FAILED/u);
+assert.deepEqual(steps.splice(0), ['preview']);
+assert.throws(() => completeIssues(ready, (target, dryRun) =>
+  lifecycle(dryRun ? target : next, dryRun), assert.fail), assert.AssertionError);
+assert.deepEqual(steps.splice(0), ['preview', 'complete']);
+completeIssues(ready, lifecycle, (...args) => steps.push(args));
+assert.deepEqual(steps, ['preview', 'complete', ['add', '--', '.ia.rules/continue.ia']]);
 const fronts = releaseFronts(version);
 const bytes = name => Buffer.from(name === 'release-note.txt' ? name + '\n\n' + describeFronts(fronts) : name);
 const assets = names.map(name => ({ name, size: bytes(name).length, sha256: hash(bytes(name)) }));
