@@ -1,7 +1,9 @@
 # Origem: https://github.com/Lexenora/DSLens | Autor: JeanCarloEM | MPL-2.0 https://mozilla.org/MPL/2.0/
 """Montagem local dos ativos nativos. Não cria tag, release ou upload."""
 
+import ast
 import hashlib
+import io
 import json
 import os
 import re
@@ -81,6 +83,36 @@ def lock_digests(root):
              "src/rust/bindings/node/package-lock.json")}
 
 
+def check_clients(root, version):
+    """Conferir as declarações dos dois clientes sem importar código da distribuição."""
+    def source(name):
+        path = root / "src/rust/bindings" / name
+        if path.resolve(strict=True) != path or not path.is_file():
+            raise ValueError("Cliente indireto")
+        return path.read_text("utf8")
+
+    try:
+        module = ast.parse(source("python/dslens_rust.py"))
+    except SyntaxError as error:
+        raise ValueError("Cliente Python inválido") from error
+    for name, expected in (("VERSION", version), ("ABI", 1)):
+        values = [stmt.value for stmt in module.body if isinstance(stmt, ast.Assign)
+                  and any(isinstance(t, ast.Name) and t.id == name for t in stmt.targets)]
+        if (len(values) != 1 or not isinstance(values[0], ast.Constant)
+                or type(values[0].value) is not type(expected) or values[0].value != expected):
+            raise ValueError(f"Declaração incompatível no cliente Python: {name}")
+
+    # O protocolo usa uma constante exportada após os imports, antes de qualquer função.
+    node = source("node/protocol.mjs")
+    lines = (line.strip() for line in node.splitlines())
+    first = next((line for line in lines if line and not line.startswith(("import ", "//"))
+                  and not (line.startswith("/*") and line.endswith("*/"))), None)
+    declarations = re.findall(r"^[ \t]*export\s+const\s+version\b[^\n]*", node, re.MULTILINE)
+    expected = f"export const version = '{version}';"
+    if declarations != [expected] or first != expected:
+        raise ValueError("Versão incompatível no cliente Node")
+
+
 def distribution_version(root):
     """Confere as versões locais da CLI, do adaptador de processo e do pacote Node."""
     def manifest(name):
@@ -117,6 +149,7 @@ def distribution_version(root):
     require(lock, "dslens-rust-node", version)
     packages = lock.get("packages")
     require(packages.get("") if isinstance(packages, dict) else None, "dslens-rust-node", version)
+    check_clients(root, version)
     return version
 
 
@@ -197,4 +230,12 @@ def verify(path, version, target, compiler):
                 record["sha256"] != digest(item) or item.stat().st_size != record["size"]):
             raise ValueError("Integridade inválida")
         result[role] = item
+    # Comparar com o checkout sem extrair o ZIP recebido nem executar os clientes.
+    root = Path.cwd().resolve()
+    if digest(root / "src/rust/include/dslens.h") != digest(result["header"]):
+        raise ValueError("Cabeçalho divergente da fonte")
+    with io.BytesIO() as expected:
+        archive(root, expected)
+        if hashlib.sha256(expected.getbuffer()).hexdigest() != digest(result["bindings"]):
+            raise ValueError("Bindings divergentes da fonte")
     return result

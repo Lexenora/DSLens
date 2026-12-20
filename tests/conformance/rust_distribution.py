@@ -158,6 +158,25 @@ def check_versions(folder, host):
         dest = folder / name
         dest.parent.mkdir(parents=True, exist_ok=True)
         shutil.copyfile(ROOT / name, dest)
+    py = folder / "src/rust/bindings/python/dslens_rust.py"
+    node = folder / "src/rust/bindings/node/protocol.mjs"
+    for dest in (py, node):
+        dest.parent.mkdir(parents=True, exist_ok=True)
+        shutil.copyfile(ROOT / dest.relative_to(folder), dest)
+    for dest, marker, replacement in (
+        (py, f'VERSION = "{VERSION}"', f'# VERSION = "{VERSION}"'),
+        (py, f'VERSION = "{VERSION}"', 'VERSION = "invalid"'),
+        (py, 'ABI = 1', 'ABI = True'),
+        (py, 'ABI = 1', 'ABI = 2\nABI = 1'),
+        (node, f"export const version = '{VERSION}';", "export const version = 'invalid';"),
+        (node, "export const version", "// export const version"),
+    ):
+        original = dest.read_text("utf8")
+        changed = original.replace(marker, replacement)
+        assert changed != original
+        dest.write_text(changed, encoding="utf8")
+        rejection(lambda: distribution_version(folder))
+        dest.write_text(original, encoding="utf8")
     assert distribution_version(folder) == VERSION
     for name in paths:
         path = folder / name
@@ -179,6 +198,25 @@ def check_versions(folder, host):
     rejection(lambda: distribution_version(folder))
     shutil.copyfile(ROOT / "src/rust/Cargo.lock", lock)
     assert distribution_version(folder) == VERSION
+
+
+def check_sources(report, files, host, compiler):
+    """Mesmo um inventário recalculado não deve validar conteúdo distinto da fonte."""
+    original = report.read_bytes()
+    for role in ("header", "bindings"):
+        path = files[role]
+        body = path.read_bytes()
+        try:
+            path.write_bytes(body + b"\n")
+            data = json.loads(original)
+            item = next(a for a in data["artifacts"] if a["role"] == role)
+            item.update(size=path.stat().st_size, sha256=digest(path))
+            report.write_text(json.dumps(data), encoding="utf8")
+            rejection(lambda: verify(report, VERSION, host, compiler))
+        finally:
+            path.write_bytes(body)
+            report.write_bytes(original)
+    verify(report, VERSION, host, compiler)
 
 
 def check_metadata(report, version, host, compiler):
@@ -237,6 +275,7 @@ def main():
             inspect_artifact(files[role], role == "library")
         original = report.read_bytes()
         check_metadata(report, VERSION, host, compiler)
+        check_sources(report, files, host, compiler)
         rejection(lambda: verify(report, VERSION, host, "0.0.0"))
         rejection(lambda: verify(report, "0.0.0", host, compiler))
         installed = temp / "installed"
