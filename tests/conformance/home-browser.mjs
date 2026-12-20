@@ -56,6 +56,12 @@ async function exercise() {
       download.textContent.trim() === 'Baixar DSLens', 'destino da release');
     const box = download.getBoundingClientRect();
     check(box.left >= 0 && box.right <= root.clientWidth && box.height >= 40, 'download ' + width);
+    // O alvo de toque não pode depender das métricas da fonte do sistema.
+    download.style.fontSize = '14px';
+    const compact = download.getBoundingClientRect();
+    check(compact.height >= 40 && compact.left >= 0 && compact.right <= root.clientWidth,
+      'download compacto ' + width);
+    download.style.removeProperty('font-size');
     download.focus({ preventScroll: true });
     check(page().activeElement === download, 'foco do download ' + width);
   }

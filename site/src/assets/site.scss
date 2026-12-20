@@ -8,7 +8,7 @@ h1 { font-size: clamp(3.2rem, 8vw, 6.8rem); }
 .hero .eyebrow { color: var(--accent); font-size: .85rem; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; }
 img { width: 100%; height: auto; border-radius: 1rem; }
 .action, #examples a { margin-block: .25rem; padding: .55rem .9rem; border: 1px solid var(--accent); border-radius: .5rem; text-decoration: none; }
-.action { margin-inline-end: 1rem; }
+.action { display: inline-flex; align-items: center; min-height: base.$touch; margin-inline-end: 1rem; }
 .action, #examples [aria-current], #examples a:hover { background: var(--accent); color: var(--bg); font-weight: 650; }
 .action:hover { background: var(--focus); }
 #examples { gap: .4rem .7rem; }
