@@ -1,0 +1,1 @@
+Autorizo expressamente a sincronização de dev com main, incluindo os novos testes e as evidências, preservando a release v0.1.1 já publicada. Confirme a convergência das branches e a aprovação da CI.
