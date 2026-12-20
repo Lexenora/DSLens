@@ -502,7 +502,7 @@ issue_id=github:Lexenora/DSLens#2
 issue_repo=Lexenora/DSLens
 issue_number=2
 issue_url=https://github.com/Lexenora/DSLens/issues/2
-issue_state=em_desenvolvimento
+issue_state=corrigida
 primeira_entrega=0.0.5
 release=0.0.8
 
@@ -536,7 +536,7 @@ issue_id=github:Lexenora/DSLens#2
 issue_repo=Lexenora/DSLens
 issue_number=2
 issue_url=https://github.com/Lexenora/DSLens/issues/2
-issue_state=em_desenvolvimento
+issue_state=corrigida
 release=0.0.8
 
 FT-20261220001|criado_em=2026-12-20T01:59:50-03:00|nome=Alinhar despacho Pages à política de implantação|classe=implementacao_codigo|status=concluído|fim=2026-12-20T02:01:51-03:00|escopo=workflow Pages, cliente e testes de despacho|base=7cac8fc|autorizacao=FT-20261214001 adendo 03|contexto=.ia.rules/state/contexts/FT-20261214001/master.md
