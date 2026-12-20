@@ -1,6 +1,19 @@
 /* Origem: https://github.com/Lexenora/DSLens | Autor: JeanCarloEM | MPL-2.0 https://mozilla.org/MPL/2.0/ */
 import assert from 'node:assert/strict';
-import { candidate, npmEnvironment, publishOnce } from '../../scripts/release/npm-registry.mjs';
+import { candidate, npmEnvironment, publishFailure, publishOnce } from '../../scripts/release/npm-registry.mjs';
+
+for (const [line, expected] of [
+  ['npm verbose oidc Failed token exchange request with body message: privado', 'OIDC_TROCA_RECUSADA'],
+  ['npm verbose oidc Successfully retrieved and set token', 'OIDC_AUTENTICADO'],
+  ['npm verbose oidc Failed to fetch id_token from GitHub', 'OIDC_IDENTIDADE_INDISPONIVEL'],
+  ['npm error privado', 'OIDC_NAO_CONFIRMADO'],
+]) {
+  const failure = publishFailure({ stderr: line + '\r\nnpm error code E403\r\nnpm error privado' });
+  assert.ok(failure.message.includes('E403 ' + expected));
+  assert.ok(!failure.message.includes('privado'));
+}
+assert.match(publishFailure({ stderr: 'npm error code E401privado' }).message, /INDETERMINADO/u);
+assert.match(publishFailure({ error: { code: 'ETIMEDOUT' } }).message, /ETIMEDOUT/u);
 
 const oidc = { ACTIONS_ID_TOKEN_REQUEST_URL: 'https://example.invalid/', ACTIONS_ID_TOKEN_REQUEST_TOKEN: 'test' };
 const job = Object.freeze({ ...oidc, NODE_AUTH_TOKEN: '', GH_TOKEN: 'gh', GITHUB_TOKEN: 'github', CI: 'true' });

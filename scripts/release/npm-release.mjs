@@ -4,7 +4,7 @@ import { readFile } from 'node:fs/promises';
 import process from 'node:process';
 import boundaryApi from '../../.ia.rules/core/runtime/scripts/repository-boundary.js';
 import { packageFilename } from './npm-archive.mjs';
-import { candidate, npmEnvironment, publishOnce, registry } from './npm-registry.mjs';
+import { candidate, npmEnvironment, publishFailure, publishOnce, registry } from './npm-registry.mjs';
 
 const args = new Set(process.argv.slice(2));
 const dryRun = args.has('--dry-run');
@@ -33,7 +33,7 @@ function npm(argv, mode = 'prepare') {
     });
   if (mode === 'identity') return result.status === 0;
   if (result.status !== 0) {
-    if (send) throw Error('PUBLICAÇÃO NPM BLOQUEADA. Em 401 ou 403, confira o vínculo de Lexenora/DSLens e release.yml no npm, id-token: write ou o escopo @jeancarloem do segredo NPM_TOKEN. Para o primeiro acesso local use npm login --auth-type=web com PKI/2FA.');
+    if (send) throw publishFailure(result);
     throw Error('NPM_COMANDO_FALHOU ' + mode);
   }
   return result.stdout;
@@ -68,7 +68,7 @@ if (dryRun) {
     }
     if (!bytes.equals(await readPackage())) throw Error('NPM_PACOTE_DIVERGENTE');
     npm(['publish', './' + path, '--registry', registry, '--access', 'public',
-      '--ignore-scripts', ...(ci ? ['--provenance'] : [])], 'publish');
+      '--ignore-scripts', ...(ci ? ['--provenance', '--loglevel=verbose', '--logs-max=0'] : [])], 'publish');
   });
   console.log('RESULT status=passed mode=publish registry=' + status);
 }

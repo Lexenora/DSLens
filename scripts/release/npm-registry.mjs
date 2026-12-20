@@ -4,6 +4,21 @@ import { packageFilename } from './npm-archive.mjs';
 
 export const registry = 'https://registry.npmjs.org/';
 
+/** O stderr da CLI pode conter segredos. Somente códigos e etapas conhecidos saem do processo. */
+export function publishFailure(result) {
+  const log = String(result.stderr ?? '');
+  const code = /^npm (?:error|ERR!) code (E(?:NEEDAUTH|OTP|401|403|404|409|429|500|502|503|504|INTEGRITY|PUBLISHCONFLICT|USAGE|CONNRESET|TIMEDOUT|PROVENANCE|UNSUPPORTEDPROVIDER))\s*$/mu.exec(log)?.[1]
+    ?? (result.error?.code === 'ETIMEDOUT' ? 'ETIMEDOUT' : 'INDETERMINADO');
+  const stage = /oidc Failed token exchange request/u.test(log) ? 'OIDC_TROCA_RECUSADA'
+    : /oidc Failed to fetch id_token/u.test(log) ? 'OIDC_IDENTIDADE_INDISPONIVEL'
+    : /oidc Successfully retrieved and set token/u.test(log) ? 'OIDC_AUTENTICADO'
+    : 'OIDC_NAO_CONFIRMADO';
+  const hint = ['E401', 'E403', 'E404', 'ENEEDAUTH'].includes(code) || stage === 'OIDC_TROCA_RECUSADA'
+    ? ' Confira Lexenora/DSLens, release.yml e o escopo @jeancarloem no vínculo npm ou no NPM_TOKEN.'
+    : '';
+  return new Error('NPM_ENVIO_FALHOU ' + code + ' ' + stage + '.' + hint);
+}
+
 /** O npm negocia OIDC no envio. Testes e preparação não recebem as credenciais. */
 export function npmEnvironment(source, publishCI = false) {
   const env = { ...source };
