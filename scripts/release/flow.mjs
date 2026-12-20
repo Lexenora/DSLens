@@ -1,4 +1,6 @@
 /* Origem: https://github.com/jcempro/DSLens | Autor: JeanCarloEM | MPL-2.0 https://mozilla.org/MPL/2.0/ */
+import { gitSnapshot } from '../git-status.mjs';
+import { checkReleaseInputs } from './preflight.mjs';
 import assert from 'node:assert/strict';
 import { checkArchive, packageFilename } from './npm-archive.mjs';
 import { installedAssets, stageAssets } from './plugin-assets.mjs';
@@ -42,15 +44,14 @@ if (!tasks[command]) throw new Error(`comando desconhecido: ${command}`);
 await tasks[command]();
 
 async function releaseCheck() {
-  const pkg = JSON.parse(await readFile('package.json', 'utf8'));
-  if (pkg.private) throw new Error('pacote privado nao pode publicar');
-  if (pkg.name !== '@jeancarloem/dslens')
-    throw new Error(`nome npm invalido: ${pkg.name}`);
-  if (!/^\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?$/u.test(pkg.version))
-    throw new Error(`versao invalida: ${pkg.version}`);
-  const status = run('git', ['status', '--short', '--branch'], true);
-  if (!status.stdout.startsWith('## dev'))
-    throw new Error('release deve partir da branch dev');
+  const status = gitSnapshot();
+  if (!status) throw Error('RELEASE_GIT_INDETERMINADO');
+  const root = boundaryApi.resolveRepositoryBoundary(process.cwd());
+  const json = async path => JSON.parse(await readFile(
+    boundaryApi.assertRepositoryTarget(root, path, { allowHardlink: true }), 'utf8',
+  ));
+  checkReleaseInputs(status, await json('package.json'), await json('package/dslens/package.json'),
+    await json('package-lock.json'));
   console.log('release check ok');
 }
 

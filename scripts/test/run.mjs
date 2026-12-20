@@ -19,29 +19,8 @@ import {
 } from '../build/ecmascript-target.mjs';
 
 import { randomUUID } from 'node:crypto';
-import { fileURLToPath } from 'node:url';
-import boundary from '../../.ia.rules/core/runtime/scripts/repository-boundary.js';
+import { gitSnapshot } from '../git-status.mjs';
 import { describeRun, progress } from './progress.mjs';
-
-/** Leitura única antes do build. Falha de leitura não pode produzir prova de árvore limpa. */
-function gitSnapshot() {
-  try {
-    if (Object.keys(process.env).some(key => /^GIT_(?:DIR|COMMON_DIR|WORK_TREE|INDEX_FILE|OBJECT_DIRECTORY)$/i.test(key)))
-      return null;
-    const root = fileURLToPath(new URL('../../', import.meta.url));
-    const args = ['--no-optional-locks', 'status', '--porcelain=v2', '--branch',
-      '--untracked-files=normal', '--no-renames', '--ignore-submodules=none'];
-    const cwd = boundary.assertRepositoryGit(root, args);
-    if (cwd !== process.cwd()) return null;
-    const status = spawnSync('git', args, {
-      cwd, encoding: 'utf8', windowsHide: true, timeout: 10000,
-      stdio: ['ignore', 'pipe', 'ignore'],
-    });
-    return status.status === 0 && !status.error && !status.signal ? status.stdout : null;
-  } catch {
-    return null;
-  }
-}
 
 const real = process.argv.includes('--real') || process.env.DSLENS_TEST_REAL === '1';
 const rust = process.argv.includes('--rust');
