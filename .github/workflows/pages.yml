@@ -22,8 +22,8 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
-      - name: Require dev
-        run: test "$GITHUB_REF" = refs/heads/dev
+      - name: Require main
+        run: test "$GITHUB_REF" = refs/heads/main
       - uses: actions/checkout@v6
         with:
           fetch-depth: 0

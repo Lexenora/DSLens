@@ -68,13 +68,13 @@ try {
     assert.equal(options.redirect, 'error');
     assert.ok(options.signal instanceof AbortSignal);
     assert.equal(options.headers.authorization, 'Bearer teste-local');
-    assert.deepEqual(JSON.parse(options.body), { ref: 'dev' });
+    assert.deepEqual(JSON.parse(options.body), { ref: 'main' });
     assert.equal(calls.filter(c => c[0] === 'git').length, mode === 'helper' ? 1 : 0);
-    assert.equal(logs.some(line => line.includes('dispatched')), mode !== 'api-error');
+    assert.equal(logs.some(line => line.includes('dispatched workflow=pages.yml ref=main ')), mode !== 'api-error');
   }
   assert.equal(await run(['pages'], 'cli'), 0);
   assert.deepEqual(calls.filter(c => c[1] === 'workflow'), [
-    ['gh', 'workflow', 'run', 'pages.yml', '--repo', 'Lexenora/DSLens', '--ref', 'dev'],
+    ['gh', 'workflow', 'run', 'pages.yml', '--repo', 'Lexenora/DSLens', '--ref', 'main'],
   ]);
   assert.equal(requests.length, 0);
 } finally {

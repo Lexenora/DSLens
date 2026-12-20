@@ -65,3 +65,11 @@ Os pedidos desta conversa foram preservados em `.ia.rules/state/requests/FT-2026
 | Plugin e Demos | O mapa inclui o catálogo compartilhado. A consulta direta e a degradação do plugin estão cobertas. | A FT-20260810-002 depende de histórico verificável e âncora independente. Não habilitar a dependência opcional com dados não confiáveis. |
 
 A consulta ao provedor confirmou as duas issues abertas, nenhuma tag ou release e npm em 0.0.1. main avançou de cbbf304 para eafcde1. A nova redação sobre YAML já consta em dev. Os três commits anteriores exclusivos de main tratam dos pedidos já consolidados na TO-DO. Preservar os históricos na convergência após o aceite global. Nenhum projeto seguinte foi iniciado.
+
+## Revisão de 20/12/2026, adendo 03
+
+Prazo solicitado até 13h54 de Brasília. O merge 7cac8fc integrou eafcde1 em dev com a mesma árvore de a4c72a2, aprovada em Tests 50568463029. O plano anterior adiava a entrega pública até a distribuição completa. O cenário de publicação de conteúdo prevê independência e o portal admite a primária quando ainda não há releases.
+
+1. FT-20261220001, correção do despacho Pages da FT 009. O ambiente admite main e www, mas o workflow rejeita ambas, o cliente envia dev e a primária ainda não contém o workflow. Alinhar guarda e transportes com main, preservar disparo manual e permissões. Aceitar o despacho após testes dos transportes, contrato do workflow e ensaio do site. Convergir sem reescrever histórico. Despachar uma vez, conferir a revisão e a entrega de Home, documentação e demos sob a FT 009.
+2. Tratar o montador de release do consumidor e os anexos da FT 008 separadamente. A publicação npm tem autenticação própria no GitHub. Não exigir sessão npm local para GitHub Release ou Pages. Revalidar o histórico do portal após a primeira release.
+3. Agrupar trabalho do LocalWorker por entrega verificável. Retomar pelo evento, revisar o resultado uma vez e registrar Q8S com recibo. Usar testes focados antes da CI e aproveitar matrizes da mesma árvore. Não executar outra matriz para cada registro de evidência. Preservar os critérios de aceite público e a separação de projetos.

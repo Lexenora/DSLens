@@ -141,7 +141,7 @@ const checkout = steps.find(s => s.uses?.startsWith('actions/checkout@'));
 assert.equal(checkout.with['fetch-depth'], 0);
 assert.equal(checkout.with['persist-credentials'], false);
 assert.deepEqual(steps.map(s => s.run).filter(Boolean), [
-  'test "$GITHUB_REF" = refs/heads/dev',
+  'test "$GITHUB_REF" = refs/heads/main',
   'npm ci --ignore-scripts',
   siteInstall,
   'npm run publish:check',

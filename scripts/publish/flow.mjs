@@ -9,6 +9,7 @@ const repository = {
   owner: 'Lexenora',
   name: 'DSLens',
 };
+const pagesRef = 'main';
 
 const tasks = {
   check: publishCheck,
@@ -60,7 +61,7 @@ async function publishPages() {
   const publisher = await resolvePublisher();
   await publisher.dispatch();
   console.log(
-    `publish pages dispatched workflow=pages.yml ref=dev via=${publisher.via}`,
+    `publish pages dispatched workflow=pages.yml ref=${pagesRef} via=${publisher.via}`,
   );
 }
 
@@ -131,7 +132,7 @@ async function resolvePublisher() {
     return {
       via: 'gh',
       dispatch: () => run('gh', [
-        'workflow', 'run', 'pages.yml', '--repo', repository.owner + '/' + repository.name, '--ref', 'dev',
+        'workflow', 'run', 'pages.yml', '--repo', repository.owner + '/' + repository.name, '--ref', pagesRef,
       ]),
     };
   }
@@ -153,7 +154,7 @@ async function dispatchWithGitHubApi(token) {
         'content-type': 'application/json',
         'x-github-api-version': '2022-11-28',
       },
-      body: JSON.stringify({ ref: 'dev' }),
+      body: JSON.stringify({ ref: pagesRef }),
     },
   );
   if (response.status !== 204)
