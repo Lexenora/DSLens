@@ -1,0 +1,11 @@
+DSLens v0.0.4
+
+Rust e interoperabilidade (FT-20261214008, #1).
+
+CLI e biblioteca dinâmica para Windows, Linux GNU e macOS em x86_64 e ARM64. ABI C 1 e clientes para C, C++, Python e Node.js.
+
+Escolha o relatório JSON do seu sistema e arquitetura. Confira os tamanhos e SHA-256 antes de instalar os arquivos indicados. O guia está em docs/rust.md no ZIP de bindings.
+
+Revisão do produto 7e0f2116e90f32a453c647e322ce4729d9a6ed0b
+
+Documentação e demonstrações em https://dslens.jcem.pro/
