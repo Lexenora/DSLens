@@ -33,7 +33,13 @@ function npm(argv, mode = 'prepare') {
     });
   if (mode === 'identity') return result.status === 0;
   if (result.status !== 0) {
-    if (send) throw publishFailure(result);
+    if (send) {
+      const failure = publishFailure(result);
+      const action = ci ?
+        'Na CI, valide id-token: write e o vínculo OIDC ou o segredo alternativo NPM_TOKEN.'
+        : 'No primeiro acesso local, use npm login --auth-type=web com PKI/2FA.';
+      throw new Error('PUBLICAÇÃO NPM BLOQUEADA. ' + failure.message + ' ' + action);
+    }
     throw Error('NPM_COMANDO_FALHOU ' + mode);
   }
   return result.stdout;
