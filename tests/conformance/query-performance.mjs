@@ -20,6 +20,7 @@ const cases = {
   json: { file: 'users.json', method: 'GET', value: 'Ana' },
   xml: { file: 'catalog.xml', method: 'GET', value: 'Ana' },
   head: { file: 'users.json', method: 'HEAD', value: '200' },
+  pipeline: { file: 'users.json', method: 'GET', value: 'Ana' },
 };
 const mime = { '.js': 'text/javascript', '.css': 'text/css', '.html': 'text/html; charset=utf-8',
   '.json': 'application/json', '.xml': 'application/xml' };
@@ -31,7 +32,7 @@ const { artifacts } = JSON.parse(await readAsset('manifests/plugin.json'));
 for (const name of [
   'assets/query.js', 'assets/query.css', 'assets/plugin/dslens.browser.min.js',
   'assets/plugin/dslens-plugin.browser.min.js', 'assets/plugin/dslens-plugin.css',
-  'demos/json.html', 'demos/xml.html', 'demos/head.html', 'fixtures/users.json', 'fixtures/catalog.xml',
+  'demos/json.html', 'demos/xml.html', 'demos/head.html', 'demos/pipeline.html', 'fixtures/users.json', 'fixtures/catalog.xml',
 ]) {
   const bytes = await readAsset(site + name);
   assets.set(prefix + name, bytes);
@@ -137,6 +138,9 @@ async function sample(send, origin, route, width) {
   };
   const result = 'document.querySelector("#output").textContent';
   const success = result + ' === ' + JSON.stringify(value) + ' && document.querySelector("#output [data-dslens-state=resolved]") !== null';
+  const pipeline = route === 'pipeline';
+  const unavailable = result + ' === "Nome indisponível" && document.querySelector("#output [data-dslens-state=error]") !== null' +
+    ' && document.querySelector("#trace").textContent === "DSLENS_PLUGIN_DEPENDENCY_FORMULAKIT_UNAVAILABLE"';
   const bytes = () => inspect('performance.getEntriesByType("resource").concat(performance.getEntriesByType("navigation")).reduce((n,e)=>n+e.transferSize,0)');
   const focus = 'document.activeElement.id === "selector" && document.activeElement.matches(":focus-visible")';
   const layout = 'document.documentElement.scrollWidth === document.documentElement.clientWidth';
@@ -161,7 +165,7 @@ async function sample(send, origin, route, width) {
   assert.ok(await inspect(focus));
   const start = await inspect('performance.now()');
   await key('Enter', 13);
-  await until(success, 'consulta');
+  await until(pipeline ? unavailable : success, 'consulta');
   const end = await inspect('performance.now()');
   const cpuMs = Math.round(1000 * (await snapshot()).reduce((sum, item) =>
     sum + Math.max(0, item.cpuTime - (baseline.get(item.id) ?? 0)), 0));
@@ -185,10 +189,26 @@ async function sample(send, origin, route, width) {
   await until(result + '.startsWith("DSLENS_PLUGIN_RESOLVE_")', 'falha');
   assert.ok(await inspect(focus + ' && ' + layout));
   await call('Network.setBlockedURLs', { urls: ['https://*'] });
+  // Sem FormulaKit, voltar à consulta direta só pelo teclado, depois da falha de rede.
+  let directMs;
+  if (pipeline) {
+    await key('Tab', 9);
+    assert.ok(await inspect('document.activeElement.matches("#pipeline:focus-visible")'));
+    await key('End', 35);
+    assert.equal(await inspect('document.activeElement.value'), '');
+    await key('Tab', 9);
+    assert.ok(await inspect('document.activeElement.matches("button[type=submit]:focus-visible")'));
+  }
+  const retry = await inspect('performance.now()');
   await key('Enter', 13);
   await until(success, 'recuperação');
+  if (pipeline) {
+    directMs = Math.round(await inspect('performance.now()') - retry);
+    assert.ok(await inspect('!document.querySelector("#output [data-dslens-options], #output [data-dslens-loader], #output[aria-busy]")'));
+  }
   assert.deepEqual(fixtureRequests, [[method, path], [method, path]]);
-  assert.ok(await inspect(focus + ' && ' + layout));
+  const recoveredFocus = pipeline ? 'document.activeElement.matches("button[type=submit]:focus-visible")' : focus;
+  assert.ok(await inspect(recoveredFocus + ' && ' + layout));
   const summary = 'document.activeElement.matches("summary:focus-visible")';
   for (let i = 0; i < 4 && !await inspect(summary); i++) await key('Tab', 9);
   assert.ok(await inspect(summary));
@@ -202,6 +222,7 @@ async function sample(send, origin, route, width) {
   assert.ok(await inspect(summary + ' && ' + success));
   await send('Target.closeTarget', { targetId });
   console.log(JSON.stringify({ route, method, width, cpuRate, latency, downloadThroughput, uploadThroughput,
+    firstState: pipeline ? 'formulakit-unavailable' : 'resolved', directMs,
     cold, total, readyMs, paintMs, queryMs: Math.round(end - start), firstMs: Math.round(end),
     cpuMs, heapBytes: metric.JSHeapUsedSize, taskMs: Math.round(metric.TaskDuration * 1000), recovery: true }));
 }
