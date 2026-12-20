@@ -54,3 +54,14 @@ Os pedidos desta conversa foram preservados em `.ia.rules/state/requests/FT-2026
 3/4 Para cada recurso completo e validado, confirmar versão vigente, pacote, tag, ZIP documental e release remota com incremento patch. O GitHub não listou releases e os dois manifestos indicam 0.0.1. Verificar o registro npm e a sucessão antes de publicar. Incrementos técnicos de um recurso incompleto não geram releases. Após o aceite integral, publicar e conferir o incremento minor final, incluindo convergência da primária e situação das issues.
 
 4/4 Somente após esse marco final, acionar o chat “FormulaKit: Executar prompt com localworker”. Repassar a mesma condição de conclusão e publicação para a transição do FormulaKit ao sitemath. O sitemath encerra a sequência sem novo chat.
+
+## Consolidação de 19 de dezembro de 2026
+
+| Frente | Evidência em dev | Critério ainda aberto |
+|---|---|---|
+| TO-DO HEAD e seletores, FTs 006 e 007 | Itens operacionais marcados e integrados. A suíte passou em bc47c5d. | Conferir os incrementos publicados e sua sucessão. A regra de convergência continua permanente. |
+| [Issue 1](https://github.com/Lexenora/DSLens/issues/1), FT 008 | Seis combinações de sistema e arquitetura de 64 bits passaram nas duas execuções da mesma revisão. Os limites de 32 bits e Android estão em docs/rust.md. | Release de teste pelo fluxo herdado e instalação dos downloads com clientes reais. |
+| [Issue 2](https://github.com/Lexenora/DSLens/issues/2), FT 009 | Ensaio local, CI de push e disparo pelo operador em Chrome conferidos. O operador exibiu os dez perfis. | Conferir execução e apresentação pelo site publicado, anexos e histórico público. |
+| Plugin e Demos | O mapa inclui o catálogo compartilhado. A consulta direta e a degradação do plugin estão cobertas. | A FT-20260810-002 depende de histórico verificável e âncora independente. Não habilitar a dependência opcional com dados não confiáveis. |
+
+A consulta ao provedor confirmou as duas issues abertas, nenhuma tag ou release e npm em 0.0.1. main avançou de cbbf304 para eafcde1. A nova redação sobre YAML já consta em dev. Os três commits anteriores exclusivos de main tratam dos pedidos já consolidados na TO-DO. Preservar os históricos na convergência após o aceite global. Nenhum projeto seguinte foi iniciado.
