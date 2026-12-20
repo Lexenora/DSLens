@@ -29,7 +29,10 @@ type Report = {
     c11: number; cpp17: number; pythonPosts: number; pythonTimeouts: number;
     nodePosts: number; nodeTimeouts: number; processPosts: number; examples: number;
   };
-  integrations?: { title: string; result: string; duration?: number }[];
+  integrations?: {
+    title: string; result: string; duration?: number;
+    phases?: { title: string; result: string; duration?: number }[];
+  }[];
   cargoInterruption?: { profile: string; result: 'CANCEL' | 'TIMEOUT' };
   cargo?: { profile: string; name: string; result: 'PASS' | 'FAIL' }[];
   stages?: { name: string; profile: string; result?: string; exit?: number; duration?: number; cause?: string }[];
@@ -122,6 +125,12 @@ cases.addEventListener('click', async () => {
           if (failed.length) label += ' · falha ou interrupção em ' + failed.map(step => step.title).join(', ');
           lines.push('Integrações', ...integrations.map(step => step.result + ' · ' + step.title +
             (step.duration === undefined ? '' : ' · ' + step.duration / 1000 + ' s')));
+          const phases = integrations[4]?.phases;
+          if (phases) {
+            lines.push('Operações do adaptador', ...phases.map(phase =>
+              (phase.result === 'INCOMPLETE' ? 'Sem desfecho' : phase.result) + ' · ' + phase.title +
+              (phase.duration === undefined ? '' : ' · ' + phase.duration + ' ms')));
+          }
         } else {
           lines.push('Integrações indisponíveis.');
         }

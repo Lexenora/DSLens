@@ -6,7 +6,8 @@ import { join, resolve } from 'node:path';
 import { promisify } from 'node:util';
 import { startOperator } from '../../scripts/test/operator.mjs';
 
-async function exercise(scenario) {
+async function exercise(scenario, adapter) {
+  const failure = adapter ? 'TIMEOUT · Processo em C e C++ · 3 s' : 'FAIL · C e C++ · 3 s';
   const find = selector => document.querySelector(selector);
   const check = (ok, name) => { if (!ok) throw Error(name); };
   const wait = async predicate => {
@@ -74,7 +75,7 @@ async function exercise(scenario) {
   check(native.querySelector('pre').textContent.includes('PASS · Test local profile · tests::case'), 'cargo');
   if (scenario === 'interrupted') {
     check(native.querySelector('summary').textContent.includes('execução interrompida'), 'interrupção');
-    check(native.querySelector('summary').textContent.includes('falha ou interrupção em C e C++'), 'falha');
+    check(native.querySelector('summary').textContent.includes('falha ou interrupção em ' + (adapter ? 'Processo em C e C++' : 'C e C++')), 'falha');
   } else {
     const cancelled = scenario === 'node';
     check(native.querySelector('summary').textContent.includes('Test HTTP on loopback · ' +
@@ -82,8 +83,11 @@ async function exercise(scenario) {
     check(native.querySelector('pre').textContent.includes((cancelled ? 'CANCEL' : 'TIMEOUT') +
       ' · Test HTTP on loopback'), 'estado Cargo');
   }
-  if (scenario === 'interrupted') check(native.querySelector('pre').textContent.includes('FAIL · C e C++ · 3 s'), 'duração');
-  check(native.querySelector('pre').textContent.endsWith('SKIP · Distribuição instalada'), 'etapa não executada');
+  if (scenario === 'interrupted') {
+    check(native.textContent.includes(failure), 'duração');
+    if (adapter) check(native.textContent.includes('Sem desfecho · Execução C++17'), 'sem desfecho');
+  } else check(!native.textContent.includes('Operações do adaptador'), 'sem diagnóstico inventado');
+  check(native.querySelector('pre').textContent.includes('SKIP · Distribuição instalada'), 'etapa não executada');
   find('#refresh').click();
   await wait(() => count === 4 && !find('#refresh').disabled);
   check(find('#results details') && find('#report').textContent.includes('consulta anterior. Consultas restantes · 2'), 'atualização');
@@ -106,6 +110,7 @@ async function exercise(scenario) {
     check(detail.querySelector('summary').textContent.includes(scenario === 'node'
       ? 'Instalação Rust v1.2.3 · 5 arquivos' : 'Relatório de instalação indisponível'), 'distribuição Rust');
     detail.open = true;
+    check(detail.textContent.includes('PASS · Compilação C11 · 820 ms'), 'duração por operação');
     if (scenario === 'node') {
       for (const field of ['x86_64-unknown-linux-gnu', '177 processos', '708 chamadas', 'C11 · 100 ciclos',
         'C++17 · 400 ciclos', 'Python · 6 POST', 'Node · 6 POST', 'Adaptador · 3 POST', 'Guia · 2 exemplos'])
@@ -125,7 +130,7 @@ async function exercise(scenario) {
   check(find('#earlier').childElementCount === 2 && find('#earlier summary').textContent.includes('2 de 3'), 'ordem');
   find('#earlier > details:last-child > summary').click();
   check(previous.closest('#earlier > details').open && previous.textContent.includes('CHILD_EXIT') &&
-    find('#earlier').textContent.includes('FAIL · C e C++ · 3 s'), 'falhas anteriores');
+    find('#earlier').textContent.includes(failure), 'falhas anteriores');
   check(!document.body.textContent.includes('private'), 'mensagem sanitizada');
   check(document.documentElement.scrollWidth <= document.documentElement.clientWidth, 'histórico estreito');
   find('#refresh').click();
@@ -136,7 +141,9 @@ async function exercise(scenario) {
 
 const root = resolve('.runtime');
 assert.equal(await realpath(root), root);
-for (const scenario of ['interrupted', 'node', 'rust']) {
+for (const variant of ['interrupted', 'node', 'rust', 'adapter']) {
+  const adapter = variant === 'adapter';
+  const scenario = adapter ? 'interrupted' : variant;
   const profile = await mkdtemp(join(root, 'chrome-operator-'));
   let starts = 0;
   let reads = 0;
@@ -155,7 +162,8 @@ for (const scenario of ['interrupted', 'node', 'rust']) {
             comparison: scenario === 'node' ? 'IDENTICAL' : 'DIFFERENT' } })).concat([{
         name: 'Rust / ubuntu-latest', id: 1238,
         integrations: ['CLI e biblioteca', 'Python', 'Node', 'C e C++', 'Processo', 'Distribuição instalada']
-          .map(title => ({ title, result: 'PASS', duration: 1000 })),
+          .map((title, i) => ({ title, result: 'PASS', duration: 1000,
+            ...(i === 4 && { phases: [{ title: 'Compilação C11', result: 'PASS', duration: 820 }] }) })),
         ...(scenario === 'node' && { distribution: {
           version: '1.2.3', files: 5, target: 'x86_64-unknown-linux-gnu', processes: 177, calls: 708,
           c11: 100, cpp17: 400, pythonPosts: 6, pythonTimeouts: 2, nodePosts: 6, nodeTimeouts: 2,
@@ -179,7 +187,13 @@ for (const scenario of ['interrupted', 'node', 'rust']) {
       ], ...(scenario === 'interrupted' ? {} : {
         cargoInterruption: { profile: 'Test HTTP on loopback', result: scenario === 'node' ? 'CANCEL' : 'TIMEOUT' },
       }), integrations: ['CLI e biblioteca', 'Python', 'Node', 'C e C++', 'Processo', 'Distribuição instalada']
-        .map((title, i) => scenario === 'interrupted' && i < 4 ? { title, result: i === 3 ? 'FAIL' : 'PASS', duration: 3000 } : { title, result: 'SKIP' }) }]);
+        .map((title, i) => {
+          if (adapter && i === 4) return { title: 'Processo em C e C++', result: 'TIMEOUT', duration: 3000,
+            phases: [{ title: 'Execução C++17', result: 'INCOMPLETE' }] };
+          if (scenario === 'interrupted' && i < 4)
+            return { title, result: i === 3 && !adapter ? 'FAIL' : 'PASS', duration: 3000 };
+          return { title, result: 'SKIP' };
+        }) }]);
   } });
   try {
     // Apenas no teste, carregar o simulador antes do módulo real sob a mesma política do operador.
@@ -191,7 +205,7 @@ for (const scenario of ['interrupted', 'node', 'rust']) {
       if (req.url === '/check.js') {
         res.writeHead(200, { 'Content-Type': 'text/javascript' }).end(
           "const hold=document.createElement('script');hold.src='/hold.js';document.head.append(hold);" +
-          'const report=await (' + exercise.toString() + ')(' + JSON.stringify(scenario) + ').catch(e=>e.message);' +
+          'const report=await (' + exercise.toString() + ')(' + JSON.stringify(scenario) + ',' + adapter + ').catch(e=>e.message);' +
           'await fetch("/report",{method:"POST",body:report})');
         return;
       }
@@ -217,7 +231,7 @@ for (const scenario of ['interrupted', 'node', 'rust']) {
     assert.equal(report, 'OPERATOR_BROWSER_OK');
     assert.equal(starts, 1);
     assert.equal(reads, 3);
-    console.log(report, scenario);
+    console.log(report, variant);
   } finally {
     server.closeAllConnections();
     server.close();

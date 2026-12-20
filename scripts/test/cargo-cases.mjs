@@ -133,3 +133,57 @@ export function integrationCases(steps) {
     return { title, result, duration };
   });
 }
+
+const phaseTitles = new Map([
+  ['prepare', 'Preparação'], ['workspace', 'Ambiente temporário'],
+  ['compile-c11', 'Compilação C11'], ['compile-cpp17', 'Compilação C++17'],
+  ['run-c11', 'Execução C11'], ['run-cpp17', 'Execução C++17'],
+  ['shutdown', 'Encerramento do servidor'], ['verify-cli', 'Conferência da CLI'],
+]);
+
+/** Isola a execução de depuração. A distribuição repete os marcadores em outra etapa. */
+export function processPhases(stdout, outcome) {
+  check(typeof stdout === 'string' && stdout.length <= 262144);
+  check(['PASS', 'FAIL', 'CANCEL', 'TIMEOUT'].includes(outcome));
+  const command = '##[group]Run python -I -B tests/conformance/rust_process.py';
+  const lines = stdout.split(/\r?\n/u).map(row =>
+    /^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d\.\d{7}Z /u.test(row) ? row.slice(29) : '');
+  const start = lines.indexOf(command);
+  check(start >= 0 && start === lines.lastIndexOf(command));
+  const phases = [];
+  const order = [...phaseTitles.keys()];
+  let workspace;
+  let active;
+  let failed = false;
+  for (const line of lines.slice(start + 1)) {
+    if (line.startsWith('##[group]Run ') || line.startsWith('##[error]') || line === 'Post job cleanup.') break;
+    if (!line.startsWith('RUST_PROCESS')) continue;
+    const match = /^RUST_PROCESS ([a-z0-9-]+) (?:start|(passed|failed|timeout) durationMs=(0|[1-9]\d{0,6}))$/u.exec(line);
+    check(match && phaseTitles.has(match[1]));
+    const [, key, status, ms] = match;
+    if (!status) {
+      check(!active && key === order.shift() && (!failed || key === 'shutdown'));
+      const row = { title: phaseTitles.get(key), result: 'INCOMPLETE' };
+      phases.push(row);
+      if (key === 'workspace') workspace = row;
+      else {
+        check(key !== 'verify-cli' || !workspace);
+        active = row;
+      }
+      continue;
+    }
+    const row = active ?? workspace;
+    check(row && row.title === phaseTitles.get(key) && Number(ms) <= 3600000);
+    if (row === workspace) {
+      check(status !== 'passed' || (!failed && order[0] === 'verify-cli'));
+      workspace = undefined;
+      if (status !== 'passed') order.length = 0;
+    } else active = undefined;
+    row.duration = Number(ms);
+    row.result = status === 'passed' ? 'PASS' : status === 'timeout' ? 'TIMEOUT' : 'FAIL';
+    failed ||= status !== 'passed';
+  }
+  check(phases.length > 0);
+  if (outcome === 'PASS') check(!failed && !active && !workspace && !order.length);
+  return phases;
+}

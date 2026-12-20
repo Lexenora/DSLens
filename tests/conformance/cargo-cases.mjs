@@ -2,7 +2,7 @@
 import { createHash } from 'node:crypto';
 import { distributionCases } from '../../scripts/test/distribution-cases.mjs';
 import assert from 'node:assert/strict';
-import { cargoCases, cargoReport, integrationCases } from '../../scripts/test/cargo-cases.mjs';
+import { cargoCases, cargoReport, integrationCases, processPhases } from '../../scripts/test/cargo-cases.mjs';
 import { readCases } from '../../scripts/test/cases.mjs';
 
 const steps = ['Test local profile', 'Test HTTP on loopback', 'Test static process adapter']
@@ -188,4 +188,53 @@ async function nativeSummary(body, conclusion = 'success') {
 assert.deepEqual(await nativeSummary(evidence), totals);
 assert.equal(await nativeSummary(evidence, 'cancelled'), undefined);
 assert.equal(await nativeSummary(stageLog(rows.slice(1))), undefined);
+
+const processCommand = '##[group]Run python -I -B tests/conformance/rust_process.py';
+const phaseLog = items => [processCommand, 'private', ...items.map(row => 'RUST_PROCESS ' + row)]
+  .map(row => stamp + row).join('\r\n');
+const trace = ['prepare start', 'prepare passed durationMs=10', 'workspace start',
+  ...['compile-c11', 'compile-cpp17', 'run-c11', 'run-cpp17', 'shutdown']
+    .flatMap(key => [key + ' start', key + ' passed durationMs=2']),
+  'workspace passed durationMs=15', 'verify-cli start', 'verify-cli passed durationMs=0'];
+const phases = processPhases(phaseLog(trace), 'PASS');
+assert.equal(phases.length, 8);
+assert.deepEqual(phases[5], { title: 'Execução C++17', result: 'PASS', duration: 2 });
+assert.deepEqual(processPhases(phaseLog(trace) + '\n' + stamp + distributionMarker + '\n' +
+  stamp + 'RUST_PROCESS prepare start', 'PASS'), phases);
+for (const [i, row] of trace.entries()) {
+  for (const sample of [trace.toSpliced(i, 1), trace.toSpliced(i, 0, row), trace.slice(0, i)])
+    assert.throws(() => processPhases(phaseLog(sample), 'PASS'));
+  if (row.endsWith(' start')) {
+    for (const result of ['FAIL', 'CANCEL', 'TIMEOUT']) {
+      const partial = processPhases(phaseLog(trace.slice(0, i + 1)), result);
+      assert.equal(partial.at(-1).result, 'INCOMPLETE');
+      assert.equal(partial.at(-1).duration, undefined);
+    }
+  }
+}
+for (const bad of ['prepare private durationMs=1', 'prepare passed durationMs=01',
+  'prepare passed durationMs=-1', 'prepare passed durationMs=3600001', 'private start'])
+  assert.throws(() => processPhases(phaseLog(['prepare start', bad]), 'FAIL'));
+const expired = trace.with(10, 'run-cpp17 timeout durationMs=60000').with(13, 'workspace timeout durationMs=60010').slice(0, 14);
+const errored = expired.map(row => row.replace('timeout', 'failed'));
+for (const [items, result] of [[expired, 'TIMEOUT'], [errored, 'FAIL']]) {
+  const stoppedPhases = processPhases(phaseLog(items), 'FAIL');
+  assert.equal(stoppedPhases[5].result, result);
+  assert.equal(stoppedPhases[6].result, 'PASS');
+  assert.throws(() => processPhases(phaseLog(items), 'PASS'));
+}
+for (const bad of ['', phaseLog(trace) + '\n' + stamp + processCommand, phaseLog(trace) + 'x'.repeat(262144)])
+  assert.throws(() => processPhases(bad, 'PASS'));
+for (const [conclusion, body, expected] of [
+  ['success', phaseLog(trace), phases], ['failure', phaseLog(expired), processPhases(phaseLog(expired), 'FAIL')],
+  ['success', phaseLog(expired), undefined], ['cancelled', 'private', undefined],
+  ['timed_out', phaseLog(trace.slice(0, 10)), processPhases(phaseLog(trace.slice(0, 10)), 'TIMEOUT')],
+]) {
+  const job = { ...all[4], status: 'completed', conclusion, steps: [...steps, ...consumers.slice(0, 4),
+    { ...consumers[4], conclusion }, skipped(consumers[5])] };
+  const response = await readCases({ total_count: 5, jobs: [...jobs, job] }, 19, revision, () => log + '\n' + body);
+  assert.deepEqual(response[4].integrations[4].phases, expected);
+  assert.deepEqual(response[4].cargo, output);
+  assert.ok(!JSON.stringify(response).includes('private'));
+}
 console.log('CARGO_CASES_OK');
