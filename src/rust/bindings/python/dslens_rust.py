@@ -2,7 +2,7 @@
 """Cliente síncrono Python 3.11+ para a CLI Rust e a biblioteca C ABI 1.
 
 Instale copiando este arquivo para o diretório de módulos do aplicativo.
-Use artefatos da versão 0.0.1 de um diretório confiável sem links, em x86_64
+Use artefatos da versão indicada por VERSION de um diretório confiável sem links, em x86_64
 ou aarch64. Formatos candidatos: PE64 no Windows, ELF64 no Linux (biblioteca
 .so) e Mach-O 64 no macOS. Informe caminhos absolutos e os hashes SHA-256
 hexadecimais minúsculos da origem verificada, nunca os derive do download

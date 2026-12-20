@@ -1,6 +1,6 @@
 /* Origem: https://github.com/Lexenora/DSLens | Autor: JeanCarloEM | MPL-2.0 https://mozilla.org/MPL/2.0/ */
 /**
- * Cliente síncrono Node 20.19+ da família Rust (ABI 1, versão 0.0.1).
+ * Cliente síncrono Node 20.19+ da família Rust (ABI 1, versão de protocol.mjs).
  * Copie o diretório e execute npm ci --ignore-scripts para habilitar a biblioteca.
  * A CLI dispensa pacotes externos. Use artefatos equivalentes de um diretório
  * confiável, com caminhos absolutos e SHA-256 da origem verificada. Candidatos

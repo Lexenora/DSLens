@@ -3,7 +3,7 @@
 #define DSLENS_CLIENT_H_INCLUDED
 #include "dslens.h"
 
-/* Perfil síncrono de ligação direta da ABI 1, versão 0.0.1.
+/* Perfil síncrono de ligação direta da ABI 1. Use a biblioteca da mesma release.
  * Verifique o hash, formato e arquitetura da biblioteca antes de iniciar
  * o programa. Use diretório confiável e o par correspondente de cabeçalhos
  * e biblioteca. Veja tests/conformance/rust_clients.py para a compilação.

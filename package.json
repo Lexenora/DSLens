@@ -130,7 +130,7 @@
     "check": "npm run agent:verify",
     "lint": "npm run agent:lint",
     "prepare": "npm run agent:setup",
-    "release": "npm run shared:lifecycle:release --",
+    "release": "node scripts/release/consumer.mjs",
     "release:check": "node scripts/release/flow.mjs check",
     "release:prepare": "node scripts/release/flow.mjs prepare",
     "release:build": "node scripts/release/flow.mjs build",

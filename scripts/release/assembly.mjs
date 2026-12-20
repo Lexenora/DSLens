@@ -97,9 +97,12 @@ export async function assemble(version, build) {
   const map = await build();
   const documentation = workflow.documentationAsset(root, version, release.commit);
   invoke('verify', { ...release, documentation });
-  const range = release.baseTag ? release.baseTag + '..' + release.commit : release.commit;
-  const notes = 'DSLens v' + version + '\n\nAlterações nesta versão\n\n' +
-    git('log', '--format=- %h %s', range) + '\n';
+  const changes = {
+    '0.0.2': 'HEAD lógico para consultas DSLens (FT-20261214006).',
+    '0.0.3': 'Seleção, correspondência e projeção de resultados (FT-20261214007).',
+  };
+  const notes = ['DSLens v' + version, changes[version], 'Revisão do produto ' + release.commit,
+    'Documentação e demonstrações em https://dslens.jcem.pro/'].filter(Boolean).join('\n\n') + '\n';
   const files = collect(release, documentation, pkg, notes, map);
   assert.equal(git('rev-parse', 'HEAD'), release.commit);
   assert.equal(git('status', '--porcelain'), '', 'O build alterou a revisão');

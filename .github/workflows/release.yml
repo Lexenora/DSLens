@@ -3,9 +3,12 @@
 # Licença: MPL-2.0 - https://mozilla.org/MPL/2.0/
 # Resumo: uso, cópia, modificação e distribuição conforme a MPL-2.0.
 
-name: NPM Release
+name: DSLens Release
 
 on:
+  push:
+    branches: [dev]
+    paths: [release]
   release:
     types: [published]
   workflow_dispatch:
@@ -19,11 +22,35 @@ permissions:
   contents: read
 
 concurrency:
-  group: npm-release-${{ github.event.release.tag_name || inputs.tag }}
+  group: dslens-release-${{ github.event.release.tag_name || inputs.tag || github.ref_name }}
   cancel-in-progress: false
 
 jobs:
+  assemble:
+    if: github.event_name == 'push' && github.repository == 'Lexenora/DSLens' && github.ref == 'refs/heads/dev'
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    permissions:
+      actions: read
+      contents: write
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          ref: ${{ github.sha }}
+          fetch-depth: 0
+      - uses: actions/setup-node@v6
+        with:
+          node-version: '22.21.0'
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.14'
+      - name: Verify release trigger, matrix and assets
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: node scripts/release/github.mjs
+
   verify:
+    if: github.event_name == 'release' || github.event_name == 'workflow_dispatch'
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:

@@ -9,6 +9,7 @@
 *.json text eol=lf
 *.yml text eol=lf
 *.yaml text eol=lf
+/dist/** -text -eol
 
 # Preserva os bytes das fontes externas capturadas pela campanha.
 .ia.rules/state/requests/FT-2026121400[1-5]/request.md -text

@@ -3,7 +3,7 @@
 #define DSLENS_PROCESS_H_INCLUDED
 #include "dslens_client.h"
 
-/* Cliente de processo 0.0.1. Compile bindings/process com cargo build --locked
+/* Cliente de processo da mesma release. Compile bindings/process com cargo build --locked
  * em CARGO_TARGET_DIR externo à fonte e vincule a biblioteca estática
  * dslens_process e as dependências indicadas por cargo rustc --locked --
  * --print=native-static-libs. Exemplos em tests/conformance/rust_process.*.

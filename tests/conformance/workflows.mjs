@@ -84,17 +84,30 @@ for (const scope of [tests, job, clients, compiler, step, installCheck]) {
     'CI determinística não usa APIs reais');
 }
 // O fluxo de distribuição npm só consome uma release já publicada e conferida.
-assert.deepEqual(Object.keys(release.on).sort(), ['release', 'workflow_dispatch']);
+assert.deepEqual(Object.keys(release.on).sort(), ['push', 'release', 'workflow_dispatch']);
+assert.deepEqual(release.on.push, { branches: ['dev'], paths: ['release'] });
 assert.deepEqual(release.on.release, { types: ['published'] });
 assert.equal(release.on.workflow_dispatch.inputs.tag.required, true);
 assert.equal(release.on.workflow_dispatch.inputs.tag.type, 'string');
 assert.deepEqual(release.permissions, { contents: 'read' });
 assert.deepEqual(release.concurrency, {
-  group: 'npm-release-${{ github.event.release.tag_name || inputs.tag }}',
+  group: 'dslens-release-${{ github.event.release.tag_name || inputs.tag || github.ref_name }}',
   'cancel-in-progress': false,
 });
-assert.deepEqual(Object.keys(release.jobs).sort(), ['publish', 'verify']);
-const { verify, publish } = release.jobs;
+assert.deepEqual(Object.keys(release.jobs).sort(), ['assemble', 'publish', 'verify']);
+const { assemble, verify, publish } = release.jobs;
+assert.equal(assemble.if, "github.event_name == 'push' && github.repository == 'Lexenora/DSLens' && github.ref == 'refs/heads/dev'");
+assert.deepEqual(assemble.permissions, { actions: 'read', contents: 'write' });
+assert.equal(assemble['runs-on'], 'ubuntu-latest');
+assert.equal(assemble.needs, undefined);
+assert.deepEqual(assemble.steps, [
+  { uses: 'actions/checkout@v6', with: { ref: '${{ github.sha }}', 'fetch-depth': 0 } },
+  { uses: 'actions/setup-node@v6', with: { 'node-version': '22.21.0' } },
+  { uses: 'actions/setup-python@v6', with: { 'python-version': '3.14' } },
+  { name: 'Verify release trigger, matrix and assets', env: { GH_TOKEN: '${{ github.token }}' },
+    run: 'node scripts/release/github.mjs' },
+]);
+assert.equal(verify.if, "github.event_name == 'release' || github.event_name == 'workflow_dispatch'");
 assert.equal(verify.permissions, undefined);
 assert.equal(publish.needs, 'verify');
 assert.deepEqual(publish.permissions, { contents: 'read', 'id-token': 'write' });
@@ -106,7 +119,7 @@ for (const task of [verify, publish]) {
   assert.equal(task.steps[1].uses, 'actions/setup-node@v6');
   assert.equal(task.steps[1].with['node-version'], task === publish ? '24.14.0' : '20.19.0');
   for (const scope of [release, task, ...task.steps]) {
-    for (const key of ['if', 'continue-on-error', 'shell'])
+    for (const key of (scope === verify ? [] : ['if']).concat('continue-on-error', 'shell'))
       assert.ok(!Object.hasOwn(scope, key), 'desvio do fluxo de publicação npm');
     if (scope !== task.steps.at(-1)) assert.equal(scope.env, undefined);
   }

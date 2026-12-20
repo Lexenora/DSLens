@@ -10,7 +10,7 @@ import {
 import { execFileSync } from 'node:child_process';
 import { build } from 'esbuild';
 import { edition, languages } from '../site/languages.mjs';
-import { validatePluginManifest } from '../manifests/plugin.mjs';
+import { measurePlugin, validatePluginManifest } from '../manifests/plugin.mjs';
 import { buildBrowserGlobals } from './browser-globals.mjs';
 import {
   GENERATED_TSCONFIG,
@@ -235,6 +235,16 @@ await writeGeneratedFile(
   'package/dslens/dist/build-target.json',
   `${JSON.stringify(ecmascript, null, 2)}\n`,
 );
+
+// Um incremento altera os globais versionados. Recalcular apenas na preparação explícita.
+if (process.argv[2] === '--release-version') {
+  if (process.argv[3] !== rootPackage.version) throw Error('DSLENS_VERSAO_DIVERGENTE');
+  const contract = JSON.parse(await readFile('manifests/dslens.json', 'utf8'));
+  const measured = await measurePlugin(contract);
+  const content = JSON.stringify(measured, null, 2) + '\n';
+  await writeGeneratedFile('manifests/plugin.json', content);
+  await writeGeneratedFile('package/dslens/dist/manifests/plugin.json', content);
+}
 
 await validatePluginManifest(JSON.parse(await readFile('manifests/dslens.json', 'utf8')));
 
