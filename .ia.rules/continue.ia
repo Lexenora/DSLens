@@ -53,25 +53,26 @@ aceite=Infraestrutura fail-closed e testável cobre schema, assinaturas, cadeia 
   2/3 Integrar gate antes dos exports FormulaKit [pendente]
   3/3 Validar pacote/browser e ausência de segredos [pendente]
 
-FT-20260810-003|nome=Site público e Demos auditáveis DSLens|classe=implementacao_codigo|escopo=Técnico|prioridade=alta|status=pendente|inicio=2026-08-10T01:27:24-03:00
+FT-20260810-003|nome=Site público e Demos auditáveis DSLens|classe=implementacao_codigo|escopo=Técnico|prioridade=alta|status=em_andamento|inicio=2026-08-10T01:27:24-03:00
+evidencia_20261220=FT-20261214009, Pages 50584157618 e 50602257846. Chrome público com JSON, XML, HEAD e retorno à consulta direta após indisponibilidade da transformação. Catálogo compartilhado com demo local. YAML documental. Aceite da integração opcional ainda depende da FT-20260810-002.
 objetivo=Consolidar GitHub Pages e uma área multipágina de Demos que execute o plugin/parser distribuído real e permita auditar fonte→configuração→plugin→resultado.
 nao_escopo=Substituir suíte automatizada por Demo; criar parser/mock funcional; hardcodear resultado; enfraquecer procedência FormulaKit; publicar remotamente sem autorização específica da etapa.
 dependencias=FT-20260810-001 concluída e validada; FT-20260809-002 e FT-20260810-002 funcionais; autorização humana explícita posterior ao marco normativo.
 riscos=Demo simulada; código exibido divergente; fixture distinta da consumida; navegação quebrada em subpath; Pages não publicado; highlighting interferir no exemplo.
 arquivos_previstos=site/*; demo/*; examples/*; .github/workflows/pages.yml; scripts/build/*; scripts/publish/*; scripts/test/*; tests/*; README.md; docs/rcf/distribution.md; .ia.rules/continue.ia; handoff.md.
 aceite=Home aponta para Demos; múltiplas páginas/categorias navegam em Pages; exemplos usam somente o plugin/parser distribuído; código exibido deriva do executado; resultados são reais; fontes JSON/YAML/XML usadas são acessíveis; integração FormulaKit e degradação aparecem sem contornar procedência; publicação e navegação reais são verificadas.
-1/3 Arquitetura e conteúdo [pendente]
-  1/3 Inventariar cenários e definir taxonomia mínima [pendente]
-  2/3 Criar páginas e navegação compartilhada [pendente]
-  3/3 Vincular código executado, highlight e fontes [pendente]
-2/3 Integração real [pendente]
-  1/3 Usar artefato distribuído do plugin/parser [pendente]
-  2/3 Demonstrar JSON/YAML/XML e FormulaKit opcional [pendente]
-  3/3 Demonstrar degradação e resultados reais [pendente]
-3/3 Pages e aceite [pendente]
-  1/3 Corrigir build/workflow Pages e subpath [pendente]
-  2/3 Testar site localmente em navegador real [pendente]
-  3/3 Publicar quando autorizado e verificar URL pública [pendente]
+1/3 Arquitetura e conteúdo [em andamento]
+  1/3 Inventariar cenários e definir taxonomia mínima [concluído]
+  2/3 Criar páginas e navegação compartilhada [concluído]
+  3/3 Vincular código executado, highlight e fontes [em andamento]
+2/3 Integração real [em andamento]
+  1/3 Usar artefato distribuído do plugin/parser [concluído]
+  2/3 Demonstrar JSON/YAML/XML e FormulaKit opcional [em andamento]
+  3/3 Demonstrar degradação e resultados reais [concluído]
+3/3 Pages e aceite [concluído]
+  1/3 Corrigir build/workflow Pages e subpath [concluído]
+  2/3 Testar site localmente em navegador real [concluído]
+  3/3 Publicar quando autorizado e verificar URL pública [concluído]
 
 FT-20260809-001|nome=Contrato do plugin browser documental|classe=implementacao_normativa|escopo=Técnico|prioridade=alta|status=concluído|inicio=2026-08-09T20:04:31-03:00|fim=2026-08-09T20:24:30-03:00
 objetivo=Normatizar uma camada browser/client-side opcional e desacoplada que identifica encapsulamentos explícitos em HTML/Markdown, resolve DSLens assincronamente e renderiza resultado inline com degradação progressiva.
@@ -107,11 +108,12 @@ riscos=MutationObserver recursivo; processamento duplicado; race condition; layo
 arquivos_previstos=src/ts/plugin/*; package/dslens/*; scripts/build/*; scripts/test/*; tests/*; manifests/*; schemas/*; README.md; docs/*; RCF.md; .ia.rules/continue.ia; handoff.md.
 aceite=Fonte TypeScript e builds JavaScript/CSS independentes; all-in-one opcional; API automática/manual; conteúdo dinâmico; fallback seguro; integração FormulaKit opcional com ignore/fail e nomes exatos; nenhuma função `$` local; testes funcionais, pacote, browser e layout; documentação de uso; rastreabilidade sincronizada.
 vinculos=fonte sha256 886290367e54e01bfea3dbaa8b9b4a064548ab625bc8439c9e239c3a29b36ba1; depende de FT-20260809-001.
-1/4 Implementação do runtime [em andamento]
-  1/4 Criar identificação, parsing de configuração e estado idempotente [em andamento]
-  2/4 Implementar varredura inicial, MutationObserver e chamada manual [em andamento]
-  3/4 Implementar resolução concorrente, cancelamento e erros fail-safe [em andamento]
-  4/4 Implementar renderização inline e customização de loader [em andamento]
+evidencia_20261220=Host 1add873, renderização ea157a8, cancelamento 06da18b e ciclo de vida 00f8b82. Cobertura em tests/conformance/plugin-*-browser.mjs e instalação offline em 551df34. A API de procedência mantém o diagnóstico de âncora ausente.
+1/4 Implementação do runtime [concluído]
+  1/4 Criar identificação, parsing de configuração e estado idempotente [concluído]
+  2/4 Implementar varredura inicial, MutationObserver e chamada manual [concluído]
+  3/4 Implementar resolução concorrente, cancelamento e erros fail-safe [concluído]
+  4/4 Implementar renderização inline e customização de loader [concluído]
 2/4 Funções e integrações [em andamento]
   1/3 Implementar parser seguro e composição aninhada de $ [concluído]
   2/3 Delegar nomes exatos ao FormulaKit e aplicar políticas ignore/fail [pendente]
@@ -498,7 +500,7 @@ issue_repo=Lexenora/DSLens
 issue_number=2
 issue_url=https://github.com/Lexenora/DSLens/issues/2
 issue_state=em_desenvolvimento
-release=pendente
+release=0.0.5
 
 FT-20261214006|nome=HEAD lógico (código)|tipo=implementacao_codigo|classe=implementacao_codigo|status=concluido|criado_em=2026-12-14T03:58:46.006Z
 autorizacao_codigo=humana|base=8e71824|escopo=implementação e testes locais em dev
@@ -546,4 +548,5 @@ ENTREGA_20261220_V002=FT-20261214006 publicada em v0.0.2, tag 161a448. Release 4
 ENTREGA_20261220_V003=FT-20261214007 publicada em v0.0.3, tag 334f295. Release 489820617 com 45 downloads verificados e convergência em bc399ed. Pages 50599887108 confirmou 115 arquivos. Montador aceito na FT-20261220004.
 ENTREGA_20261220_V004=FT-20261214008 publicada em v0.0.4, tag 786df62. Release 489833985 verificada com 45 downloads, seis alvos nativos e clientes reais. Convergência em eec9590.
 ENTREGA_20261220_SITE004=Issue 1 encerrada pelo módulo oficial com agents:fixed após o aceite de 004 e 008. Página de instalação publicada em f30567e. Pages 50602257846 confirmou 153 arquivos. Home em HTTP 200 com um link de download. Histórico público com v0.0.4, v0.0.3 e v0.0.2.
-PROXIMO=Conferir a suíte integrada e a instalação da triagem de procedência. Preservar o bloqueio de execução de transformações sem material verificável. A FT-20261220003 registrou E404 OIDC_TROCA_RECUSADA em v0.0.3 e E401 local. Verificar o vínculo npm antes de novo envio. Concluir a procedência do plugin, as Demos e a FT-20261214009 antes da release final.
+ENSAIO_20261220=LocalWorker e33dd368-c9ef-4958-87db-1bf5ccc20c4b em 551df34 passou nas 70 etapas sem Chrome e na instalação offline dos 183 arquivos em Node, browser e worker com TypeScript. SHA-512 reproduzido. Em 0d7fdbe, Chrome local passou nas cinco rotas e no teste de toque com fonte compacta.
+PROXIMO=Qualificar a distribuição 0.0.5 com a triagem de procedência e atualizar o portal. Preservar o bloqueio de execução de transformações sem material verificável. A FT-20261220003 registrou E404 OIDC_TROCA_RECUSADA em v0.0.3 e E401 local. Verificar o vínculo npm antes de novo envio. Concluir a procedência do plugin, as Demos e a FT-20261214009 antes da release final.

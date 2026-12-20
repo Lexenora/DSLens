@@ -7,7 +7,7 @@ import { pathToFileURL } from 'node:url';
 import { setTimeout as wait } from 'node:timers/promises';
 import workflow from '../../.ia.rules/scenarios/release/scripts/release-workflow.js';
 import hooks from '../../.ia.rules/scenarios/release/scripts/release-hooks.js';
-import { file, git, hash, json, read } from './assembly.mjs';
+import { describeFronts, file, git, hash, json, read, releaseFronts } from './assembly.mjs';
 import { packageFilename } from './npm-archive.mjs';
 
 const repo = 'Lexenora/DSLens';
@@ -25,6 +25,8 @@ export function verifyBundle(index, pkg, commit, load) {
   assert.equal(index.tag, tag);
   assert.equal(index.version, pkg.version);
   assert.equal(index.name, pkg.name);
+  const fronts = releaseFronts(pkg.version);
+  assert.deepEqual(index.fronts, fronts, 'Vínculos divergentes no manifesto');
   const names = new Set([archive, 'documentation-' + tag + '.pkzip', 'release-note.txt']);
   for (const prefix of ['dslens', 'dslens-plugin', 'dslens-all'])
     for (const suffix of ['.js', '.min.js', '.js.map', '.min.js.map'])
@@ -33,6 +35,9 @@ export function verifyBundle(index, pkg, commit, load) {
   for (const item of index.assets) {
     assert.ok(names.delete(item.name), 'Nome de ativo inválido ou duplicado');
     const bytes = load(item.name);
+    if (item.name === 'release-note.txt' && fronts.length)
+      assert.ok(bytes.toString('utf8').split('\n\n').includes(describeFronts(fronts)),
+        'Vínculos divergentes nas notas');
     assert.ok(bytes.length > 0 && bytes.length === item.size && hash(bytes) === item.sha256,
       'Conteúdo divergente ' + item.name);
   }

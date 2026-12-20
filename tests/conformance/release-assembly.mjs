@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict';
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { assemble, collect, file, hash, json, stage, verifyFolder } from '../../scripts/release/assembly.mjs';
+import { assemble, collect, describeFronts, file, hash, json, releaseFronts, stage, verifyFolder } from '../../scripts/release/assembly.mjs';
 import { confirmRead, createDraft, missingAssets, validateRun, verifyBundle } from '../../scripts/release/github.mjs';
 import { projectVersion } from '../../scripts/release/version.mjs';
 import { packageFilename } from '../../scripts/release/npm-archive.mjs';
@@ -31,11 +31,33 @@ const names = [packageFilename(pkg), 'documentation-v' + version + '.pkzip', 're
 for (const variant of ['', '-all', '-plugin'])
   for (const suffix of ['.js', '.js.map', '.min.js', '.min.js.map'])
     names.push('dslens' + variant + '.browser' + suffix);
-const bytes = name => Buffer.from(name);
+const issueId = 'github:Lexenora/DSLens#2';
+const front = (id, status, target) => [
+  'FT-' + id + '|nome=Exemplo|status=' + status, 'issue_id=' + issueId,
+  'issue_repo=Lexenora/DSLens', 'issue_number=2', 'issue_state=em_desenvolvimento', 'release=' + target, '',
+].join('\n');
+const delivered = front(101, 'concluido', version);
+const partial = delivered + front(102, 'em_andamento', 'pendente');
+assert.deepEqual(releaseFronts(version, partial), [{ ft: 'FT-101', issueId, eligibleForClosure: false }]);
+assert.deepEqual(releaseFronts(next, partial), []);
+assert.deepEqual(releaseFronts(version, delivered.replace('em_desenvolvimento', 'corrigida')), []);
+assert.throws(() => releaseFronts(version, front(102, 'em_andamento', version)));
+assert.throws(() => releaseFronts(version, delivered.replace('issue_number=2', 'issue_number=3')));
+assert.deepEqual(releaseFronts(version, delivered + front(102, 'concluido', version)),
+  ['FT-101', 'FT-102'].map(ft => ({ ft, issueId, eligibleForClosure: true })));
+const fronts = releaseFronts(version);
+const bytes = name => Buffer.from(name === 'release-note.txt' ? name + '\n\n' + describeFronts(fronts) : name);
 const assets = names.map(name => ({ name, size: bytes(name).length, sha256: hash(bytes(name)) }));
-const index = { schemaVersion: 1, commit, version, tag: 'v' + version, name: pkg.name, assets };
+const index = { schemaVersion: 1, commit, version, tag: 'v' + version, name: pkg.name, assets, fronts };
 verifyBundle(index, pkg, commit, bytes);
-for (const invalid of [{ commit: 'b'.repeat(40) }, { tag: 'v' + next }, { version: next },
+if (fronts.length) {
+  const stale = Buffer.from('Notas sem identificação das frentes');
+  const changed = assets.map(item => item.name === 'release-note.txt'
+    ? { ...item, size: stale.length, sha256: hash(stale) } : item);
+  assert.throws(() => verifyBundle({ ...index, assets: changed }, pkg, commit,
+    name => name === 'release-note.txt' ? stale : bytes(name)), /Vínculos divergentes nas notas/u);
+}
+for (const invalid of [{ commit: 'b'.repeat(40) }, { tag: 'v' + next }, { version: next }, { fronts: null },
   { assets: assets.slice(1) }, { assets: [...assets, assets[0]] },
   { assets: [{ name: '../secret' }, ...assets] }])
   assert.throws(() => verifyBundle({ ...index, ...invalid }, pkg, commit, bytes));

@@ -6,6 +6,7 @@ import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, renameSy
 import { basename, join } from 'node:path';
 import boundaryApi from '../../.ia.rules/core/runtime/scripts/repository-boundary.js';
 import tools from '../../.ia.rules/core/runtime/scripts/repo-tools.js';
+import lifecycle from '../../.ia.rules/core/runtime/scripts/issue-lifecycle.js';
 import hooks from '../../.ia.rules/scenarios/release/scripts/release-hooks.js';
 import workflow from '../../.ia.rules/scenarios/release/scripts/release-workflow.js';
 import { packageFilename } from './npm-archive.mjs';
@@ -21,6 +22,24 @@ export const git = (...args) => execFileSync('git', args, {
 }).trim();
 const cache = '.ia.rules/cache/package/';
 const describe = ([name, bytes]) => ({ name, size: bytes.length, sha256: hash(bytes) });
+
+/** Uma FT entregue não implica o aceite das outras frentes da mesma issue. */
+export function releaseFronts(version, state = read('.ia.rules/continue.ia').toString('utf8')) {
+  const targets = new Set(lifecycle.releaseCompletionTargets(state, version).map(item => item.ft));
+  const active = lifecycle.correlatedFronts(state).filter(item => item.issueState === 'em_desenvolvimento');
+  return active.filter(item => item.release === version).map(item => {
+    assert.equal(item.status, 'concluido', 'Frente incompleta vinculada à release');
+    assert.equal(item.repository, 'Lexenora/DSLens');
+    assert.ok(Number.isSafeInteger(item.issue) && item.issue > 0);
+    assert.equal(item.issueId, 'github:' + item.repository + '#' + item.issue);
+    return { ft: item.ft, issueId: item.issueId, eligibleForClosure: targets.has(item.ft) };
+  });
+}
+
+export function describeFronts(fronts) {
+  return fronts.map(({ ft, issueId, eligibleForClosure }) =>
+    ft + ' (' + issueId + ')' + (eligibleForClosure ? '' : ' — aceite conjunto pendente')).join('\n');
+}
 
 /** Monta apenas bytes previamente conferidos pelos hooks e pelo empacotador documental. */
 export function collect(release, documentation, pkg, notes, map) {
@@ -48,7 +67,7 @@ export function collect(release, documentation, pkg, notes, map) {
     files.set(name, data);
   }
   const manifest = { schemaVersion: 1, name: pkg.name, version, tag: 'v' + version, commit,
-    previous: release.baseTag || null, inference: release.inference,
+    previous: release.baseTag || null, inference: release.inference, fronts: releaseFronts(version),
     documentation: { digest: documentation.contentSha256, files: documentation.files },
     assets: [...files].map(describe), distribution: map };
   files.set('index.json', Buffer.from(JSON.stringify(manifest, null, 2) + '\n'));
@@ -88,6 +107,7 @@ export async function assemble(version, build) {
   assert.equal(pkg.agentsGovernance.repositoryProfile, 'consumer');
   assert.equal(version, pkg.version, 'Versão do produto divergente');
   const release = tools.resolveRelease(version);
+  const fronts = releaseFronts(version);
   const invoke = (event, payload) => {
     const receipt = hooks.runReleaseHook(event, payload);
     assert.ok(receipt.executed && receipt.result.some(entry => entry.id === 'release' &&
@@ -105,8 +125,13 @@ export async function assemble(version, build) {
       'CLI e biblioteca dinâmica para Windows, Linux GNU e macOS em x86_64 e ARM64. ABI C 1 e clientes para C, C++, Python e Node.js.',
       'Escolha o relatório JSON do seu sistema e arquitetura. Confira os tamanhos e SHA-256 antes de instalar os arquivos indicados. O guia está em docs/rust.md no ZIP de bindings.',
     ].join('\n\n'),
+    '0.0.5': [
+      'Validação das informações de procedência do plugin (FT-20260810-002).',
+      'A descoberta rejeita nomes JSON duplicados, Unicode incompleto, números não finitos e propriedades herdadas ou com getters. As transformações opcionais permanecem indisponíveis sem histórico verificável e âncora de confiança independente.',
+      'A página inicial oferece o download da release e preserva a área de toque mesmo com fontes compactas (FT-20261214009).',
+    ].join('\n\n'),
   };
-  const notes = ['DSLens v' + version, changes[version], 'Revisão do produto ' + release.commit,
+  const notes = ['DSLens v' + version, changes[version], describeFronts(fronts), 'Revisão do produto ' + release.commit,
     'Documentação e demonstrações em https://dslens.jcem.pro/'].filter(Boolean).join('\n\n') + '\n';
   const files = collect(release, documentation, pkg, notes, map);
   assert.equal(git('rev-parse', 'HEAD'), release.commit);
