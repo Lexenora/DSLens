@@ -1779,8 +1779,8 @@
 
   // src/ts/dslens-all.entry.js
   if (typeof Window === "function" && globalThis instanceof Window) {
-    if (!publishCore("0.0.5", browser_exports)) console.warn("DSLENS_PLUGIN_DEPENDENCY_CORE_UNAVAILABLE");
-    else if (registerGlobal("0.0.5", createPlugin)) installStyles(document, dslens_plugin_default, document.currentScript?.nonce);
+    if (!publishCore("0.0.6", browser_exports)) console.warn("DSLENS_PLUGIN_DEPENDENCY_CORE_UNAVAILABLE");
+    else if (registerGlobal("0.0.6", createPlugin)) installStyles(document, dslens_plugin_default, document.currentScript?.nonce);
   }
 })();
 //# sourceMappingURL=dslens-all.browser.js.map
