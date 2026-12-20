@@ -10,7 +10,52 @@ from pathlib import Path
 from unittest.mock import patch
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
+import rust_process as process
 import rust_clients as clients
+
+
+class ProcessTests(unittest.TestCase):
+    def test_markers(self):
+        errors = io.StringIO()
+        with redirect_stderr(errors), redirect_stdout(io.StringIO()) as out, \
+                patch.object(process, "monotonic_ns", side_effect=[1_000_000, 4_999_999]):
+            with process.phase("verify-cli"):
+                self.assertEqual(errors.getvalue(), "RUST_PROCESS verify-cli start\n")
+        self.assertEqual(errors.getvalue(), "RUST_PROCESS verify-cli start\n"
+                         "RUST_PROCESS verify-cli passed durationMs=3\n")
+        self.assertEqual(out.getvalue(), "")
+
+    def test_no_retry_or_success_on_failure(self):
+        folder = clients.ROOT / ".runtime" / "mock-rust-process"
+        for index, phase in enumerate(("compile-c11", "compile-cpp17", "run-c11", "run-cpp17")):
+            for status, error in (("timeout", subprocess.TimeoutExpired(["private"], 15, output=b"data")),
+                                  ("failed", subprocess.CalledProcessError(17, ["private"], stderr=b"data"))):
+                with self.subTest(phase=phase, status=status), \
+                        patch.dict(os.environ, {"CARGO_TARGET_DIR": str(folder)}), \
+                        patch.object(process.sys, "platform", "darwin"), \
+                        patch.object(process, "inspect_artifact", return_value={"sha256": "secret"}), \
+                        patch.object(process.tempfile, "TemporaryDirectory") as directory, \
+                        patch.object(process, "ThreadingHTTPServer") as server, \
+                        patch.object(process, "Thread") as thread, \
+                        patch.object(subprocess, "run", side_effect=[None] * index + [error]) as run, \
+                        redirect_stderr(io.StringIO()) as errors, redirect_stdout(io.StringIO()) as out:
+                    directory.return_value.__enter__.return_value = str(folder)
+                    with self.assertRaises(type(error)) as raised:
+                        process.main()
+                    self.assertIs(raised.exception, error)
+                    self.assertEqual([call.kwargs["timeout"] for call in run.call_args_list],
+                                     [90, 90, 45, 60][:index + 1])
+                    self.assertTrue(all(call.kwargs["check"] for call in run.call_args_list))
+                    self.assertEqual(out.getvalue(), "")
+                    log = errors.getvalue()
+                    self.assertEqual(log.count(f"RUST_PROCESS {phase} start"), 1)
+                    self.assertRegex(log, rf"RUST_PROCESS {phase} {status} durationMs=\d+\n")
+                    self.assertNotIn(f"RUST_PROCESS {phase} passed", log)
+                    self.assertNotRegex(log, "private|data|secret")
+                    directory.return_value.__exit__.assert_called_once()
+                    if index == 3:
+                        server.return_value.__enter__.return_value.shutdown.assert_called_once()
+                        thread.return_value.join.assert_called_once()
 
 
 class CompilerTests(unittest.TestCase):

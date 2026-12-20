@@ -118,6 +118,7 @@ jobs:
       - name: Build static process adapter
         run: cargo build --locked --manifest-path src/rust/bindings/process/Cargo.toml
       - name: Test C and C++ process consumers
+        timeout-minutes: 8
         run: python -I -B tests/conformance/rust_process.py
       - name: Build optimized Rust artifacts
         run: cargo build --release --locked --features http --manifest-path src/rust/Cargo.toml

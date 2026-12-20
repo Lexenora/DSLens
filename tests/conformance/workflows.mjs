@@ -200,6 +200,11 @@ assert.equal(rust.env.RUSTUP_TOOLCHAIN, '1.100.1-${{ matrix.target }}');
 for (const scope of [rust, ...rust.steps]) {
   assert.ok(!Object.hasOwn(scope, 'if') && !scope['continue-on-error'], 'verificação nativa opcional');
 }
+// O teto inclui a preparação do SDK, os dois builds, as execuções e a limpeza.
+assert.deepEqual(rust.steps.find(s => s.name === 'Test C and C++ process consumers'), {
+  name: 'Test C and C++ process consumers', 'timeout-minutes': 8,
+  run: 'python -I -B tests/conformance/rust_process.py',
+});
 // Os nomes ligam o retorno do Actions aos comandos conferidos na sequência abaixo.
 assert.deepEqual(rust.steps.filter(s => s.run).map(s => s.name), [
   'Install pinned Rust', 'Identify host', 'Test local profile', 'Test HTTP on loopback',
