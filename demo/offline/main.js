@@ -4,6 +4,8 @@ import { process as processHost, dispose } from '../../package/dslens/dist/javas
 
 const list = document.querySelector('#examples');
 const panel = document.querySelector('#panel');
+const controls = document.querySelector('#json-options');
+const users = examples.find(item => item.id === 'offline-users-json');
 let current;
 let revision = 0;
 
@@ -21,8 +23,10 @@ function reset() {
   panel.removeAttribute('aria-busy');
 }
 
-async function render(example, selected) {
+async function render(example, selected, options) {
   reset();
+  controls.hidden = example !== users;
+  if (!options) controls.reset();
   const token = revision;
   for (const button of list.children) button.setAttribute('aria-pressed', String(button.id === example.id));
   const source = element('a', example.sourceLabel);
@@ -45,8 +49,12 @@ async function render(example, selected) {
       host.dataset.dslensPlugin = '';
       const request = example.method === 'HEAD' ? ';{"method":"HEAD"}' : '';
       host.dataset.dslensExpression = example.classification === 'live' ? example.command
-        : '$' + '{' + JSON.stringify(source.href) + request + '}' + example.command;
+        : '$' + '{' + JSON.stringify(source.href) + request + '}' + (options?.selector || example.command);
       slot.dataset.dslensResult = '';
+      if (options?.pipeline) {
+        host.dataset.dslensOptions = JSON.stringify({ pipeline: options.pipeline });
+        slot.textContent = 'Nome indisponível';
+      }
       host.append(slot);
       // Exibir o HTML do próprio host como texto, sem interpretar a resposta da fonte.
       for (const part of host.outerHTML.split(/("[^"]*")/gu))
@@ -67,6 +75,11 @@ async function render(example, selected) {
       output.append(host);
       const rendered = await processHost(host);
       if (revision !== token) return;
+      if (options?.pipeline && rendered.code === 'DSLENS_PLUGIN_DEPENDENCY_FORMULAKIT_UNAVAILABLE') {
+        status.textContent = 'Sem FormulaKit validado. O plugin manteve o texto original. ';
+        status.append(element('code', rendered.code));
+        return;
+      }
       if (rendered.state !== 'resolved') {
         dispose(host);
         current = undefined;
@@ -98,6 +111,15 @@ async function render(example, selected) {
   }
 }
 
+controls.addEventListener('submit', event => {
+  event.preventDefault();
+  if (controls.hidden) return;
+  void render(users, true, {
+    selector: controls.querySelector('#field').value,
+    pipeline: controls.querySelector('#pipeline').value,
+  });
+});
+
 for (const example of examples) {
   const button = element('button', example.title);
   button.type = 'button';
@@ -111,5 +133,5 @@ const initial = examples.find(item => item.id === location.hash.slice(1));
 if (initial?.classification === 'live') {
   panel.textContent = 'Selecione o botão da licença para consultar o GitHub.';
 } else {
-  await render(initial ?? examples.find(item => item.id === 'offline-users-json'), false);
+  await render(initial ?? users, false);
 }

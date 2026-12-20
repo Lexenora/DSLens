@@ -502,6 +502,41 @@ async function exercise() {
   find('#offline-users-json').click();
   await wait(() => find('#panel [data-dslens-result]')?.textContent === '["<b>teste</b>"]', 'resposta variável');
   check(!find('#panel b') && page().documentElement.scrollWidth === page().documentElement.clientWidth, 'texto e largura local');
+  const form = find('#json-options');
+  check(!form.hidden && form.querySelector('button').type === 'submit', 'controles do JSON local');
+  find('#field').value = '.users[1].name';
+  for (const expression of attempts) {
+    find('#pipeline').value = expression;
+    form.requestSubmit();
+    await wait(() => !find('#panel').hasAttribute('aria-busy'), 'fim da transformação local');
+    const host = find('#panel [data-dslens-plugin]');
+    const preview = new DOMParser().parseFromString(find('#panel pre').textContent, 'text/html');
+    check(host.dataset.dslensState === 'error' && host.dataset.dslensExpression.endsWith('}.users[1].name') &&
+      !host.dataset.dslensExpression.includes('$.') && host.dataset.dslensOptions === JSON.stringify({ pipeline: expression }) &&
+      preview.querySelector('span').dataset.dslensOptions === host.dataset.dslensOptions, 'opções locais');
+    check(find('#panel [data-dslens-result]').textContent === 'Nome indisponível' &&
+      preview.querySelector('[data-dslens-result]').textContent === 'Nome indisponível' &&
+      find('#panel code').textContent === 'DSLENS_PLUGIN_DEPENDENCY_FORMULAKIT_UNAVAILABLE', 'texto local preservado');
+    check(!find('#panel [data-dslens-loader], #panel [aria-busy], #panel button') &&
+      page().activeElement === find('#panel'), 'foco após degradação local');
+  }
+  for (const width of [320, 390, 1280]) {
+    frame.width = width;
+    await pause();
+    check(page().documentElement.scrollWidth === page().documentElement.clientWidth, 'transformação local ' + width);
+  }
+  find('#pipeline').value = '';
+  form.requestSubmit();
+  await wait(() => find('#panel [data-dslens-result]')?.textContent === 'Bruno', 'recuperação local');
+  check(find('#panel [data-dslens-state="resolved"]') && !find('#panel [data-dslens-options], #panel code'),
+    'consulta local sem transformação');
+  find('#pipeline').value = attempts[0];
+  find('#yaml-documental').click();
+  check(form.hidden, 'opções exclusivas do JSON');
+  find('#offline-users-json').click();
+  await wait(() => find('#panel [data-dslens-result]')?.textContent === '["Ana","Carla"]', 'seletor padrão local');
+  check(!form.hidden && !find('#field').value && !find('#pipeline').value && external().length === 1,
+    'padrões restaurados sem acesso externo adicional');
   return 'HOME_BROWSER_OK';
 }
 
@@ -611,7 +646,7 @@ try {
   assert.equal(requests, 2);
   assert.equal(reads, 10);
   assert.deepEqual(heads, [...Array(3).fill('/DSLens/fixtures/users.json'), '/DSLens/demo/offline/fixtures/users.json']);
-  assert.equal(localReads, 5);
+  assert.equal(localReads, 9);
   assert.equal(xmlReads, 6);
   assert.equal(offlineXmlReads, 2);
   console.log(report);

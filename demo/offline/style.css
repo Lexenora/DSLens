@@ -48,3 +48,20 @@ button { min-height: 2.8rem; font: inherit; }
 button[aria-pressed="true"] { background: #184d52; color: white; }
 :focus-visible { outline: 3px solid #953903; outline-offset: 3px; }
 pre strong { color: #7fe5cd; }
+
+#json-options:not([hidden]) {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 8px;
+  margin-top: 16px;
+}
+
+#json-options select {
+  font: inherit;
+  min-height: 2.8rem;
+  min-width: 0;
+  padding: 0 8px;
+}
+
+#json-options p { margin: 0; }
+#json-options button { justify-self: start; }

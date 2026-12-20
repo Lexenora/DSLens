@@ -16,6 +16,23 @@
       <h1>Exemplos locais do DSLens</h1>
       <p>Somente a consulta de licença acessa a API pública do GitHub. Selecione o botão da licença para iniciar essa consulta.</p>
       <nav id="examples" aria-label="Exemplos"></nav>
+      <form id="json-options" hidden aria-label="Consulta ao JSON local">
+        <label for="field">Seletor JSON</label>
+        <select id="field">
+          <option value="">Nomes dos usuários ativos</option>
+          <option>.users[0].name</option>
+          <option>.users[1].name</option>
+        </select>
+        <label for="pipeline">Transformação</label>
+        <select id="pipeline" aria-describedby="policy">
+          <option value="">Sem transformação</option>
+          <option>$.externa($.interna(@))</option>
+          <option>$.externa(@,@)</option>
+        </select>
+        <p id="policy">O símbolo <code>@</code> representa o valor consultado. As funções são ilustrativas.
+          Sem FormulaKit validado, o plugin preserva o texto original. Escolha “Sem transformação” para ver o resultado.</p>
+        <button type="submit">Consultar JSON</button>
+      </form>
       <section id="panel" aria-live="polite" tabindex="-1">
         <p>Ative o JavaScript e inicie a prévia com <code>npm run site:preview -- --offline</code> após compilar a biblioteca.</p>
       </section>
