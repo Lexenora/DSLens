@@ -125,4 +125,12 @@ jobs:
       - name: Build optimized process adapter
         run: cargo build --release --locked --manifest-path src/rust/bindings/process/Cargo.toml
       - name: Verify staged native distribution
+        env:
+          DSLENS_KEEP_NATIVE: '1'
         run: python -I -B tests/conformance/rust_distribution.py
+      - uses: actions/upload-artifact@v7
+        with:
+          name: dslens-${{ matrix.target }}-${{ github.sha }}-${{ github.run_attempt }}
+          path: ${{ env.CARGO_TARGET_DIR }}/qualified/
+          if-no-files-found: error
+          retention-days: 1

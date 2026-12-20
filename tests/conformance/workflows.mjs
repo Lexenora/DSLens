@@ -197,6 +197,22 @@ assert.equal(rust.env.CARGO_TARGET_DIR, '${{ github.workspace }}/.runtime/rust-c
 assert.equal(rust.env.npm_config_cache, '${{ github.workspace }}/.runtime/rust-npm-cache');
 assert.equal(rust.env.DSLENS_EXPECTED_TARGET, '${{ matrix.target }}');
 assert.equal(rust.env.RUSTUP_TOOLCHAIN, '1.100.1-${{ matrix.target }}');
+assert.deepEqual(rust.steps.slice(-2), [
+  {
+    name: 'Verify staged native distribution',
+    env: { DSLENS_KEEP_NATIVE: '1' },
+    run: 'python -I -B tests/conformance/rust_distribution.py',
+  },
+  {
+    uses: 'actions/upload-artifact@v7',
+    with: {
+      name: 'dslens-${{ matrix.target }}-${{ github.sha }}-${{ github.run_attempt }}',
+      path: '${{ env.CARGO_TARGET_DIR }}/qualified/',
+      'if-no-files-found': 'error',
+      'retention-days': 1,
+    },
+  },
+]);
 for (const scope of [rust, ...rust.steps]) {
   assert.ok(!Object.hasOwn(scope, 'if') && !scope['continue-on-error'], 'verificação nativa opcional');
 }

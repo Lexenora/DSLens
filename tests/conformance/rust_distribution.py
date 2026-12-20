@@ -1,5 +1,5 @@
 # Origem: https://github.com/Lexenora/DSLens | Autor: JeanCarloEM | MPL-2.0 https://mozilla.org/MPL/2.0/
-"""Qualifica ativos otimizados em instalação temporária, sem publicar arquivos."""
+"""Qualifica os ativos otimizados e conserva na CI somente o conjunto testado."""
 
 import json
 import os
@@ -255,6 +255,18 @@ def check_metadata(report, version, host, compiler):
     verify(report, version, host, compiler)
 
 
+def retain(report, target, host, compiler, expected):
+    """Conserva os mesmos bytes, sem misturar arquivos de outra tentativa."""
+    destination = target / "qualified"
+    if os.path.lexists(destination):
+        raise ValueError("Destino da distribuição já existe")
+    report.parent.rename(destination)
+    saved = destination / report.name
+    if digest(saved) != expected:
+        raise ValueError("Relatório divergente após retenção")
+    verify(saved, VERSION, host, compiler)
+
+
 def main():
     """Confere montagem reproduzível, integridade e execução antes de emitir evidências."""
     if not __debug__:
@@ -283,8 +295,14 @@ def main():
         check_guide(installed, installed / "release" / layout(VERSION, host)[1]["cli"][1])
         exercise(installed)
         verify(report, VERSION, host, compiler)
+        checksum = digest(report)
+        (temp / "qualified").mkdir()
+        rejection(lambda: retain(report, temp, host, compiler, checksum))
+        assert digest(report) == checksum
+        if os.environ.get("DSLENS_KEEP_NATIVE") == "1":
+            retain(report, target, host, compiler, checksum)
         print(json.dumps(dict(stage="rust-distribution", runner=sys.platform,
-                              metadata=json.loads(original), sha256=digest(report))))
+                              metadata=json.loads(original), sha256=checksum)))
 
 
 if __name__ == "__main__":
