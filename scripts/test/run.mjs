@@ -98,6 +98,8 @@ try {
 
   run('python-rust-probes', process.platform === 'win32' ? 'python' : 'python3',
     ['-I', '-B', 'tests/conformance/rust_probes.py']);
+  run('python-rust-matrix', process.platform === 'win32' ? 'python' : 'python3',
+    ['-I', '-B', 'tests/conformance/rust_matrix.py']);
 
   await stage('manifest-schema', async () => {
     const manifest = JSON.parse(

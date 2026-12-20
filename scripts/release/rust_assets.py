@@ -239,3 +239,37 @@ def verify(path, version, target, compiler):
         if hashlib.sha256(expected.getbuffer()).hexdigest() != digest(result["bindings"]):
             raise ValueError("Bindings divergentes da fonte")
     return result
+
+
+def verify_matrix(folder, version, compiler):
+    """Confere os seis conjuntos locais sem executar bytes nem atestar a origem do download."""
+    runtime = Path.cwd().resolve() / ".runtime"
+    if (not folder.is_absolute() or not folder.is_relative_to(runtime) or folder == runtime
+            or folder.resolve(strict=True) != folder or not folder.is_dir()):
+        raise ValueError("Diretório da matriz inválido")
+    if not isinstance(compiler, str) or not compiler.strip():
+        raise ValueError("Compilador ausente")
+    targets = {f"{arch}-{system}" for arch in ("aarch64", "x86_64") for system in SYSTEMS}
+    if {entry.name for entry in folder.iterdir()} != targets:
+        raise ValueError("Conjunto de alvos divergente")
+
+    files = {}
+    shared = {}
+    for target in sorted(targets):
+        directory = folder / target
+        if directory.resolve(strict=True) != directory or not directory.is_dir():
+            raise ValueError("Diretório de alvo inválido")
+        prefix, _ = layout(version, target)
+        report = directory / (prefix + ".json")
+        artifacts = verify(report, version, target, compiler)
+        for role, path in (("report", report), *artifacts.items()):
+            if path.stat().st_nlink != 1:
+                raise ValueError("Arquivo compartilhado por hard link")
+            if path.name in files:
+                if shared.get(path.name) != role or digest(files[path.name]) != digest(path):
+                    raise ValueError("Colisão de ativos na matriz")
+                continue
+            if role in ("header", "bindings"):
+                shared[path.name] = role
+            files[path.name] = path
+    return files
