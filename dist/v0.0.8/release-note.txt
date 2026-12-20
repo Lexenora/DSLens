@@ -1,0 +1,12 @@
+DSLens v0.0.8
+
+Consulte uma URL pública na demo do DSLens. Cole a expressão completa ou informe a URL e o seletor. O navegador lê JSON, XML e YAML por GET, respeitando CORS.
+
+O guia de uso reúne exemplos com e sem npm para JavaScript, TypeScript, PowerShell, Python, Rust e os clientes C e C++.
+
+FT-20261214005 (github:Lexenora/DSLens#2)
+FT-20261214009 (github:Lexenora/DSLens#2)
+
+Revisão do produto 3c8e9db585e4a7eb853979c039614bc9d70002c1
+
+Documentação e demonstrações em https://dslens.jcem.pro/
