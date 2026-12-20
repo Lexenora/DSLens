@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { assemble, collect, file, hash, json, stage, verifyFolder } from '../../scripts/release/assembly.mjs';
-import { missingAssets, validateRun, verifyBundle } from '../../scripts/release/github.mjs';
+import { confirmRead, createDraft, missingAssets, validateRun, verifyBundle } from '../../scripts/release/github.mjs';
 import { projectVersion } from '../../scripts/release/version.mjs';
 import { packageFilename } from '../../scripts/release/npm-archive.mjs';
 
@@ -53,6 +53,27 @@ assert.deepEqual(missingAssets(uploaded.slice(1), expected), [names[0]]);
 for (const invalid of [{ state: 'pending' }, { digest: null }, { name: 'extra' }, { size: 0 }])
   assert.throws(() => missingAssets([{ ...uploaded[0], ...invalid }], expected));
 assert.throws(() => missingAssets([...uploaded, uploaded[0]], expected));
+const draft = { id: 123, draft: true, prerelease: false, tag_name: index.tag, target_commitish: commit };
+const notes = 'dist/' + index.tag + '/release-note.txt';
+let sends = 0;
+assert.deepEqual(createDraft(index.tag, commit, notes, (...args) => {
+  sends++;
+  assert.deepEqual(args.slice(0, 4), ['api', '--method', 'POST', 'repos/Lexenora/DSLens/releases']);
+  assert.ok(args.includes('draft=true') && args.includes('body=@' + notes));
+  return JSON.stringify(draft);
+}), draft);
+assert.equal(sends, 1);
+const snapshots = [[], uploaded.slice(1), uploaded];
+const delays = [];
+assert.deepEqual(await confirmRead(() => snapshots.shift(), items => !missingAssets(items, expected).length,
+  ms => delays.push(ms)), uploaded);
+assert.deepEqual(delays, [1000, 3000]);
+await assert.rejects(confirmRead(() => [], () => false, () => {}), /GitHub/u);
+await assert.rejects(confirmRead(() => [...uploaded, uploaded[0]],
+  items => !missingAssets(items, expected).length, assert.fail), /divergente/u);
+for (const bad of [{ id: null }, { target_commitish: 'dev' }, { tag_name: 'v' + next },
+  { draft: false }, { prerelease: true }])
+  assert.throws(() => createDraft(index.tag, commit, notes, () => JSON.stringify({ ...draft, ...bad })));
 
 const runtime = file('.runtime');
 mkdirSync(runtime, { recursive: true });

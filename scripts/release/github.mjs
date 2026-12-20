@@ -82,6 +82,27 @@ export function missingAssets(remote, expected) {
   return [...remaining.values()].map(item => item.path);
 }
 
+/** O POST identifica o rascunho mesmo quando o inventário ainda está desatualizado. */
+export function createDraft(tag, sha, notes, send = gh) {
+  const result = JSON.parse(send('api', '--method', 'POST', 'repos/' + repo + '/releases',
+    '-f', 'tag_name=' + tag, '-f', 'target_commitish=' + sha, '-f', 'name=DSLens ' + tag,
+    '-F', 'draft=true', '-F', 'prerelease=false', '-F', 'body=@' + notes));
+  assert.ok(Number.isSafeInteger(result.id) && result.id > 0 && result.draft === true &&
+    result.prerelease === false && result.tag_name === tag && result.target_commitish === sha,
+    'Recibo de criação divergente');
+  return result;
+}
+
+/** A API pode servir uma leitura anterior. Nunca repetir uma escrita para confirmar o efeito. */
+export async function confirmRead(fetch, matches, pause = wait) {
+  for (const delay of [0, 1000, 3000, 6000, 10000]) {
+    if (delay) await pause(delay);
+    const snapshot = fetch();
+    if (matches(snapshot)) return snapshot;
+  }
+  throw Error('O GitHub ainda não confirmou a atualização da release');
+}
+
 /** O gatilho é o único arquivo do commit. A revisão de produto precede o commit de artefatos. */
 async function main(env) {
   assert.equal(env.GITHUB_REPOSITORY, repo);
@@ -115,20 +136,20 @@ async function main(env) {
   let release = api('releases?per_page=100').find(r => r.tag_name === tag);
   if (!release) {
     if (!ref) git('push', 'origin', sha + ':refs/tags/' + tag);
-    gh('release', 'create', tag, '--verify-tag', '--target', sha, '--draft', '--title', 'DSLens ' + tag,
-      '--notes-file', base + 'release-note.txt');
-    release = api('releases?per_page=100').find(r => r.tag_name === tag);
+    release = createDraft(tag, sha, base + 'release-note.txt');
   }
-  assert.ok(release && !release.prerelease);
+  assert.ok(!release.prerelease && release.target_commitish === sha && release.tag_name === tag);
   const endpoint = 'releases/' + release.id;
-  const missing = missingAssets(api(endpoint).assets, assets);
+  const missing = missingAssets(release.assets, assets);
   if (missing.length) {
     assert.ok(release.draft, 'Release publicada incompleta');
     gh('release', 'upload', tag, ...missing);
   }
-  assert.deepEqual(missingAssets(api(endpoint).assets, assets), []);
+  await confirmRead(() => api(endpoint), current =>
+    current.id === release.id && missingAssets(current.assets, assets).length === 0);
   if (release.draft) gh('release', 'edit', tag, '--draft=false', '--latest');
-  const published = api('releases/latest');
+  const published = await confirmRead(() => api('releases/latest'), item => item.id === release.id);
+  assert.ok(!published.draft && !published.prerelease && published.published_at);
   assert.equal(published.id, release.id);
   assert.equal(published.tag_name, tag);
   assert.equal(api('git/ref/tags/' + tag).object.sha, sha);
