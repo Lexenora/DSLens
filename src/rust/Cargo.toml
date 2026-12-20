@@ -1,7 +1,7 @@
 # Origem: https://github.com/jcempro/DSLens | Autor: JeanCarloEM | MPL-2.0 https://mozilla.org/MPL/2.0/
 [package]
 name = "dslens"
-version = "0.0.4"
+version = "0.0.5"
 edition = "2024"
 license = "MPL-2.0"
 publish = false
