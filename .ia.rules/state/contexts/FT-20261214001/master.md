@@ -76,3 +76,5 @@ Prazo solicitado até 13h54 de Brasília. O merge 7cac8fc integrou eafcde1 em de
 4. [FT-20261220002](FT-20261220002.md) e [FT-20261220003](FT-20261220003.md) corrigem o contrato e a aplicação do vínculo GitHub–npm no canal posterior à release. A capacidade opcional de registro prévio do núcleo está desativada.
 
 O [adendo 04](../../requests/FT-20261214001/adendo-04.md) reafirma a aplicação direta dos cenários e gatilhos existentes. A atualização de conteúdo segue o comando publish. A preparação da versão de software permanece vinculada à correção do montador descrita na [FT 009](FT-20261214009.md).
+
+O [adendo 05](../../requests/FT-20261214001/adendo-05.md) autoriza a [correção local do montador](FT-20261220004.md) sem alteração do RCF ou da Norma. Retomar no ponto de integração de c83d8ce com as evidências de 153d8ba.
