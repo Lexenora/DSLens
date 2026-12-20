@@ -57,8 +57,61 @@ async function verifyGuide(resolve) {
   assert.deepEqual(counts, { 'JSON/YAML': 20, XML: 6, Erro: 5 });
 }
 
+/** Compara os seis operadores com um oráculo numérico e verifica ordem, contagem e ausência. */
+function verifyNumericSelection(resolve) {
+  const rows = [-2, -0.5, 0, 0.5, 2, 2].map((score, id) => ({ id, score }));
+  const comparisons = {
+    '=': (a, b) => a === b, '!=': (a, b) => a !== b, '<': (a, b) => a < b,
+    '<=': (a, b) => a <= b, '>': (a, b) => a > b, '>=': (a, b) => a >= b,
+  };
+  for (const [operator, compare] of Object.entries(comparisons)) {
+    for (const limit of [-3, -2, -0.5, 0, 0.5, 2, 3]) {
+      // Os IDs distinguem empates, sem depender da deduplicação do próprio seletor.
+      const ids = rows.filter(row => compare(row.score, limit)).map(row => row.id);
+      const path = '[?(@.score' + operator + limit + ')].id';
+      for (const [mode, expected] of Object.entries({
+        count: String(ids.length), exists: String(ids.length > 0),
+        first: ids.length ? String(ids[0]) : null, all: JSON.stringify(ids),
+      })) {
+        const query = mode + '(' + path + ')';
+        assert.equal(resolve(rows, query), expected, query);
+      }
+    }
+  }
+}
+
+/** Exercita as 33 combinações no limite e detecta consulta inválida que lê dados. */
+function verifyFilterLimit(resolve) {
+  let reads = 0;
+  const guarded = new Proxy({}, {
+    getOwnPropertyDescriptor() { reads++; throw Error('acesso indevido'); },
+  });
+  const legacy = '[@tag="x"]';
+  const modern = '[?(@.tag)]';
+  const row = { tag: 'x' };
+  for (let n = 0; n <= 32; n++) {
+    const path = legacy.repeat(n) + modern.repeat(32 - n);
+    for (const extra of [legacy, modern]) {
+      const diagnostics = [];
+      assert.equal(resolve(guarded, 'count(.rows' + path + extra + ')',
+        (message, level) => diagnostics.push([message, level])), null);
+      assert.equal(diagnostics.length, 1);
+      assert.match(diagnostics[0][0], /^INVALID_PATH select \d+$/u);
+      assert.equal(diagnostics[0][1], 'error');
+    }
+    // O orçamento da consulta rejeitada não afeta a próxima resolução.
+    assert.equal(resolve([row], 'count(' + path + ')'), '1', path);
+  }
+  assert.equal(reads, 0);
+  const groups = [[{ ...row, id: 1 }, { ...row, id: 2 }], [], [{ ...row, id: 3 }]];
+  assert.equal(resolve(groups, 'all([*]' + legacy + '.id)'), '[1,3]');
+  assert.equal(resolve(groups, 'all([*]' + modern + '.id)'), '[1,2,3]');
+}
+
 /** Executa o catálogo pela API pública, incluindo consultas inválidas com resultado distinguível de zero. */
 export async function verifySelectorsV4(resolve) {
+  verifyNumericSelection(resolve);
+  verifyFilterLimit(resolve);
   // O invólucro não deve consumir o delimitador de uma string ou ocultar sufixos.
   const nested = { rows: [{ k: 'a)b', 'x(y)': 1 }, { k: 'c', 'x(y)': 2 }] };
   assert.equal(resolve(nested, '  all(.rows[?(@.k="a)b")].["x(y)"])  '), '[1]');

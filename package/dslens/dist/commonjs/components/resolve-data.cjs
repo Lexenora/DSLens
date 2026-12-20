@@ -95,12 +95,21 @@ function compileSelector(source, callback) {
       return parseRecursiveTarget();
     }
     if (consume("[*]")) return { kind: 6 /* Wildcard */ };
-    const step = consume("[?(") ? parseFilter() : parseIndexOrLegacyFilter();
-    if (step.kind !== 8 /* Filter */ || !consume("->")) return step;
-    if (consume("item")) return step;
+    const modern = consume("[?(");
+    if (!modern && !consume("[@")) {
+      expect("[");
+      const digits = readToken(/^\d+/u);
+      if (!digits) invalid();
+      expect("]");
+      return { kind: 5 /* Index */, index: Number(digits) };
+    }
+    if (++filters > 32 /* Filters */) invalid();
+    const predicate = modern ? parsePredicate(0) : parseLegacy();
+    if (modern) skipSpaces();
+    expect(modern ? ")]" : "]");
+    if (!consume("->") || consume("item")) return { kind: 8 /* Filter */, predicate };
     const direction = consume("name") ? 1 /* Name */ : 0 /* Value */;
     if (direction === 0 /* Value */) expect("value");
-    const predicate = step.predicate;
     if (predicate.kind === 10 /* Not */) invalid();
     namedMember(predicate.path, direction, byName(predicate));
     return { kind: 9 /* Project */, predicate, direction };
@@ -110,13 +119,6 @@ function compileSelector(source, callback) {
       return { kind: 3 /* Attribute */, name: parseName(true) };
     }
     return { kind: 1 /* Property */, name: consume("[") ? parseQuoted("]") : parseName() };
-  }
-  function parseFilter() {
-    if (++filters > 32 /* Filters */) invalid();
-    const predicate = parsePredicate(0);
-    skipSpaces();
-    expect(")]");
-    return { kind: 8 /* Filter */, predicate };
   }
   function parsePredicate(depth) {
     if (depth > 64 /* Steps */) invalid();
@@ -204,27 +206,10 @@ function compileSelector(source, callback) {
     if (direction === 1 /* Name */) namedMember(path);
     return { path, direction };
   }
-  function parseIndexOrLegacyFilter() {
-    expect("[");
-    if (consume("@")) {
-      const name = parseName();
-      expect("=");
-      const value = parseScalar();
-      expect("]");
-      return {
-        kind: 8 /* Filter */,
-        predicate: {
-          kind: 14 /* Compare */,
-          path: [{ kind: 2 /* Legacy */, name }],
-          operator: "=",
-          value
-        }
-      };
-    }
-    const digits = readToken(/^\d+/u);
-    if (!digits) invalid();
-    expect("]");
-    return { kind: 5 /* Index */, index: Number(digits) };
+  function parseLegacy() {
+    const name = parseName();
+    expect("=");
+    return { kind: 14 /* Compare */, path: [{ kind: 2 /* Legacy */, name }], operator: "=", value: parseScalar() };
   }
   function parseScalar() {
     skipSpaces();
@@ -314,7 +299,10 @@ function applyStep(nodes, step, state) {
         if (step.kind === 9 /* Project */) projectMembers(candidate, step.predicate, step.direction, state, result);
         else if (matchesPredicate(candidate, step.predicate, state)) {
           result.push(candidate);
-          if (step.predicate.kind === 14 /* Compare */ && step.predicate.path[0]?.kind === 2 /* Legacy */ && isXmlNode(candidate)) return result;
+          if (step.predicate.kind === 14 /* Compare */ && step.predicate.path[0]?.kind === 2 /* Legacy */) {
+            if (isXmlNode(candidate)) return result;
+            break;
+          }
         }
       }
     } else if (step.kind === 6 /* Wildcard */) pushAll(result, selectChildren(node, state));

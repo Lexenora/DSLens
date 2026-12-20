@@ -144,6 +144,11 @@ export async function assemble(version, build) {
       'Consulte uma URL pública na demo do DSLens. Cole a expressão completa ou informe a URL e o seletor. O navegador lê JSON, XML e YAML por GET, respeitando CORS.',
       'O guia de uso reúne exemplos com e sem npm para JavaScript, TypeScript, PowerShell, Python, Rust e os clientes C e C++.',
     ].join('\n\n'),
+    '0.1.1': [
+      'Correções de seletores em JavaScript, TypeScript, Python e PowerShell (FT-20261220005).',
+      'O filtro [@campo="valor"] volta a escolher a primeira correspondência de cada lista. Para obter todas as correspondências, use [?(@.campo="valor")].',
+      'O limite de 32 filtros por consulta inclui as duas sintaxes. A suíte confere esse limite, comparações numéricas e recuperação após erros.',
+    ].join('\n\n'),
     '0.1.0': [
       'DSLens reúne consultas HEAD, seleção e projeção de resultados, plugin de navegador e distribuição Rust para seis plataformas.',
       'O portal reúne os guias, o histórico de documentação, as demonstrações interativas e o painel de testes. Cada demonstração executa a consulta e mostra o resultado obtido.',

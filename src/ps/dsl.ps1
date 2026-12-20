@@ -861,10 +861,17 @@ function _parse_recursive_target {
   return @{ kind = 'property'; name = (_parse_name $p) }
 }
 
-function _parse_filter {
+# Compartilha o limite entre filtros legados, estruturais e aninhados.
+function _count_filter {
   param($p)
   $p.filters++
   if ($p.filters -gt $script:QUERY_MAX_FILTERS) { throw "filter limit" }
+}
+
+# Valida o predicado completo antes de avaliar os dados.
+function _parse_filter {
+  param($p)
+  _count_filter $p
   $predicate = _parse_predicate $p 0
   _parser_skip_spaces $p
   _parser_expect $p ')]'
@@ -986,10 +993,12 @@ function _require_member_path {
   throw 'expected named member'
 }
 
+# Conta filtros v1 sem consumir o limite para índices.
 function _parse_index_or_legacy_filter {
   param($p)
   _parser_expect $p '['
   if (_parser_consume $p '@') {
+    _count_filter $p
     $name = _parse_name $p
     _parser_expect $p '='
     $value = _parse_scalar $p
@@ -1097,6 +1106,7 @@ function _evaluate_selector {
   return $value
 }
 
+# Aplica um passo aos nós em ordem, com limites compartilhados por consulta.
 function _apply_step {
   param($nodes, $step, $state)
   $result = New-Object System.Collections.ArrayList
@@ -1118,7 +1128,11 @@ function _apply_step {
           if ($step.projection) { _project_members $candidate $step $state $result }
           elseif (_matches_predicate $candidate $step.predicate $state) {
             [void]$result.Add($candidate)
-            if ($step.legacy -and $candidate -is [Xml.XmlElement]) { return @($result) }
+            # Em v1, interromper a lista atual. Irmãos XML já chegam expandidos.
+            if ($step.legacy) {
+              if ($candidate -is [Xml.XmlElement]) { return @($result) }
+              break
+            }
           }
         }
       }

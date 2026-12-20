@@ -704,10 +704,15 @@ class _SelectorParser:
             return {'kind': 'property', 'name': self._parse_quoted(']')}
         return {'kind': 'property', 'name': self._parse_name()}
 
-    def _parse_filter(self):
+    def _count_filter(self):
+        """Compartilha o limite entre filtros legados, estruturais e aninhados."""
         self.filters += 1
         if self.filters > QUERY_MAX_FILTERS:
             raise ValueError('filter limit')
+
+    def _parse_filter(self):
+        """Valida o predicado completo antes de avaliar os dados."""
+        self._count_filter()
         predicate = self._parse_predicate(0)
         self._skip_spaces()
         self._expect(')]')
@@ -793,8 +798,10 @@ class _SelectorParser:
         return path
 
     def _parse_index_or_legacy_filter(self):
+        """Conta apenas filtros v1, sem consumir o limite para índices."""
         self._expect('[')
         if self._consume('@'):
+            self._count_filter()
             name = self._parse_name()
             self._expect('=')
             value = self._parse_scalar()
@@ -1008,8 +1015,11 @@ def _apply_step(nodes, step, state):
                     _project_members(candidate, step, state, result)
                 elif _matches_predicate(candidate, step['predicate'], state):
                     result.append(candidate)
-                    if type(candidate) is ET.Element and step.get('legacy'):
-                        return result
+                    # Em v1, interromper a lista atual. Irmãos XML já chegam expandidos.
+                    if step.get('legacy'):
+                        if type(candidate) is ET.Element:
+                            return result
+                        break
         elif kind == 'recursive':
             result.extend(_select_recursive(node, step['target'], state, 0))
         if len(result) > QUERY_MAX_RESULTS:

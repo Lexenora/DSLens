@@ -8,6 +8,9 @@
     ]
   },
   "cases": [
+    {"id":"legado-primeira-ocorrencia","path":"all(.items[@apelido=\"sol\"].id)","expected":"[1]"},
+    {"id":"estrutural-todas-ocorrencias","path":"all(.items[?(@.apelido=\"sol\")].id)","expected":"[1,2]"},
+    {"id":"limite-32-filtros-mistos","path":"count(.items[@apelido=\"sol\"][?(@)][?(@)][?(@)][?(@)][?(@)][?(@)][?(@)][?(@)][?(@)][?(@)][?(@)][?(@)][?(@)][?(@)][?(@)][?(@)][?(@)][?(@)][?(@)][?(@)][?(@)][?(@)][?(@)][?(@)][?(@)][?(@)][?(@)][?(@)][?(@)][?(@)][?(@)])","expected":"1"},
     {"id":"nome-de-membro","path":"all(.items[?(literal(name(@.apelido),\"lido\"))].id)","expected":"[1,2,3]"},
     {"id":"token-nome-inteiro","path":"all(.items[?(token(name(@.props.[\"tag nome\"]),\"tag\"))].id)","expected":"[]"},
     {"id":"token-nome-wildcard","path":"all(.items[?(token(name(@.props[*]),\"tag\"))].id)","expected":"[1,2]"},
@@ -21,6 +24,8 @@
     {"id":"existencia-projeta-nulo","path":"all(.items[?(@.apelido)]->value)","expected":"[\"sol\",\"sol\",null]"}
   ],
   "invalid": [
+    "count(.items[@apelido=\"sol\"][?(@)][?(@)][?(@)][?(@)][?(@)][?(@)][?(@)][?(@)][?(@)][?(@)][?(@)][?(@)][?(@)][?(@)][?(@)][?(@)][?(@)][?(@)][?(@)][?(@)][?(@)][?(@)][?(@)][?(@)][?(@)][?(@)][?(@)][?(@)][?(@)][?(@)][?(@)][?(@)])",
+    "count(.items[@a=\"b\"][@a=\"b\"][@a=\"b\"][@a=\"b\"][@a=\"b\"][@a=\"b\"][@a=\"b\"][@a=\"b\"][@a=\"b\"][@a=\"b\"][@a=\"b\"][@a=\"b\"][@a=\"b\"][@a=\"b\"][@a=\"b\"][@a=\"b\"][@a=\"b\"][@a=\"b\"][@a=\"b\"][@a=\"b\"][@a=\"b\"][@a=\"b\"][@a=\"b\"][@a=\"b\"][@a=\"b\"][@a=\"b\"][@a=\"b\"][@a=\"b\"][@a=\"b\"][@a=\"b\"][@a=\"b\"][@a=\"b\"][@a=\"b\"])",
     "count(.items[?(!(@.apelido))]->name)",
     "count(.items[?(!token(@.apelido,\"sol\"))]->value)",
     "count(.items[?(literal(name(value(@.apelido)),\"x\"))])",

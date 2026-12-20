@@ -207,6 +207,7 @@ export function compileSelector(source, callback) {
         }
         return { mode: (wrapper?.[1] ?? 'default'), steps };
     }
+    /** Reconhece um passo e reserva um filtro antes de entrar em predicados aninhados. */
     function parseStep() {
         if (consume('.')) {
             if (consume('.'))
@@ -217,15 +218,26 @@ export function compileSelector(source, callback) {
         }
         if (consume('[*]'))
             return { kind: Kind.Wildcard };
-        const step = consume('[?(') ? parseFilter() : parseIndexOrLegacyFilter();
-        if (step.kind !== Kind.Filter || !consume('->'))
-            return step;
-        if (consume('item'))
-            return step;
+        const modern = consume('[?(');
+        if (!modern && !consume('[@')) {
+            expect('[');
+            const digits = readToken(/^\d+/u);
+            if (!digits)
+                invalid();
+            expect(']');
+            return { kind: Kind.Index, index: Number(digits) };
+        }
+        if (++filters > Limit.Filters)
+            invalid();
+        const predicate = modern ? parsePredicate(0) : parseLegacy();
+        if (modern)
+            skipSpaces();
+        expect(modern ? ')]' : ']');
+        if (!consume('->') || consume('item'))
+            return { kind: Kind.Filter, predicate };
         const direction = consume('name') ? Direction.Name : Direction.Value;
         if (direction === Direction.Value)
             expect('value');
-        const predicate = step.predicate;
         if (predicate.kind === Kind.Not)
             invalid();
         namedMember(predicate.path, direction, byName(predicate));
@@ -238,15 +250,6 @@ export function compileSelector(source, callback) {
             return { kind: Kind.Attribute, name: parseName(true) };
         }
         return { kind: Kind.Property, name: consume('[') ? parseQuoted(']') : parseName() };
-    }
-    /** Compila o filtro inteiro antes de iniciar o percurso dos dados. */
-    function parseFilter() {
-        if (++filters > Limit.Filters)
-            invalid();
-        const predicate = parsePredicate(0);
-        skipSpaces();
-        expect(')]');
-        return { kind: Kind.Filter, predicate };
     }
     /** O prefixo nega a comparação ou existência completa, inclusive sem ocorrências. */
     function parsePredicate(depth) {
@@ -350,28 +353,11 @@ export function compileSelector(source, callback) {
             namedMember(path);
         return { path, direction };
     }
-    function parseIndexOrLegacyFilter() {
-        expect('[');
-        if (consume('@')) {
-            const name = parseName();
-            expect('=');
-            const value = parseScalar();
-            expect(']');
-            return {
-                kind: Kind.Filter,
-                predicate: {
-                    kind: Kind.Compare,
-                    path: [{ kind: Kind.Legacy, name }],
-                    operator: '=',
-                    value,
-                },
-            };
-        }
-        const digits = readToken(/^\d+/u);
-        if (!digits)
-            invalid();
-        expect(']');
-        return { kind: Kind.Index, index: Number(digits) };
+    /** Preserva o alvo de v1 para distinguir a primeira ocorrência de um filtro estrutural. */
+    function parseLegacy() {
+        const name = parseName();
+        expect('=');
+        return { kind: Kind.Compare, path: [{ kind: Kind.Legacy, name }], operator: '=', value: parseScalar() };
     }
     function parseScalar() {
         skipSpaces();
@@ -496,6 +482,7 @@ function follow(node, path, state) {
         values = applyStep(values, step, state);
     return values;
 }
+/** Aplica um passo aos nós em ordem, com limites compartilhados por consulta. */
 function applyStep(nodes, step, state) {
     const result = [];
     for (const node of nodes) {
@@ -511,8 +498,12 @@ function applyStep(nodes, step, state) {
                     projectMembers(candidate, step.predicate, step.direction, state, result);
                 else if (matchesPredicate(candidate, step.predicate, state)) {
                     result.push(candidate);
-                    if (step.predicate.kind === Kind.Compare && step.predicate.path[0]?.kind === Kind.Legacy && isXmlNode(candidate))
-                        return result;
+                    // Em v1, cada lista fornece só a primeira ocorrência. Irmãos XML já chegam expandidos.
+                    if (step.predicate.kind === Kind.Compare && step.predicate.path[0]?.kind === Kind.Legacy) {
+                        if (isXmlNode(candidate))
+                            return result;
+                        break;
+                    }
                 }
             }
         }
