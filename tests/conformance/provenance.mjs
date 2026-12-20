@@ -70,6 +70,29 @@ for (const key of ['maxBytes', 'timeoutMs']) {
 await verify('INVALID_CONFIGURATION', { signal: {} }, forbidden);
 await verify('CANCELLED', { signal: AbortSignal.abort() }, forbidden);
 let reads = 0;
+// O próprio contêiner também deve ser lido sem efeitos e sem herança.
+for (const key of ['sources', 'timeoutMs', 'maxBytes', 'signal']) {
+  const value =
+    key === 'signal' ? new AbortController().signal : config[key];
+  const getter = Object.defineProperty({ ...config }, key, {
+    get() {
+      reads++;
+      return value;
+    },
+  });
+  const inherited = Object.assign(
+    Object.create({ [key]: value }),
+    config,
+  );
+  delete inherited[key];
+  for (const invalid of [getter, inherited]) {
+    assert.deepEqual(await discoverHistory(invalid, forbidden), {
+      state: 'unavailable',
+      code: 'INVALID_CONFIGURATION',
+    });
+    checks++;
+  }
+}
 const accessor = Object.defineProperty([], 0, {
   get() {
     reads++;
@@ -190,6 +213,11 @@ for (const body of [
   '"text"',
   '{',
   '<html>',
+  '{"x":1,"x":2}',
+  '{"items":[{"x":1,"\\u0078":2}]}',
+  '{"x":1e999}',
+  '{"\\ud800":0}',
+  '{"items":["\\udfff"]}',
   new Uint8Array([123, 34, 255, 34, 58, 49, 125]),
 ]) {
   await verify(
@@ -198,6 +226,17 @@ for (const body of [
     async () => new Response(body),
   );
 }
+await verify(
+  'TRUST_ANCHOR_REQUIRED',
+  both,
+  async () =>
+    new Response(
+      JSON.stringify({
+        'a:b': [{ x: '":' }, { x: '\\":' }],
+        '': '🧪',
+      }),
+    ),
+);
 for (const status of [206, 301, 401, 429, 500]) {
   await verify(
     'SOURCE_UNAVAILABLE',

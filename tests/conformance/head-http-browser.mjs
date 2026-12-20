@@ -191,7 +191,12 @@ async function browserCases(origin, frameworks) {
     });
     const aborted = await discoverHistory({ ...options, signal: AbortSignal.abort() },
       async () => { requests.push('unexpected'); });
-    values.push(result, aborted, requests);
+    const malformed = await discoverHistory(options,
+      async () => new Response('{"x":1,"x":2}'));
+    const accessor = await discoverHistory({
+      ...options, get sources() { requests.push('getter'); return sources; },
+    }, async () => { requests.push('unexpected'); });
+    values.push(result, aborted, malformed, accessor, requests);
     const { verifyHosts } = await import('/plugin/check.mjs');
     values.push(verifyHosts(frame.contentWindow));
     const { verifyRendering } = await import('/plugin/view-check.mjs');
@@ -341,6 +346,8 @@ try {
     '404', 'exposto', null, null, null, '204', 'a', 'luz', 'a', 'luz', [],
     { state: 'discovered-unvalidated', code: 'TRUST_ANCHOR_REQUIRED' },
     { state: 'unavailable', code: 'CANCELLED' },
+    { state: 'unavailable', code: 'INVALID_DOCUMENT' },
+    { state: 'unavailable', code: 'INVALID_CONFIGURATION' },
     [['https://example.invalid/history', 'omit', 'error', 'no-store']],
     'HOSTS_OK', 'RENDERING_OK', 'CONTROLLER_OK', 'LIFECYCLE_OK', 'ESM_OK', 'LAYOUT_OK', 'GLOBALS_OK',
     ...(frameworks ? ['react_OK', 'preact_OK', 'react-all_OK', 'preact-all_OK'] : []), 'campo', null, 0,

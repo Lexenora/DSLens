@@ -4,7 +4,17 @@ function unavailable(code) {
 }
 // Limites locais da descoberta. Um único prazo cobre todas as fontes.
 function settings(config) {
-    const { sources, timeoutMs, maxBytes, signal } = config;
+    const read = (key) => {
+        const entry = Object.getOwnPropertyDescriptor(config, key);
+        if (!entry ||
+            !Object.prototype.hasOwnProperty.call(entry, 'value'))
+            throw new TypeError('INVALID_CONFIGURATION');
+        return entry.value;
+    };
+    const sources = read('sources');
+    const timeoutMs = read('timeoutMs');
+    const maxBytes = read('maxBytes');
+    const signal = 'signal' in config ? read('signal') : undefined;
     if (!Array.isArray(sources))
         return;
     const count = sources.length;
@@ -41,6 +51,34 @@ function settings(config) {
         urls.add(url.href);
     }
     return { urls, timeoutMs, maxBytes, signal };
+}
+/** Apenas sintaxe. Nenhum campo do histórico é interpretado como prova. */
+function unambiguousObject(text) {
+    let members = 0;
+    const unpaired = /[\ud800-\udfff]/u;
+    const parsed = JSON.parse(text, (key, value) => {
+        if (unpaired.test(key) ||
+            (typeof value === 'string' && unpaired.test(value)) ||
+            (typeof value === 'number' && !Number.isFinite(value)))
+            throw new SyntaxError('INVALID_DOCUMENT');
+        if (value && typeof value === 'object' && !Array.isArray(value))
+            members += Object.keys(value).length;
+        return value;
+    });
+    if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed))
+        return false;
+    // Em JSON sintaticamente válido cada ":" fora de uma string separa
+    // um membro. JSON.parse descarta duplicatas, inclusive nomes escapados.
+    let quoted = false;
+    for (let i = 0; i < text.length; i++) {
+        if (quoted && text[i] === '\\')
+            i++;
+        else if (text[i] === '"')
+            quoted = !quoted;
+        else if (!quoted && text[i] === ':' && --members < 0)
+            return false;
+    }
+    return members === 0;
 }
 /** Recusa o corpo antes de materializar um documento maior que o orçamento. */
 async function readCopy(response, source, maxBytes, signal, deadline) {
@@ -86,10 +124,8 @@ async function readCopy(response, source, maxBytes, signal, deadline) {
         const bytes = buffer.subarray(0, size);
         // Triagem sintática apenas. Não interpretar chaves ou executar conteúdo.
         try {
-            const parsed = JSON.parse(new TextDecoder('utf-8', { fatal: true }).decode(bytes));
-            if (!parsed ||
-                typeof parsed !== 'object' ||
-                Array.isArray(parsed))
+            const text = new TextDecoder('utf-8', { fatal: true }).decode(bytes);
+            if (!unambiguousObject(text))
                 return 'INVALID_DOCUMENT';
         }
         catch {
