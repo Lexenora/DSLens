@@ -1,0 +1,13 @@
+DSLens v0.0.5
+
+Validação das informações de procedência do plugin (FT-20260810-002).
+
+A descoberta rejeita nomes JSON duplicados, Unicode incompleto, números não finitos e propriedades herdadas ou com getters. As transformações opcionais permanecem indisponíveis sem histórico verificável e âncora de confiança independente.
+
+A página inicial oferece o download da release e preserva a área de toque mesmo com fontes compactas (FT-20261214009).
+
+FT-20261214005 (github:Lexenora/DSLens#2) — aceite conjunto pendente
+
+Revisão do produto aef7bc7b769200711eec0254d0589ce3f394b5c9
+
+Documentação e demonstrações em https://dslens.jcem.pro/
