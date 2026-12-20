@@ -44,6 +44,11 @@ const read = path => readFile(site + path, 'utf8');
 const html = await read('index.html');
 assert.ok(html.includes('href="./suite.html"'));
 assert.ok(html.includes('href="./ci.html"'));
+const releases = 'https://github.com/Lexenora/DSLens/releases';
+assert.deepEqual([...html.matchAll(/href="([^"]+)"/gu)]
+  .map(match => match[1]).filter(url => url.startsWith(releases)), [releases + '/latest']);
+assert.ok(html.includes('href="https://www.npmjs.com/package/@jeancarloem/dslens"'));
+assert.ok(html.includes('.tgz') && html.includes('SHA-256'));
 await checkMatrix(await readFile(site + 'assets/ci.js'), await read('ci.html'));
 await checkViewer(await readFile(site + 'assets/suite.js'), await read('suite.html'));
 assert.match(compileStyles('$size: 20px; a { &:focus { width: $size; } }'), /a:focus\s*\{\s*width: 20px;/u);

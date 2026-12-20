@@ -482,10 +482,22 @@ contexto=.ia.rules/state/contexts/FT-20261214001/FT-20261214003.md
 FT-20261214004|nome=Rust e interoperabilidade (RCF)|tipo=implementacao_normativa|classe=implementacao_normativa|status=concluido|criado_em=2026-12-14T03:58:46.004Z
 dependencias=inventário conjunto e commit inicial
 contexto=.ia.rules/state/contexts/FT-20261214001/FT-20261214004.md
+issue_id=github:Lexenora/DSLens#1
+issue_repo=Lexenora/DSLens
+issue_number=1
+issue_url=https://github.com/Lexenora/DSLens/issues/1
+issue_state=corrigida
+release=0.0.4
 
 FT-20261214005|nome=Validação, portal e demo (RCF)|tipo=implementacao_normativa|classe=implementacao_normativa|status=concluido|criado_em=2026-12-14T03:58:46.005Z
 dependencias=inventário conjunto e commit inicial
 contexto=.ia.rules/state/contexts/FT-20261214001/FT-20261214005.md
+issue_id=github:Lexenora/DSLens#2
+issue_repo=Lexenora/DSLens
+issue_number=2
+issue_url=https://github.com/Lexenora/DSLens/issues/2
+issue_state=em_desenvolvimento
+release=pendente
 
 FT-20261214006|nome=HEAD lógico (código)|tipo=implementacao_codigo|classe=implementacao_codigo|status=concluido|criado_em=2026-12-14T03:58:46.006Z
 autorizacao_codigo=humana|base=8e71824|escopo=implementação e testes locais em dev
@@ -497,15 +509,27 @@ autorizacao_codigo=humana|base=8e71824|escopo=implementação e testes locais em
 dependencias=FT-20261214003
 contexto=.ia.rules/state/contexts/FT-20261214001/FT-20261214007.md
 
-FT-20261214008|nome=Rust e interoperabilidade (código)|tipo=implementacao_codigo|classe=implementacao_codigo|status=em_andamento|criado_em=2026-12-14T03:58:46.008Z
+FT-20261214008|nome=Rust e interoperabilidade (código)|tipo=implementacao_codigo|classe=implementacao_codigo|status=concluido|criado_em=2026-12-14T03:58:46.008Z|fim=2026-12-20T05:26:46-03:00
 autorizacao_codigo=humana|base=8e71824|escopo=implementação e testes locais em dev
 dependencias=FT-20261214004, FT-20261214006, FT-20261214007
 contexto=.ia.rules/state/contexts/FT-20261214001/FT-20261214008.md
+issue_id=github:Lexenora/DSLens#1
+issue_repo=Lexenora/DSLens
+issue_number=1
+issue_url=https://github.com/Lexenora/DSLens/issues/1
+issue_state=corrigida
+release=0.0.4
 
 FT-20261214009|nome=Validação, portal e demo (código)|tipo=implementacao_codigo|classe=implementacao_codigo|status=em_andamento|criado_em=2026-12-14T03:58:46.009Z
 autorizacao_codigo=humana|base=8e71824|escopo=implementação e testes locais em dev
 dependencias=FT-20261214005, FT-20261214006 para a qualificação inicial da CI. A integração completa também depende de FT-20261214007, FT-20261214008 e FT-20260810-003.
 contexto=.ia.rules/state/contexts/FT-20261214001/FT-20261214009.md
+issue_id=github:Lexenora/DSLens#2
+issue_repo=Lexenora/DSLens
+issue_number=2
+issue_url=https://github.com/Lexenora/DSLens/issues/2
+issue_state=em_desenvolvimento
+release=pendente
 
 FT-20261220001|criado_em=2026-12-20T01:59:50-03:00|nome=Alinhar despacho Pages à política de implantação|classe=implementacao_codigo|status=concluído|fim=2026-12-20T02:01:51-03:00|escopo=workflow Pages, cliente e testes de despacho|base=7cac8fc|autorizacao=FT-20261214001 adendo 03|contexto=.ia.rules/state/contexts/FT-20261214001/master.md
 
@@ -519,4 +543,5 @@ EVIDENCIA_20261220=FT-20261220001 passou despacho em 22 casos, hook CT-6, contra
 ENTREGA_20261220=Pages 50584157618 na revisão 0cb397a, 77 destinos verificados. Tests 50584119908 e 50584119925 aprovados. Evidências do Chrome em f395d70.
 ENTREGA_20261220_V002=FT-20261214006 publicada em v0.0.2, tag 161a448. Release 489798686 com 45 downloads conferidos, matriz de seis alvos e consumidores Windows x64 verificados. Convergência em 76e0502. Pages 50596717974 confirmou 77 arquivos e histórico com v0.0.2. Montagem local documentada em FT-20261220004. Ajuste do recibo em d3bf59d.
 ENTREGA_20261220_V003=FT-20261214007 publicada em v0.0.3, tag 334f295. Release 489820617 com 45 downloads verificados e convergência em bc399ed. Pages 50599887108 confirmou 115 arquivos. Montador aceito na FT-20261220004.
-PROXIMO=Validar e publicar v0.0.4 da FT-20261214008. Conferir anexos, consumidores e histórico público. A FT-20261220003 registrou E404 OIDC_TROCA_RECUSADA em v0.0.3 e E401 local. Verificar o vínculo npm antes de novo envio. Concluir a procedência do plugin, as Demos e a FT-20261214009 antes da release final.
+ENTREGA_20261220_V004=FT-20261214008 publicada em v0.0.4, tag 786df62. Release 489833985 verificada com 45 downloads, seis alvos nativos e clientes reais. Convergência em eec9590.
+PROXIMO=Publicar a página de instalação e o histórico de v0.0.4. A FT-20261220003 registrou E404 OIDC_TROCA_RECUSADA em v0.0.3 e E401 local. Verificar o vínculo npm antes de novo envio. Concluir a procedência do plugin, as Demos e a FT-20261214009 antes da release final.

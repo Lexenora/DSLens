@@ -51,6 +51,13 @@ async function exercise() {
     const docs = find('.hero a[href="./docs/index.html"]');
     check(docs.getClientRects().length === 1 && docs.clientHeight >= 40, 'link ' + width);
     check(docs.getBoundingClientRect().right <= root.clientWidth, 'limite ' + width);
+    const download = find('#install a.action');
+    check(download.href === 'https://github.com/Lexenora/DSLens/releases/latest' &&
+      download.textContent.trim() === 'Baixar DSLens', 'destino da release');
+    const box = download.getBoundingClientRect();
+    check(box.left >= 0 && box.right <= root.clientWidth && box.height >= 40, 'download ' + width);
+    download.focus({ preventScroll: true });
+    check(page().activeElement === download, 'foco do download ' + width);
   }
   const initial = frame.contentWindow.performance.getEntriesByType('resource');
   check(!initial.some(r => /\/(?:site|demo-core|dslens.browser.min)\.js|api\.github/u.test(r.name)), 'carga inicial');
