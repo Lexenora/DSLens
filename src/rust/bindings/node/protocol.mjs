@@ -3,7 +3,7 @@ import { createHash } from 'node:crypto';
 import { readFileSync, realpathSync, statSync } from 'node:fs';
 import { isAbsolute } from 'node:path';
 
-export const version = '0.1.0';
+export const version = '0.1.1';
 export const maxInput = 1024 ** 2;
 export const maxOutput = 16 * maxInput;
 export const probe = Buffer.from('{"operation":"hasParserExpression","args":["plain"]}');

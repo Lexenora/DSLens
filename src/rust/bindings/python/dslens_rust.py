@@ -40,7 +40,7 @@ from dataclasses import dataclass
 from pathlib import Path
 
 __all__ = ["Artifact", "DSLens"]
-VERSION = "0.1.0"
+VERSION = "0.1.1"
 ABI = 1
 _LIMIT = 1 << 20
 _OUTPUT = 16 << 20
