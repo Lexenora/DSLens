@@ -1,0 +1,7 @@
+DSLens v0.0.2
+
+HEAD lógico para consultas DSLens (FT-20261214006).
+
+Revisão do produto e5ed853986954b56438721e5211be34b2f1c929d
+
+Documentação e demonstrações em https://dslens.jcem.pro/
