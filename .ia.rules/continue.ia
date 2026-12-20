@@ -560,3 +560,5 @@ PROXIMO=Preservar a v0.1.0 e o encadeamento já realizado. Recibos na FT-2026121
 
 FT-20261220005|criado_em=2026-12-20T14:31:25-03:00|nome=Qualificação e publicação do DSLens 0.1.1|classe=implementacao_codigo|status=concluído|fim=2026-12-20T14:55:59-03:00|base=49a081b|contexto=.ia.rules/state/contexts/FT-20261220005/master.md
 PROXIMO_011=Release 490262355 e Pages 50659679167 verificados. Aguardar retorno independente do Localworker c15aac83-14aa-405b-a63e-b6301217e40f e validação humana. Preservar entregas. Registro npm condicionado à FT-20261220003.
+
+FT-20261220006|criado_em=2026-12-20T15:22:24-03:00|nome=Revisão do Localworker e revalidação após a v0.1.1|classe=implementacao_codigo|status=em_andamento|base=cba2748|contexto=.ia.rules/state/contexts/FT-20261220005/FT-20261220006.md

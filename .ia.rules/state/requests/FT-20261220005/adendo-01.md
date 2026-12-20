@@ -1,0 +1,1 @@
+Acompanhe o job atual do Localworker até a conclusão. Valide os achados, corrija eventuais falhas e execute novamente a suíte completa, preservando a release já publicada.

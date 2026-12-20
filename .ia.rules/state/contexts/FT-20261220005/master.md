@@ -1,5 +1,7 @@
 # FT-20261220005 — Qualificação do DSLens 0.1.1
 
+O [adendo 01](../../requests/FT-20261220005/adendo-01.md) é tratado na [FT-20261220006](FT-20261220006.md), com preservação da release publicada.
+
 Solicitação do usuário no Codex em 20/12/2026, [original](../../requests/FT-20261220005/request.md) com SHA-256 63de94abfc5b8c40991922bf701e24318eebfb1ab705ace9019bf6143ef66e15. Triagem sem acervo de recusas. Base dev 49a081b, v0.1.0. O incremento explícito substitui a previsão anterior de minor, já atendida. Sem alteração normativa. Preservar contratos, perfis, critérios, versões anteriores e a separação do npm pendente na FT-20261220003.
 
 ## Plano técnico
