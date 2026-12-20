@@ -1,0 +1,11 @@
+DSLens v0.0.7
+
+Texto substituto na demonstração do plugin (FT-20260810-003 e FT-20261214009).
+
+Na opção fail, deixe o campo vazio para ver [error] ou informe o texto desejado. O plugin exibe a resposta como texto, mesmo quando ela contém marcação HTML. A consulta direta continua disponível sem FormulaKit.
+
+O montador confere as frentes do manifesto com o módulo oficial antes de encerrar as issues elegíveis da versão publicada.
+
+Revisão do produto f648580cf2bdc6bd58944a02c3294d3f5ad042b6
+
+Documentação e demonstrações em https://dslens.jcem.pro/
