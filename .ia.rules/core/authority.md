@@ -30,12 +30,14 @@ Submódulo, worktree, repositório aninhado, root irmã, terceiro, `node_modules
 
 ## 3. Compulsoriedade e evolução
 
-Antes de solucionar, agente e Repositório Final DEVEM consultar descoberta oficial, inspecionar estado real, reutilizar finalidade/nomenclatura existentes e corrigir implementação divergente. Dúvida, desconhecimento, cópia possivelmente desatualizada ou inadequação aparente exigem releitura, versão e rastreamento; NÃO autorizam improvisação.
+Agente e Repositório Final, inclusive o Construtor, DEVEM herdar todas as regras, diretivas e obrigações de hooks aplicáveis, com as condições e a força de origem. Antes de propor, criar, alterar ou executar uma solução, DEVEM consultar a descoberta oficial por finalidade, inspecionar o estado real, usar a rota e a nomenclatura oficiais e corrigir desvios. Dúvida, desconhecimento, cópia possivelmente desatualizada ou inadequação aparente exigem releitura, versão e rastreamento. NÃO autorizam improvisação.
 
-Mecanismo Oficial NÃO DEVE ser neutralizado, duplicado, renomeado, reimplementado, contornado ou substituído. Resultado correto por fluxo incompatível permanece não conforme. Expansão só PODE usar hook, callback, composição, adaptador, arquivo-gatilho, extensão local ou contrato oficial, preservando fluxo principal, nomes, precedência, efeitos e compatibilidade.
+Mecanismo Oficial NÃO DEVE ser neutralizado, duplicado, renomeado, reimplementado, contornado ou substituído. Só a diferença local PODE ser implementada, em ponto declarado de hook, callback, composição, adaptador, arquivo-gatilho ou extensão local. O mecanismo oficial DEVE controlar o fluxo principal, a ordem, as validações, os gatilhos, os efeitos e as falhas. A extensão DEVE preservar nomes, precedência e compatibilidade. Sem ponto adequado, aplique a rota de Lacuna Oficial.
 
 Lacuna segue `../scenarios/governance/official-gap.md`. Solicitação segue `../scenarios/governance/request-lifecycle.md`. Contratos de composição, eventos, integração e assinaturas seguem `./contracts.md`; recurso especializado referencia o contrato comum e declara somente diferenças materiais.
 
 ## 4. Verificação
+
+Antes do efeito, agente e verificadores oficiais DEVEM rastrear a entrada até quem executa a operação, inclusive por aliases, scripts, adaptadores e CI. A análise automática DEVE rejeitar desvios demonstráveis sem rodar código local para descobri-los. Se a rota obrigatória faltar, for substituída, duplicada ou não puder ser comprovada, DEVEM bloquear a operação afetada e indicar entrada, obrigação e correção oficial. Nome, instalação, hash ou resultado correto isolado NÃO DEVEM valer como prova. O aceite DEVE demonstrar execução dos hooks exigidos, propagação de falhas e ausência de efeito paralelo.
 
 Revisão DEVE comprovar: conceitos centralizados; referências resolvíveis; ausência de fluxo paralelo; mecanismos oficiais preservados; papéis acumulados; extensão somente em ponto autorizado; princípio estruturante sem redução modal; e equivalência entre núcleo, módulo, índice e RCF aplicável.

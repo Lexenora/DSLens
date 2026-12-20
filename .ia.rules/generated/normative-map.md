@@ -1,6 +1,6 @@
 # Mapa normativo gerado
 
-Origem: `7fcf87c1ff3348ceaed9190129e7f57f257cda8be2f667aa996e0a5666b2cba4`; revisão: `8cc4af5`; tokenizer: `tiktoken 0.13.0` / `o200k_base` / `gpt-4o`.
+Origem: `4dbaa541a287c6bc2d2d2720891c2f89de1db3202f4393ba89035ec1efcfb149`; revisão: `7babff5`; tokenizer: `tiktoken 0.13.0` / `o200k_base` / `gpt-4o`.
 
 Custos são tokens acumulados do conteúdo efetivamente carregado. Aresta passiva lê o nó integral; imediata lê até seu marcador inclusivo; folha e híbrido terminal incluem conteúdo integral; rotas distintas permanecem separadas e um nó compartilhado não é contado duas vezes na mesma rota.
 
@@ -8,12 +8,12 @@ Custos são tokens acumulados do conteúdo efetivamente carregado. Aresta passiv
 flowchart TD
   core_agents["core.agents\nhybrid\n400 tokens"]
   core_agents_full["core.agents-full\nleaf\n8227 tokens"]
-  core_authority["core.authority\nleaf\n1403 tokens"]
+  core_authority["core.authority\nleaf\n1616 tokens"]
   core_microconcepts["core.microconcepts\nleaf\n3463 tokens"]
   core_contracts["core.contracts\nleaf\n2069 tokens"]
   core_routing["core.routing\nleaf\n1936 tokens"]
   core_update["core.update\nleaf\n2178 tokens"]
-  role_final["role.final\nleaf\n663 tokens"]
+  role_final["role.final\nleaf\n748 tokens"]
   role_constructor["role.constructor\nderivation\n930 tokens"]
   scenario_constructor_operation["scenario.constructor-operation\nleaf\n975 tokens"]
   resource_scripts["resource.scripts\nhybrid\n1467 tokens"]
@@ -33,10 +33,10 @@ flowchart TD
   scenario_official_gap["scenario.official-gap\nleaf\n555 tokens"]
   scenario_upstream_sharing["scenario.upstream-sharing\nhybrid\n1198 tokens"]
   scenario_issue_lifecycle["scenario.issue-lifecycle\nleaf\n459 tokens"]
-  scenario_release["scenario.release\nhybrid\n1483 tokens"]
+  scenario_release["scenario.release\nhybrid\n1525 tokens"]
   capability_package_registry["capability.package-registry\nleaf\n457 tokens"]
   scenario_application_update["scenario.application-update\nleaf\n398 tokens"]
-  scenario_content_publication["scenario.content-publication\nleaf\n476 tokens"]
+  scenario_content_publication["scenario.content-publication\nleaf\n510 tokens"]
   scenario_web_page_like["scenario.web-page-like\nhybrid\n437 tokens"]
   capability_web_browser["capability.web-browser\nleaf\n1402 tokens"]
   capability_web_static["capability.web-static\nleaf\n282 tokens"]
@@ -119,19 +119,19 @@ O desvio padrão é populacional e considera uma observação por rota válida.
 
 | Terminal | Rotas | Mínimo | Média | Mediana | Desvio padrão | Máximo |
 |---|---:|---:|---:|---:|---:|---:|
-| Folha | 46 | 499 | 1492.85 | 1091.0 | 1317.8 | 8627 |
-| Híbrido | 6 | 400 | 1324.67 | 1480.5 | 543.89 | 1883 |
+| Folha | 46 | 499 | 1500.98 | 1119.0 | 1318.96 | 8627 |
+| Híbrido | 6 | 400 | 1331.67 | 1480.5 | 551.25 | 1925 |
 
 ## Caminhos
 
 | ID | Rota | Terminal | Tokens |
 |---|---|---|---:|
 | path-001 | core.agents | hybrid | 400 |
-| path-002 | core.agents → core.authority | leaf | 1803 |
+| path-002 | core.agents → core.authority | leaf | 2016 |
 | path-003 | core.agents → core.routing | leaf | 2336 |
 | path-004 | core.agents → core.microconcepts | leaf | 3863 |
 | path-005 | core.agents → core.contracts | leaf | 2469 |
-| path-006 | core.agents → role.final | leaf | 1063 |
+| path-006 | core.agents → role.final | leaf | 1148 |
 | path-007 | core.agents → role.constructor → scenario.constructor-operation | leaf | 2305 |
 | path-008 | core.agents → scenario.request-lifecycle | hybrid | 1363 |
 | path-009 | core.agents → scenario.request-lifecycle → scenario.refused-decisions | leaf | 2564 |
@@ -143,10 +143,10 @@ O desvio padrão é populacional e considera uma observação por rota válida.
 | path-015 | core.agents → resource.scripts → meta.cli | leaf | 2006 |
 | path-016 | core.agents → resource.workflows | leaf | 1273 |
 | path-017 | core.agents → resource.traceability | leaf | 1365 |
-| path-018 | core.agents → scenario.release | hybrid | 1883 |
-| path-019 | core.agents → scenario.release → capability.package-registry | leaf | 2340 |
+| path-018 | core.agents → scenario.release | hybrid | 1925 |
+| path-019 | core.agents → scenario.release → capability.package-registry | leaf | 2382 |
 | path-020 | core.agents → scenario.application-update | leaf | 798 |
-| path-021 | core.agents → scenario.content-publication | leaf | 876 |
+| path-021 | core.agents → scenario.content-publication | leaf | 910 |
 | path-022 | core.agents → scenario.web-page-like | hybrid | 837 |
 | path-023 | core.agents → scenario.web-page-like → capability.web-browser | leaf | 2239 |
 | path-024 | core.agents → scenario.web-page-like → capability.web-static | leaf | 1119 |

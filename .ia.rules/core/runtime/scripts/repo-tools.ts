@@ -20,6 +20,7 @@ const { resolveExistingReleaseTrigger } = require("./release-trigger-policy");
 const { filterOutput } = require("./to-ia");
 const { runPackageRegistryLifecycle } = require("../../../scenarios/release/scripts/package-registry");
 const { runReleaseHook } = require("../../../scenarios/release/scripts/release-hooks");
+const { verifyLifecycle } = require("./shared-lifecycle");
 const { assertRepositoryGit, assertRepositoryTarget, replaceRepositoryFile, resolveRepositoryBoundary } = require("./repository-boundary");
 const { loadCatalog, sha256, validateDescriptor } = require("./unit-manager");
 
@@ -1061,6 +1062,7 @@ function readExistingReleaseMetadata() {
 /** Executa verify no fluxo deste módulo; centraliza contrato reutilizável e preserva validações do chamador. */
 function verify() {
   if (repositoryProfile() !== "canonical-constructor") return verifyInstalledGovernance();
+  verifyLifecycle(ROOT_DIR);
   const checks = [];
   let documentationDeclarations = 0;
   const manualJavaScript = listFiles(SOURCE_RULES_DIR).filter((filePath) => path.extname(filePath) === ".js" && isManagedScriptPath(filePath));
@@ -1147,6 +1149,8 @@ function verifyInstalledGovernance() {
     ? { script: governance.productVerifyScript.trim(), status: "declarado-nao-executado" }
     : { status: "nao-declarado" };
   return ok("VERIFY_CONSUMER_OK", {
+    lifecycle: verifyLifecycle(ROOT_DIR),
+    workflows: require("./workflow-manager").verifyInstalled(ROOT_DIR),
     installedFiles: installed.size,
     normativeNodes: normativeIndex.nodes.length,
     productGate,
@@ -1780,6 +1784,7 @@ function gitReleaseNotes() {
 
 /** Executa releaseLocal no fluxo deste módulo; centraliza contrato reutilizável e preserva validações do chamador. */
 function releaseLocal(args = []) {
+  verifyLifecycle(ROOT_DIR, "release");
   const release = resolveRelease(args[0] || "");
   const prepare = runReleaseHook("prepare", release);
   const documentation = require("../../../scenarios/release/scripts/release-workflow").documentationAsset(ROOT_DIR, release.version, release.commit);
@@ -1792,6 +1797,7 @@ function releaseLocal(args = []) {
 
 /** Executa releaseTrigger no fluxo deste módulo; centraliza contrato reutilizável e preserva validações do chamador. */
 function releaseTrigger(args = []) {
+  verifyLifecycle(ROOT_DIR, "release");
   const requestedVersion = String(args[0] || "").trim();
   if (!requestedVersion) {
     console.error("PARAMETRO_NORMATIVO_AUSENTE:version");

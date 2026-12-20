@@ -368,6 +368,7 @@ function toPosixPath(value) {
 
 module.exports = {
   RELEASE_METADATA,
+  metadataHash,
   createReleaseMetadata,
   readReleaseMetadata,
   ACTIVE_MAP_PATH,

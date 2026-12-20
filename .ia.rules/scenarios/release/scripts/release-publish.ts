@@ -105,6 +105,7 @@ function publicOptions(options) {
 
 /** Executa inspectPreflight no fluxo deste módulo; centraliza contrato reutilizável e preserva validações do chamador. */
 function inspectPreflight(version, options = { branch: "dev", workflow: "release.yml" }) {
+  require("../../../core/runtime/scripts/shared-lifecycle").verifyLifecycle(ROOT_DIR, "release", options.workflow);
   const branch = run("git", ["branch", "--show-current"]).stdout.trim();
   const dirty = run("git", ["status", "--porcelain"], { optional: true }).stdout.trim().split(/\r?\n/u).filter(Boolean);
   const tag = `v${version}`;

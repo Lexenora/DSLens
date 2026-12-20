@@ -4,7 +4,7 @@ Extensão de `../../agents.inc.md` §17; aplicar `MN-2119`, `MN-DENS`, `MN-PRES`
 
 ## 1. Escopo e separação
 
-Release identifica versão de software/framework, commit, tag, asset e registro remoto. `publish`/`publicar` são exclusivos do cenário Publicação de Conteúdo e NUNCA DEVEM acionar, nomear ou especializar release. Contrato público, customização e extensão devem usar hooks formais; fork/edição direta do mecanismo comum só são admitidos quando hook não expressar a necessidade e a autoridade registrar a exceção.
+Release identifica versão de software/framework, commit, tag, asset e registro remoto. `publish`/`publicar` são exclusivos do cenário Publicação de Conteúdo e NUNCA DEVEM acionar, nomear ou especializar release. Toda entrada DEVE delegar ao orquestrador oficial `release` (`shared:lifecycle:release`) e preservar o gatilho e o workflow oficiais. Contrato público, customização e extensão DEVEM usar hooks formais. Hook insuficiente NÃO DEVE justificar fork, edição direta ou fluxo paralelo. A exceção exige autoridade e registro conforme `../governance/official-gap.md` §3.
 
 ## 2. Versão e geração
 
