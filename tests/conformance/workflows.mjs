@@ -104,7 +104,7 @@ for (const task of [verify, publish]) {
   assert.equal(task.steps[0].uses, 'actions/checkout@v6');
   assert.deepEqual(task.steps[0].with, { ref: '${{ github.sha }}', 'persist-credentials': false });
   assert.equal(task.steps[1].uses, 'actions/setup-node@v6');
-  assert.equal(task.steps[1].with['node-version'], '20.19.0');
+  assert.equal(task.steps[1].with['node-version'], task === publish ? '24.14.0' : '20.19.0');
   for (const scope of [release, task, ...task.steps]) {
     for (const key of ['if', 'continue-on-error', 'shell'])
       assert.ok(!Object.hasOwn(scope, key), 'desvio do fluxo de publicação npm');

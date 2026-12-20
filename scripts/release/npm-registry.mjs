@@ -4,6 +4,25 @@ import { packageFilename } from './npm-archive.mjs';
 
 export const registry = 'https://registry.npmjs.org/';
 
+/** O npm negocia OIDC no envio. Testes e preparação não recebem as credenciais. */
+export function npmEnvironment(source, publishCI = false) {
+  const env = { ...source };
+  const token = source.NODE_AUTH_TOKEN || source.NPM_TOKEN;
+  const url = source.ACTIONS_ID_TOKEN_REQUEST_URL;
+  const request = source.ACTIONS_ID_TOKEN_REQUEST_TOKEN;
+  for (const key of ['NODE_AUTH_TOKEN', 'NPM_TOKEN', 'GH_TOKEN', 'GITHUB_TOKEN',
+    'ACTIONS_ID_TOKEN_REQUEST_TOKEN', 'ACTIONS_ID_TOKEN_REQUEST_URL']) delete env[key];
+  if (!publishCI) return env;
+  if (url && request) {
+    env.ACTIONS_ID_TOKEN_REQUEST_URL = url;
+    env.ACTIONS_ID_TOKEN_REQUEST_TOKEN = request;
+  } else if (!token) {
+    throw Error('NPM_AUTENTICACAO_AUSENTE: confira id-token: write e o vínculo do workflow no npm');
+  }
+  if (token) env.NODE_AUTH_TOKEN = token;
+  return env;
+}
+
 /** Vincula a decisão ao pacote verificado, sem interpretar a tag como um caminho. */
 export function candidate(pkg, bytes, tag) {
   const filename = packageFilename(pkg);

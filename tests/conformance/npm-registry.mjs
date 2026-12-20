@@ -1,6 +1,17 @@
 /* Origem: https://github.com/Lexenora/DSLens | Autor: JeanCarloEM | MPL-2.0 https://mozilla.org/MPL/2.0/ */
 import assert from 'node:assert/strict';
-import { candidate, publishOnce } from '../../scripts/release/npm-registry.mjs';
+import { candidate, npmEnvironment, publishOnce } from '../../scripts/release/npm-registry.mjs';
+
+const oidc = { ACTIONS_ID_TOKEN_REQUEST_URL: 'https://example.invalid/', ACTIONS_ID_TOKEN_REQUEST_TOKEN: 'test' };
+const job = Object.freeze({ ...oidc, NODE_AUTH_TOKEN: '', GH_TOKEN: 'gh', GITHUB_TOKEN: 'github', CI: 'true' });
+assert.deepEqual(npmEnvironment(job, true), { ...oidc, CI: 'true' });
+assert.deepEqual(npmEnvironment({ ...job, NPM_TOKEN: 'test' }), { CI: 'true' });
+assert.deepEqual(npmEnvironment({ NPM_TOKEN: 'test' }, true), { NODE_AUTH_TOKEN: 'test' });
+assert.deepEqual(npmEnvironment({ ...job, NODE_AUTH_TOKEN: 'a', NPM_TOKEN: 'b' }, true),
+  { ...oidc, CI: 'true', NODE_AUTH_TOKEN: 'a' });
+for (const partial of [{}, { NODE_AUTH_TOKEN: '' }, { GH_TOKEN: 'gh' },
+  { ACTIONS_ID_TOKEN_REQUEST_TOKEN: 'test' }, { ACTIONS_ID_TOKEN_REQUEST_URL: oidc.ACTIONS_ID_TOKEN_REQUEST_URL }])
+  assert.throws(() => npmEnvironment(partial, true), /NPM_AUTENTICACAO_AUSENTE/u);
 
 const pkg = { name: '@jeancarloem/dslens', version: '0.0.2', private: false };
 const bytes = Buffer.from('simulado');

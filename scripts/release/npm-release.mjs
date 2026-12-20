@@ -4,7 +4,7 @@ import { readFile } from 'node:fs/promises';
 import process from 'node:process';
 import boundaryApi from '../../.ia.rules/core/runtime/scripts/repository-boundary.js';
 import { packageFilename } from './npm-archive.mjs';
-import { candidate, publishOnce, registry } from './npm-registry.mjs';
+import { candidate, npmEnvironment, publishOnce, registry } from './npm-registry.mjs';
 
 const args = new Set(process.argv.slice(2));
 const dryRun = args.has('--dry-run');
@@ -20,11 +20,6 @@ for (const arg of args) {
   }
 }
 
-const env = { ...process.env };
-const token = env.NODE_AUTH_TOKEN || env.NPM_TOKEN;
-for (const key of ['NODE_AUTH_TOKEN', 'NPM_TOKEN', 'GH_TOKEN', 'GITHUB_TOKEN',
-  'ACTIONS_ID_TOKEN_REQUEST_TOKEN', 'ACTIONS_ID_TOKEN_REQUEST_URL']) delete env[key];
-
 /** Usa argumentos fixos e reserva autenticação e OIDC ao envio do tarball. */
 function npm(argv, mode = 'prepare') {
   const win = process.platform === 'win32';
@@ -32,17 +27,13 @@ function npm(argv, mode = 'prepare') {
   const visible = mode === 'login' || mode === 'test';
   const result = spawnSync(win ? process.env.ComSpec ?? 'cmd.exe' : 'npm',
     win ? ['/d', '/s', '/c', 'npm.cmd', ...argv] : argv, {
-      env: send && ci ? {
-        ...env, NODE_AUTH_TOKEN: token,
-        ACTIONS_ID_TOKEN_REQUEST_TOKEN: process.env.ACTIONS_ID_TOKEN_REQUEST_TOKEN,
-        ACTIONS_ID_TOKEN_REQUEST_URL: process.env.ACTIONS_ID_TOKEN_REQUEST_URL,
-      } : env,
+      env: npmEnvironment(process.env, send && ci),
       encoding: 'utf8', stdio: visible ? 'inherit' : 'pipe', windowsHide: true,
       timeout: mode === 'test' ? 900000 : 300000,
     });
   if (mode === 'identity') return result.status === 0;
   if (result.status !== 0) {
-    if (send) throw Error('PUBLICAÇÃO NPM BLOQUEADA. Em 401 ou 403, confira o escopo @jeancarloem, as permissões do token de automação e o segredo NPM_TOKEN. Para o primeiro acesso local use npm login --auth-type=web com PKI/2FA.');
+    if (send) throw Error('PUBLICAÇÃO NPM BLOQUEADA. Em 401 ou 403, confira o vínculo de Lexenora/DSLens e release.yml no npm, id-token: write ou o escopo @jeancarloem do segredo NPM_TOKEN. Para o primeiro acesso local use npm login --auth-type=web com PKI/2FA.');
     throw Error('NPM_COMANDO_FALHOU ' + mode);
   }
   return result.stdout;
@@ -71,7 +62,6 @@ if (dryRun) {
   console.log('RESULT status=passed mode=dry-run publish=false');
 } else {
   const status = await publishOnce(item, async () => {
-    if (ci && !token) throw Error('NPM_TOKEN não foi disponibilizado ao workflow');
     if (!ci && !npm(['whoami', '--registry', registry], 'identity')) {
       console.log('Autenticação npm inicial pelo navegador com PKI/2FA.');
       npm(['login', '--auth-type=web', '--registry', registry], 'login');
