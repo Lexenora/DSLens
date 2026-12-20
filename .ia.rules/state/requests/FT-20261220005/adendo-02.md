@@ -1,0 +1,1 @@
+faça via espera e retomada,  sem consumo de processamento pago apenas esperando.

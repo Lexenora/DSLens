@@ -1,0 +1,1 @@
+O PC reiniciuou, pode ter perdido trabalho. O Localworker já concluiu? Se sim, valide os achados, corrija as falhas e execute novamente a suíte completa, preservando a release publicada. Caso contrário, mantenha a espera sem consumo de IA paga.
