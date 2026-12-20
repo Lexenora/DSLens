@@ -1,0 +1,1792 @@
+{
+  "schemaVersion": 1,
+  "name": "@jeancarloem/dslens",
+  "version": "0.0.6",
+  "tag": "v0.0.6",
+  "commit": "eddc7700c0b88d486005e506d9fd5af3f7ab3d4c",
+  "previous": "v0.0.5",
+  "inference": "explicit",
+  "fronts": [],
+  "documentation": {
+    "digest": "a4c969304ac7b84e9280e4cd91c5524a8c22a1753dc6563341a079369782bee8",
+    "files": [
+      "RCF.md",
+      "README.md",
+      "docs/components/detect.md",
+      "docs/components/resolve-data.md",
+      "docs/components/resolve-source.md",
+      "docs/i18n/en-US/RCF.md",
+      "docs/i18n/en-US/README.md",
+      "docs/i18n/en-US/rcf/browser-plugin.md",
+      "docs/i18n/en-US/rcf/distribution.md",
+      "docs/i18n/en-US/rcf/head.md",
+      "docs/i18n/en-US/rcf/powershell.md",
+      "docs/i18n/en-US/rcf/python.md",
+      "docs/i18n/en-US/rcf/rust.md",
+      "docs/i18n/en-US/rcf/seletores-textuais.md",
+      "docs/i18n/en-US/rcf/typescript-javascript.md",
+      "docs/i18n/en-US/rcf/validacao-portal.md",
+      "docs/i18n/es/RCF.md",
+      "docs/i18n/es/README.md",
+      "docs/i18n/es/rcf/browser-plugin.md",
+      "docs/i18n/es/rcf/distribution.md",
+      "docs/i18n/es/rcf/head.md",
+      "docs/i18n/es/rcf/powershell.md",
+      "docs/i18n/es/rcf/python.md",
+      "docs/i18n/es/rcf/rust.md",
+      "docs/i18n/es/rcf/seletores-textuais.md",
+      "docs/i18n/es/rcf/typescript-javascript.md",
+      "docs/i18n/es/rcf/validacao-portal.md",
+      "docs/rcf/browser-plugin.md",
+      "docs/rcf/distribution.md",
+      "docs/rcf/head.md",
+      "docs/rcf/powershell.md",
+      "docs/rcf/python.md",
+      "docs/rcf/rust.md",
+      "docs/rcf/seletores-textuais.md",
+      "docs/rcf/typescript-javascript.md",
+      "docs/rcf/validacao-portal.md",
+      "docs/rust.md",
+      "src/ts/browser.ts.md"
+    ]
+  },
+  "assets": [
+    {
+      "name": "jeancarloem-dslens-0.0.6.tgz",
+      "size": 676315,
+      "sha256": "ead0faa43762470e4170476c8840e4091563624b6b734dc286c3aced47098b5f"
+    },
+    {
+      "name": "documentation-v0.0.6.pkzip",
+      "size": 182064,
+      "sha256": "14f34fe68c07c5ad6159299c3586d171249a69a310723ff80d7189f722189427"
+    },
+    {
+      "name": "release-note.txt",
+      "size": 515,
+      "sha256": "ebfb9433c5c425135dfb3915088ad763c273bdfd044c43625e413f31ac2f7c4d"
+    },
+    {
+      "name": "dslens-all.browser.js",
+      "size": 65619,
+      "sha256": "86bcbc9b352d5922422d785d72e3ae36c991e47717b6be9f1ca7b82a8d98c405"
+    },
+    {
+      "name": "dslens-all.browser.js.map",
+      "size": 129396,
+      "sha256": "837a122a1974b31160ae035edfd8e77fa52368a97a430abc88295a9da4d4981b"
+    },
+    {
+      "name": "dslens-all.browser.min.js",
+      "size": 32001,
+      "sha256": "f500f3ba0d9c9d9c9e673fd12fa86c581db07bc62919dcd3a5094dc7f5760c83"
+    },
+    {
+      "name": "dslens-all.browser.min.js.map",
+      "size": 132983,
+      "sha256": "aa0a2db1144897cf77ad4e730eb7ee8b086c34267e36914899c808f22ad25686"
+    },
+    {
+      "name": "dslens-plugin.browser.js",
+      "size": 33166,
+      "sha256": "d48b2812a2caaa461e52c99e3f30f8d40e779debd5cfc3ee0a9b574bd5429c67"
+    },
+    {
+      "name": "dslens-plugin.browser.js.map",
+      "size": 66833,
+      "sha256": "af005d06c575d4cdf6ab6b90eb787b3128fb44a693ccc4d8a487499282a70c4e"
+    },
+    {
+      "name": "dslens-plugin.browser.min.js",
+      "size": 16885,
+      "sha256": "3e54558354a415d75a9cc4ec46a480c9e16c179043027b3cf128c83905d2b208"
+    },
+    {
+      "name": "dslens-plugin.browser.min.js.map",
+      "size": 67932,
+      "sha256": "b12cb417be4bd6839003ebb3b9e08553bc76b3c3016bef96a541f5d95690ec4b"
+    },
+    {
+      "name": "dslens-plugin.css",
+      "size": 1744,
+      "sha256": "4a5a829e09b313df1ba572f872512d8b49609f1da940cbf3e1298bd037676c1d"
+    },
+    {
+      "name": "dslens.browser.js",
+      "size": 30535,
+      "sha256": "7babc8f92cc78f1f38a4d11f88d461d88a5bd16f491519085478307bd74e3c19"
+    },
+    {
+      "name": "dslens.browser.js.map",
+      "size": 62425,
+      "sha256": "0b50a1ac82e895d2384f7d4bce705a5bdabccec178f15fcc9b7efec6f4b2eb03"
+    },
+    {
+      "name": "dslens.browser.min.js",
+      "size": 13364,
+      "sha256": "bf35c88c4ff55835eb87ff21af00aea7b8ff3233d97545f45d76708a0c31b2a9"
+    },
+    {
+      "name": "dslens.browser.min.js.map",
+      "size": 64877,
+      "sha256": "e2234af58f4fe804680a0cd7897f3a7aedd3462dfeed5e42fe53b153e72856f9"
+    }
+  ],
+  "distribution": {
+    "schemaVersion": 1,
+    "version": "0.0.6",
+    "generatedBy": "scripts/release/flow.mjs distribution-map",
+    "destinations": [
+      "npm-package",
+      "release-asset",
+      "offline-demo",
+      "github-pages"
+    ],
+    "files": [
+      {
+        "path": "demo/offline/fixtures/catalog.xml",
+        "size": 62,
+        "sha256": "cb9afd4b26d7582bef1debb3e94d00dfc3a5e9cdfdd6edce255fcc0d7e729dcb",
+        "policy": "replace-generated"
+      },
+      {
+        "path": "demo/offline/fixtures/users.json",
+        "size": 143,
+        "sha256": "1872463ce3632ae714e630c52960e44c949f5aef511bff98d3e4f7caae1dd616",
+        "policy": "replace-generated"
+      },
+      {
+        "path": "demo/offline/fixtures/users.yaml",
+        "size": 73,
+        "sha256": "6c345ce8af5b29d92fb88610bf03c251203613d56e63973b564086a54e382617",
+        "policy": "replace-generated"
+      },
+      {
+        "path": "demo/offline/index.html",
+        "size": 2191,
+        "sha256": "e0e3eb29a5b13b61f2d153c66b811c00b96c9ae5e6a815c95bf80fed4ce70cd5",
+        "policy": "replace-generated"
+      },
+      {
+        "path": "demo/offline/main.js",
+        "size": 5250,
+        "sha256": "419af9b6fd646655d7ae872036ac273c00d38421b3a35a568fb1ccd170fb93aa",
+        "policy": "replace-generated"
+      },
+      {
+        "path": "demo/offline/style.css",
+        "size": 1385,
+        "sha256": "15cf10ef75fe14d93800d694ff5c748a3e6a240c10c047aaa36970d81cd849c9",
+        "policy": "replace-generated"
+      },
+      {
+        "path": "demo/shared/demo-core.js",
+        "size": 2178,
+        "sha256": "4168d76a104913931edfebc93d54ac6e1ede8a965a2c0741285ab128c4c9be9f",
+        "policy": "replace-generated"
+      },
+      {
+        "path": "docs/components/detect.md",
+        "size": 950,
+        "sha256": "41f9ae46a79fdec9332bbf05afb8c733bc9d466181a3a4ec6420e98bc16c696d",
+        "policy": "replace-generated"
+      },
+      {
+        "path": "docs/components/resolve-data.md",
+        "size": 8510,
+        "sha256": "14b8c2b05d082047b994bcc0257b5de89d7d2612f6728cbe11afc59f9ab8268f",
+        "policy": "replace-generated"
+      },
+      {
+        "path": "docs/components/resolve-source.md",
+        "size": 1891,
+        "sha256": "2c1d43ca083ad9215c5ae386ca5a44edf93663904151b9c57fd2868319872886",
+        "policy": "replace-generated"
+      },
+      {
+        "path": "manifests/components/detect.json",
+        "size": 1170,
+        "sha256": "fd26e8e03c85e06eb88d3ea5699c84d7cbb25b75baa2e393f0b619b2773053c4",
+        "policy": "replace-generated"
+      },
+      {
+        "path": "manifests/components/index.json",
+        "size": 976,
+        "sha256": "5a744d63852e93c7fd1dfab50edb110e82e0d3f333bb4cb754f5bc29aeb8128b",
+        "policy": "replace-generated"
+      },
+      {
+        "path": "manifests/components/resolve-data.json",
+        "size": 1281,
+        "sha256": "669c1bff9a5521bc794aa53bed9c04368e76f2aa25903792dde4f6acd574b219",
+        "policy": "replace-generated"
+      },
+      {
+        "path": "manifests/components/resolve-source.json",
+        "size": 1499,
+        "sha256": "1185f9eb3657d20b51b3f6a73e873b5b28cdebd48d9fe0b39c2d41ef94509e9c",
+        "policy": "replace-generated"
+      },
+      {
+        "path": "manifests/dslens.json",
+        "size": 78558,
+        "sha256": "97f92bdfb50385a68272b2603e9169fce59dba95dc26878e0b60d8837a48c056",
+        "policy": "replace-generated"
+      },
+      {
+        "path": "manifests/plugin.json",
+        "size": 10677,
+        "sha256": "6bac3c1ccb65c156ea7d4f0e26875e5dd4f74663fc4bd1ce03e315ee93f8f0b0",
+        "policy": "replace-generated"
+      },
+      {
+        "path": "package/dslens/LICENSE",
+        "size": 15984,
+        "sha256": "8d470d891fa27c2fd97f27b55e676ba91654781dc086f72f53f51ae7ec6cb3f3",
+        "policy": "replace-generated"
+      },
+      {
+        "path": "package/dslens/README.md",
+        "size": 32948,
+        "sha256": "332efe31381aaf16b9c1c0b13bcab6ed399b2032da9bda6dc1eb163efd77bfc3",
+        "policy": "replace-generated"
+      },
+      {
+        "path": "package/dslens/dist/build-target.json",
+        "size": 214,
+        "sha256": "462d5b518af14dc6e95b56809ea8dc4b1d0c70dd5d9a05139ec8c7a5c37a3070",
+        "policy": "replace-generated"
+      },
+      {
+        "path": "package/dslens/dist/commonjs/browser.cjs",
+        "size": 28574,
+        "sha256": "1b932482f5391bbea07091971ff59667fc7bfba70082e59639a648f43beb6682",
+        "policy": "replace-generated"
+      },
+      {
+        "path": "package/dslens/dist/commonjs/browser.cjs.map",
+        "size": 58217,
+        "sha256": "b95e945097a8c8c15e7622b4c3db2c5d0cb0d2e48ff84535be1ea7b3edb8b179",
+        "policy": "replace-generated"
+      },
+      {
+        "path": "package/dslens/dist/commonjs/browser/components/detect.cjs",
+        "size": 4683,
+        "sha256": "ce15544ff68fce6fea600e8d6437abdbdac3340d73321ffa8e016c052b43a74e",
+        "policy": "replace-generated"
+      },
+      {
+        "path": "package/dslens/dist/commonjs/browser/components/detect.cjs.map",
+        "size": 34779,
+        "sha256": "ac4f955d6018a27384c81b67e35c5504402d8092adcce2057f4a233ee348c420",
+        "policy": "replace-generated"
+      },
+      {
+        "path": "package/dslens/dist/commonjs/browser/components/resolve-data.cjs",
+        "size": 20072,
+        "sha256": "1b972082d5d7f8f8d36051f61e4b0709f80c8913898f3c3a2a1b447758a9e68c",
+        "policy": "replace-generated"
+      },
+      {
+        "path": "package/dslens/dist/commonjs/browser/components/resolve-data.cjs.map",
+        "size": 45968,
+        "sha256": "96924eb2273218bfde0ea91048a35f875d0354b81bf3fe644295efbe7206867e",
+        "policy": "replace-generated"
+      },
+      {
+        "path": "package/dslens/dist/commonjs/browser/components/resolve-source.cjs",
+        "size": 27900,
+        "sha256": "502aa64950487afc23b5a20b9aa834ecf97502bc795264c384d46f03ed027d89",
+        "policy": "replace-generated"
+      },
+      {
+        "path": "package/dslens/dist/commonjs/browser/components/resolve-source.cjs.map",
+        "size": 58259,
+        "sha256": "bdf7c358f0a4a34fb30d8941457f476a741896d319294490a6c179fa53c3bd67",
+        "policy": "replace-generated"
+      },
+      {
+        "path": "package/dslens/dist/commonjs/components/detect.cjs",
+        "size": 4675,
+        "sha256": "5e133358035092b917c92ab52b334d25b0e7f93cc38a5cc9bf1814253cb28cc3",
+        "policy": "replace-generated"
+      },
+      {
+        "path": "package/dslens/dist/commonjs/components/detect.cjs.map",
+        "size": 34762,
+        "sha256": "9ff142c654a17bd9e26fcb41b091335faa7966b94b8e537335af3b1c52677124",
+        "policy": "replace-generated"
+      },
+      {
+        "path": "package/dslens/dist/commonjs/components/resolve-data.cjs",
+        "size": 20064,
+        "sha256": "918d611bfda171f6602bf90b31f8115172961243c9a0ffa8ce8f1115a3282afe",
+        "policy": "replace-generated"
+      },
+      {
+        "path": "package/dslens/dist/commonjs/components/resolve-data.cjs.map",
+        "size": 45951,
+        "sha256": "a617fffdd26c365a5d223a3984e26a34167b97bbc756118a78a849aa631846ab",
+        "policy": "replace-generated"
+      },
+      {
+        "path": "package/dslens/dist/commonjs/components/resolve-source.cjs",
+        "size": 27892,
+        "sha256": "4d127c1b5fca24d87678d4d3c761cab32cb28b67da410400785ff819bef4e61d",
+        "policy": "replace-generated"
+      },
+      {
+        "path": "package/dslens/dist/commonjs/components/resolve-source.cjs.map",
+        "size": 58236,
+        "sha256": "0b3b97a7bdbbb81a93229de9ea9a33e32e3c10042cb91b6e4518dbcb913d7fda",
+        "policy": "replace-generated"
+      },
+      {
+        "path": "package/dslens/dist/commonjs/index.cjs",
+        "size": 23292,
+        "sha256": "39dca5fc93adb55e7a6115859d7e39b87988f76785226e93b8769983c135029b",
+        "policy": "replace-generated"
+      },
+      {
+        "path": "package/dslens/dist/commonjs/index.cjs.map",
+        "size": 48562,
+        "sha256": "6c94bebde762230d19fceff6b9c797fb957708276544d41a2831e28d50059e6a",
+        "policy": "replace-generated"
+      },
+      {
+        "path": "package/dslens/dist/commonjs/server.cjs",
+        "size": 28764,
+        "sha256": "d3fc85e904df5f12f87e2973fd141ab6c5efeea6a0041b5ba947bd895c439e00",
+        "policy": "replace-generated"
+      },
+      {
+        "path": "package/dslens/dist/commonjs/server.cjs.map",
+        "size": 58640,
+        "sha256": "4896840d13fdf643f526a8a5c091ac00752a8c92eb8595f88d2719dfd9f48ea6",
+        "policy": "replace-generated"
+      },
+      {
+        "path": "package/dslens/dist/commonjs/worker.cjs",
+        "size": 23503,
+        "sha256": "0bed1d02cc6a2ee78aefe0720fbcaf3a03b4e6f3067c9ebcf22428c721bddf91",
+        "policy": "replace-generated"
+      },
+      {
+        "path": "package/dslens/dist/commonjs/worker.cjs.map",
+        "size": 48966,
+        "sha256": "ac50285e00ed6fe9cbfc37658a4b306757b5039ec6de6b6fabca85cb00d54da4",
+        "policy": "replace-generated"
+      },
+      {
+        "path": "package/dslens/dist/css/dslens-plugin.css",
+        "size": 1744,
+        "sha256": "4a5a829e09b313df1ba572f872512d8b49609f1da940cbf3e1298bd037676c1d",
+        "policy": "replace-generated"
+      },
+      {
+        "path": "package/dslens/dist/javascript/all-in-one.js",
+        "size": 2943,
+        "sha256": "63a2b1798455b339e7c40990444081988738a88eee7c6cb72487b1adc65e3b44",
+        "policy": "replace-generated"
+      },
+      {
+        "path": "package/dslens/dist/javascript/all-in-one.js.map",
+        "size": 4053,
+        "sha256": "ba7b5395f7e9e165919cc99e7c05124f92510496d82655cbbfce0f686dea1c3b",
+        "policy": "replace-generated"
+      },
+      {
+        "path": "package/dslens/dist/javascript/browser.js",
+        "size": 27533,
+        "sha256": "b767f94c81118940a1594e368c2440a0851a0e0e4d3346dfd1367c041ea86483",
+        "policy": "replace-generated"
+      },
+      {
+        "path": "package/dslens/dist/javascript/browser.js.map",
+        "size": 58152,
+        "sha256": "b7d4c8145c69ca219d3152d142a0a22238fd0d2df7b222f77eeea454b00c73fe",
+        "policy": "replace-generated"
+      },
+      {
+        "path": "package/dslens/dist/javascript/browser.min.js",
+        "size": 12262,
+        "sha256": "4eecf70b0c0fa6e7a7a2c077545eb519f0878ac1a504ab8f9c8b65d851a0db9b",
+        "policy": "replace-generated"
+      },
+      {
+        "path": "package/dslens/dist/javascript/browser.min.js.map",
+        "size": 60824,
+        "sha256": "2eb95304239812fbd62fef9d9835058a4f291795270b5ca3f12d0cb1bab82296",
+        "policy": "replace-generated"
+      },
+      {
+        "path": "package/dslens/dist/javascript/browser/components/detect.js",
+        "size": 3699,
+        "sha256": "9fa9ebc658d37e82521aeba5f3b02bc9f01040205acd1e9913e805cde1f17cf7",
+        "policy": "replace-generated"
+      },
+      {
+        "path": "package/dslens/dist/javascript/browser/components/detect.js.map",
+        "size": 34333,
+        "sha256": "35cb899b034e606dc038ac9169267704c5cf871a776f9604b2d110ec5e43daf0",
+        "policy": "replace-generated"
+      },
+      {
+        "path": "package/dslens/dist/javascript/browser/components/resolve-data.js",
+        "size": 19076,
+        "sha256": "1e1ed69ecb8e9a6acd7117b746cf81d0298207f00b9367c3bea442e13b37f56e",
+        "policy": "replace-generated"
+      },
+      {
+        "path": "package/dslens/dist/javascript/browser/components/resolve-data.js.map",
+        "size": 45528,
+        "sha256": "d7a214501942af4ff43ff9946f770974f7e8c53e70d95a46a8cb337508cbef42",
+        "policy": "replace-generated"
+      },
+      {
+        "path": "package/dslens/dist/javascript/browser/components/resolve-source.js",
+        "size": 26906,
+        "sha256": "78c3de207cd1df48b4312534c1d540519c43118eecd5bf9f88e8ed2fa80182ae",
+        "policy": "replace-generated"
+      },
+      {
+        "path": "package/dslens/dist/javascript/browser/components/resolve-source.js.map",
+        "size": 57760,
+        "sha256": "c362156d7ba8bbd9d9199d064f4a7603d847c02191659a7aecec624d6e30cb70",
+        "policy": "replace-generated"
+      },
+      {
+        "path": "package/dslens/dist/javascript/components/detect.js",
+        "size": 3699,
+        "sha256": "9fa9ebc658d37e82521aeba5f3b02bc9f01040205acd1e9913e805cde1f17cf7",
+        "policy": "replace-generated"
+      },
+      {
+        "path": "package/dslens/dist/javascript/components/detect.js.map",
+        "size": 34330,
+        "sha256": "7f2b26d41a2b06b5c0e37a573253520f0b49f3e041a2a5501ef9d1521ff9a555",
+        "policy": "replace-generated"
+      },
+      {
+        "path": "package/dslens/dist/javascript/components/resolve-data.js",
+        "size": 19076,
+        "sha256": "1e1ed69ecb8e9a6acd7117b746cf81d0298207f00b9367c3bea442e13b37f56e",
+        "policy": "replace-generated"
+      },
+      {
+        "path": "package/dslens/dist/javascript/components/resolve-data.js.map",
+        "size": 45525,
+        "sha256": "10df6bf408049f9e958b0c01f2ba030135037c8c16e989d7ac2ba239b7a4ab5a",
+        "policy": "replace-generated"
+      },
+      {
+        "path": "package/dslens/dist/javascript/components/resolve-source.js",
+        "size": 26906,
+        "sha256": "78c3de207cd1df48b4312534c1d540519c43118eecd5bf9f88e8ed2fa80182ae",
+        "policy": "replace-generated"
+      },
+      {
+        "path": "package/dslens/dist/javascript/components/resolve-source.js.map",
+        "size": 57754,
+        "sha256": "1b81d377cc964700bcdf6c0cf9791fedaa32eae511fe862279f7dc2f5ea58a29",
+        "policy": "replace-generated"
+      },
+      {
+        "path": "package/dslens/dist/javascript/dslens-all.browser.js",
+        "size": 65619,
+        "sha256": "86bcbc9b352d5922422d785d72e3ae36c991e47717b6be9f1ca7b82a8d98c405",
+        "policy": "replace-generated"
+      },
+      {
+        "path": "package/dslens/dist/javascript/dslens-all.browser.js.map",
+        "size": 129396,
+        "sha256": "837a122a1974b31160ae035edfd8e77fa52368a97a430abc88295a9da4d4981b",
+        "policy": "replace-generated"
+      },
+      {
+        "path": "package/dslens/dist/javascript/dslens-all.browser.min.js",
+        "size": 32001,
+        "sha256": "f500f3ba0d9c9d9c9e673fd12fa86c581db07bc62919dcd3a5094dc7f5760c83",
+        "policy": "replace-generated"
+      },
+      {
+        "path": "package/dslens/dist/javascript/dslens-all.browser.min.js.map",
+        "size": 132983,
+        "sha256": "aa0a2db1144897cf77ad4e730eb7ee8b086c34267e36914899c808f22ad25686",
+        "policy": "replace-generated"
+      },
+      {
+        "path": "package/dslens/dist/javascript/dslens-plugin.browser.js",
+        "size": 33166,
+        "sha256": "d48b2812a2caaa461e52c99e3f30f8d40e779debd5cfc3ee0a9b574bd5429c67",
+        "policy": "replace-generated"
+      },
+      {
+        "path": "package/dslens/dist/javascript/dslens-plugin.browser.js.map",
+        "size": 66833,
+        "sha256": "af005d06c575d4cdf6ab6b90eb787b3128fb44a693ccc4d8a487499282a70c4e",
+        "policy": "replace-generated"
+      },
+      {
+        "path": "package/dslens/dist/javascript/dslens-plugin.browser.min.js",
+        "size": 16885,
+        "sha256": "3e54558354a415d75a9cc4ec46a480c9e16c179043027b3cf128c83905d2b208",
+        "policy": "replace-generated"
+      },
+      {
+        "path": "package/dslens/dist/javascript/dslens-plugin.browser.min.js.map",
+        "size": 67932,
+        "sha256": "b12cb417be4bd6839003ebb3b9e08553bc76b3c3016bef96a541f5d95690ec4b",
+        "policy": "replace-generated"
+      },
+      {
+        "path": "package/dslens/dist/javascript/dslens.browser.js",
+        "size": 30535,
+        "sha256": "7babc8f92cc78f1f38a4d11f88d461d88a5bd16f491519085478307bd74e3c19",
+        "policy": "replace-generated"
+      },
+      {
+        "path": "package/dslens/dist/javascript/dslens.browser.js.map",
+        "size": 62425,
+        "sha256": "0b50a1ac82e895d2384f7d4bce705a5bdabccec178f15fcc9b7efec6f4b2eb03",
+        "policy": "replace-generated"
+      },
+      {
+        "path": "package/dslens/dist/javascript/dslens.browser.min.js",
+        "size": 13364,
+        "sha256": "bf35c88c4ff55835eb87ff21af00aea7b8ff3233d97545f45d76708a0c31b2a9",
+        "policy": "replace-generated"
+      },
+      {
+        "path": "package/dslens/dist/javascript/dslens.browser.min.js.map",
+        "size": 64877,
+        "sha256": "e2234af58f4fe804680a0cd7897f3a7aedd3462dfeed5e42fe53b153e72856f9",
+        "policy": "replace-generated"
+      },
+      {
+        "path": "package/dslens/dist/javascript/index.js",
+        "size": 22290,
+        "sha256": "5fdf2b9b2661d311aac7c6e34d5ae97ecf3ed4afa9bb1a381e9742f665cf36ad",
+        "policy": "replace-generated"
+      },
+      {
+        "path": "package/dslens/dist/javascript/index.js.map",
+        "size": 47963,
+        "sha256": "16403c5d18b005aa3d6f4515c852efe934fa095eac0a04033a94b9ed4797355c",
+        "policy": "replace-generated"
+      },
+      {
+        "path": "package/dslens/dist/javascript/plugin.js",
+        "size": 30141,
+        "sha256": "07cddbab7d00db8d3aafc6aa37d89017f2bc167fad9d34ecfa07cc8a273439b8",
+        "policy": "replace-generated"
+      },
+      {
+        "path": "package/dslens/dist/javascript/plugin.js.map",
+        "size": 63623,
+        "sha256": "91ebe08a3e2e43c7492e2cee07ea391626c348b2fc1c52b1f0585dac7d0c58cd",
+        "policy": "replace-generated"
+      },
+      {
+        "path": "package/dslens/dist/javascript/server.js",
+        "size": 27532,
+        "sha256": "2a73a48300213adfa686b5546714898b99ee9a08481d9fb244a7ec9e7055d4a9",
+        "policy": "replace-generated"
+      },
+      {
+        "path": "package/dslens/dist/javascript/server.js.map",
+        "size": 58152,
+        "sha256": "b7d4c8145c69ca219d3152d142a0a22238fd0d2df7b222f77eeea454b00c73fe",
+        "policy": "replace-generated"
+      },
+      {
+        "path": "package/dslens/dist/javascript/worker.js",
+        "size": 22469,
+        "sha256": "885681f5f058de5647e4c4d99c12873e3d5051f9302d8c2a72effae2f6fa3cb0",
+        "policy": "replace-generated"
+      },
+      {
+        "path": "package/dslens/dist/javascript/worker.js.map",
+        "size": 48901,
+        "sha256": "458badf040530cfe6d1dbef1a7991b1b153c487647d21dd4234b00f800218c0c",
+        "policy": "replace-generated"
+      },
+      {
+        "path": "package/dslens/dist/manifest.json",
+        "size": 78558,
+        "sha256": "97f92bdfb50385a68272b2603e9169fce59dba95dc26878e0b60d8837a48c056",
+        "policy": "replace-generated"
+      },
+      {
+        "path": "package/dslens/dist/manifests/components/detect.json",
+        "size": 1170,
+        "sha256": "fd26e8e03c85e06eb88d3ea5699c84d7cbb25b75baa2e393f0b619b2773053c4",
+        "policy": "replace-generated"
+      },
+      {
+        "path": "package/dslens/dist/manifests/components/index.json",
+        "size": 976,
+        "sha256": "5a744d63852e93c7fd1dfab50edb110e82e0d3f333bb4cb754f5bc29aeb8128b",
+        "policy": "replace-generated"
+      },
+      {
+        "path": "package/dslens/dist/manifests/components/resolve-data.json",
+        "size": 1281,
+        "sha256": "669c1bff9a5521bc794aa53bed9c04368e76f2aa25903792dde4f6acd574b219",
+        "policy": "replace-generated"
+      },
+      {
+        "path": "package/dslens/dist/manifests/components/resolve-source.json",
+        "size": 1499,
+        "sha256": "1185f9eb3657d20b51b3f6a73e873b5b28cdebd48d9fe0b39c2d41ef94509e9c",
+        "policy": "replace-generated"
+      },
+      {
+        "path": "package/dslens/dist/manifests/plugin.json",
+        "size": 10677,
+        "sha256": "6bac3c1ccb65c156ea7d4f0e26875e5dd4f74663fc4bd1ce03e315ee93f8f0b0",
+        "policy": "replace-generated"
+      },
+      {
+        "path": "package/dslens/dist/typescript/all-in-one.d.ts",
+        "size": 169,
+        "sha256": "9b1b408c189317d58a88dd302dd649cf0f928a620bd2e9a5774e89908d94592e",
+        "policy": "replace-generated"
+      },
+      {
+        "path": "package/dslens/dist/typescript/all-in-one.d.ts.map",
+        "size": 227,
+        "sha256": "3d0033844b070202ab6ee3b736e46d1c4baaeb1787a527fe2af5323b37d9fef5",
+        "policy": "replace-generated"
+      },
+      {
+        "path": "package/dslens/dist/typescript/all-in-one.js",
+        "size": 2943,
+        "sha256": "63a2b1798455b339e7c40990444081988738a88eee7c6cb72487b1adc65e3b44",
+        "policy": "replace-generated"
+      },
+      {
+        "path": "package/dslens/dist/typescript/all-in-one.js.map",
+        "size": 4053,
+        "sha256": "ba7b5395f7e9e165919cc99e7c05124f92510496d82655cbbfce0f686dea1c3b",
+        "policy": "replace-generated"
+      },
+      {
+        "path": "package/dslens/dist/typescript/browser.d.ts",
+        "size": 604,
+        "sha256": "27a14939ced64ee31062b889aeae58c005580e73d13b57b2f9263a9376ae69ce",
+        "policy": "replace-generated"
+      },
+      {
+        "path": "package/dslens/dist/typescript/browser.d.ts.map",
+        "size": 592,
+        "sha256": "bece1edfda334d849361fdc5dd603e960170936c55ac95447becd37fc486bc3b",
+        "policy": "replace-generated"
+      },
+      {
+        "path": "package/dslens/dist/typescript/browser.js",
+        "size": 6828,
+        "sha256": "9eab3d4fdb96a0d3996109968f5539ca6593556a5692a39bb675c1f575789a13",
+        "policy": "replace-generated"
+      },
+      {
+        "path": "package/dslens/dist/typescript/browser.js.map",
+        "size": 6343,
+        "sha256": "aa3e272419a88a5104c45117d224ad4f4148c96b74e1ef36ebe122d66b6eb2ba",
+        "policy": "replace-generated"
+      },
+      {
+        "path": "package/dslens/dist/typescript/browser/components/detect.d.ts",
+        "size": 109,
+        "sha256": "446e96ef45b961d444526d0fe6cd51fb90e08270aa3d8705cc265f18285bf97c",
+        "policy": "replace-generated"
+      },
+      {
+        "path": "package/dslens/dist/typescript/browser/components/detect.d.ts.map",
+        "size": 196,
+        "sha256": "a81a81a8c771c4e9bef7368339d5aa73d504703f1b49a7bbe3a8f889f98ef1fc",
+        "policy": "replace-generated"
+      },
+      {
+        "path": "package/dslens/dist/typescript/browser/components/detect.js",
+        "size": 334,
+        "sha256": "a69d99378d302552f5621ee8b5e859b27674a5db81f7501ff31bf25da0005fae",
+        "policy": "replace-generated"
+      },
+      {
+        "path": "package/dslens/dist/typescript/browser/components/detect.js.map",
+        "size": 208,
+        "sha256": "4d51effbbc5ad8966893f4a98923050b6c6900f42b3b081243e702e9f7511c26",
+        "policy": "replace-generated"
+      },
+      {
+        "path": "package/dslens/dist/typescript/browser/components/resolve-data.d.ts",
+        "size": 103,
+        "sha256": "4d44c5ed357ec86561ac771e9ac2c6285ed10964cc92baa5bea5e65a17e428b0",
+        "policy": "replace-generated"
+      },
+      {
+        "path": "package/dslens/dist/typescript/browser/components/resolve-data.d.ts.map",
+        "size": 204,
+        "sha256": "e8a00d8792a8426dbb83d1e3eff8123015af1a6555a54dbd02e3818d044773cd",
+        "policy": "replace-generated"
+      },
+      {
+        "path": "package/dslens/dist/typescript/browser/components/resolve-data.js",
+        "size": 328,
+        "sha256": "48500e5d63cc06e4c91466a82d1397024e6ec874e45ccf6d5fb7b4d333c1b811",
+        "policy": "replace-generated"
+      },
+      {
+        "path": "package/dslens/dist/typescript/browser/components/resolve-data.js.map",
+        "size": 216,
+        "sha256": "90b62d2a09ff6577421f4c9f5dc6a6ba1bb72ce26f15bac6320b149150b8dc1d",
+        "policy": "replace-generated"
+      },
+      {
+        "path": "package/dslens/dist/typescript/browser/components/resolve-source.d.ts",
+        "size": 166,
+        "sha256": "97e102fb5b21afb5873c158095eaa290b52dbd8fd38ccedf4e66213de8776df8",
+        "policy": "replace-generated"
+      },
+      {
+        "path": "package/dslens/dist/typescript/browser/components/resolve-source.d.ts.map",
+        "size": 247,
+        "sha256": "c40b97a5eb835cf6ecce2f8757dd0e16f333a70b53bfb3a0bc4f0755356ef70c",
+        "policy": "replace-generated"
+      },
+      {
+        "path": "package/dslens/dist/typescript/browser/components/resolve-source.js",
+        "size": 329,
+        "sha256": "3cc56537caf6da8974a149c96b37c1ddddbd70251a760061f38f907fe9580cee",
+        "policy": "replace-generated"
+      },
+      {
+        "path": "package/dslens/dist/typescript/browser/components/resolve-source.js.map",
+        "size": 214,
+        "sha256": "e4704e5f8988bbc3af4b790e1300613b5349b9257c9c0e803dea8cd635ce9236",
+        "policy": "replace-generated"
+      },
+      {
+        "path": "package/dslens/dist/typescript/components/detect.d.ts",
+        "size": 106,
+        "sha256": "c287b2b63df67fa9aacc0846713d1f088349dfc292dcbc162281601ec1096357",
+        "policy": "replace-generated"
+      },
+      {
+        "path": "package/dslens/dist/typescript/components/detect.d.ts.map",
+        "size": 185,
+        "sha256": "a2a29d57aaa89829056d16167e89d6f44939a181d393e9e878e3c0171bed4457",
+        "policy": "replace-generated"
+      },
+      {
+        "path": "package/dslens/dist/typescript/components/detect.js",
+        "size": 331,
+        "sha256": "f2cf54a64437c0b85ab565015f27f47533aae6333adfff00df25b39ff31a1781",
+        "policy": "replace-generated"
+      },
+      {
+        "path": "package/dslens/dist/typescript/components/detect.js.map",
+        "size": 197,
+        "sha256": "59bc10dba28d17dc3f5938e7c18c6aa5a4c22d6be92bdff0b7eb2ff5d7df8bdf",
+        "policy": "replace-generated"
+      },
+      {
+        "path": "package/dslens/dist/typescript/components/resolve-data.d.ts",
+        "size": 100,
+        "sha256": "60710ccdf3a09d316a70db3d480fdb26137c0f23b6e33ffc1207c0b29d42fdb1",
+        "policy": "replace-generated"
+      },
+      {
+        "path": "package/dslens/dist/typescript/components/resolve-data.d.ts.map",
+        "size": 193,
+        "sha256": "9843c8871655caee201d840cc4fedf188455e8d29596aef1d300770d4cc8bf97",
+        "policy": "replace-generated"
+      },
+      {
+        "path": "package/dslens/dist/typescript/components/resolve-data.js",
+        "size": 325,
+        "sha256": "1770f98170cef458dd942a3669f45df3179585c7a011413a7b49c30f824c6c0b",
+        "policy": "replace-generated"
+      },
+      {
+        "path": "package/dslens/dist/typescript/components/resolve-data.js.map",
+        "size": 205,
+        "sha256": "f3e32cad39a8466dcfe257d91bf13daee7528e5a554c5bbe9ed49b2509eabfcf",
+        "policy": "replace-generated"
+      },
+      {
+        "path": "package/dslens/dist/typescript/components/resolve-source.d.ts",
+        "size": 160,
+        "sha256": "c5e108e3f3aaf6ef54269c00f2d0e588d39f1161c759279d8e5ded094e01cc7f",
+        "policy": "replace-generated"
+      },
+      {
+        "path": "package/dslens/dist/typescript/components/resolve-source.d.ts.map",
+        "size": 232,
+        "sha256": "d04b34255abe0eaf335cd9ce80d1e146f906446c021cf92387d67a3190fad4c7",
+        "policy": "replace-generated"
+      },
+      {
+        "path": "package/dslens/dist/typescript/components/resolve-source.js",
+        "size": 326,
+        "sha256": "0c86f2e437a9fa4ecdb50c6eef97b810b43472a8147c2922cf60327fb58c3171",
+        "policy": "replace-generated"
+      },
+      {
+        "path": "package/dslens/dist/typescript/components/resolve-source.js.map",
+        "size": 201,
+        "sha256": "513db9feb1ee9e7fe204176784276baaafe85f59a2b75d3b37eb70411da5e24f",
+        "policy": "replace-generated"
+      },
+      {
+        "path": "package/dslens/dist/typescript/core.d.ts",
+        "size": 2211,
+        "sha256": "3c36d0b340115cc3d9746e2182ae34ee705c4d245fe9864e2360d6a7424f5bb4",
+        "policy": "replace-generated"
+      },
+      {
+        "path": "package/dslens/dist/typescript/core.d.ts.map",
+        "size": 1778,
+        "sha256": "d79bdbb3c36f6c7ce3b827bfcc6915d47ca1280020cbc4bb6de1b288be6ddac1",
+        "policy": "replace-generated"
+      },
+      {
+        "path": "package/dslens/dist/typescript/core.js",
+        "size": 29338,
+        "sha256": "e9af2d3e142043e97283ef5612106ca2178696c2c38a4d962fdfcd26226f9927",
+        "policy": "replace-generated"
+      },
+      {
+        "path": "package/dslens/dist/typescript/core.js.map",
+        "size": 29745,
+        "sha256": "2ff6f07f810025c84284fcece405c8c42242e575108bd41485ef65f5a155fcdb",
+        "policy": "replace-generated"
+      },
+      {
+        "path": "package/dslens/dist/typescript/index.d.ts",
+        "size": 248,
+        "sha256": "87cb7e056c3f71894e1f8bf72d1bd13c9cde918e3a13b58a36a05dd812c7e463",
+        "policy": "replace-generated"
+      },
+      {
+        "path": "package/dslens/dist/typescript/index.d.ts.map",
+        "size": 286,
+        "sha256": "3c53724e2991e10ac7bc5cef1de79be59e1ba900f70daf648136bc97869c6aad",
+        "policy": "replace-generated"
+      },
+      {
+        "path": "package/dslens/dist/typescript/index.js",
+        "size": 359,
+        "sha256": "3e3325260262f2db415292d982c7fe71ef82ce7c02f267c21c443ba057280805",
+        "policy": "replace-generated"
+      },
+      {
+        "path": "package/dslens/dist/typescript/index.js.map",
+        "size": 203,
+        "sha256": "33d776d4f381d517cb1c24eae041ac444266364d7c6dcfbdb3e4f6fc77458dd3",
+        "policy": "replace-generated"
+      },
+      {
+        "path": "package/dslens/dist/typescript/plugin.d.ts",
+        "size": 1145,
+        "sha256": "4b589005f13ec1a384d072272a34dfd166467a16e4bd03c7c3ba072b412e8eaf",
+        "policy": "replace-generated"
+      },
+      {
+        "path": "package/dslens/dist/typescript/plugin.d.ts.map",
+        "size": 365,
+        "sha256": "4c5f96be2b3f2cda1a06cb4fbf0d9c2d7071573dc806d1ff2fb506678edf37ac",
+        "policy": "replace-generated"
+      },
+      {
+        "path": "package/dslens/dist/typescript/plugin.js",
+        "size": 518,
+        "sha256": "f3f9a6994f6e15f887d16fc80fde89fe135ffab0c6ea6922d79fa9dd9af94763",
+        "policy": "replace-generated"
+      },
+      {
+        "path": "package/dslens/dist/typescript/plugin.js.map",
+        "size": 456,
+        "sha256": "12ef8ce655a91fe7faaf285f32568d3d358aacbbfcf99295530f102a7a0ac21b",
+        "policy": "replace-generated"
+      },
+      {
+        "path": "package/dslens/dist/typescript/plugin/controller.d.ts",
+        "size": 1593,
+        "sha256": "a70253d54527fe42244cd24fa5b408e7536415fe0236af96ebe3e6f9798a4080",
+        "policy": "replace-generated"
+      },
+      {
+        "path": "package/dslens/dist/typescript/plugin/controller.d.ts.map",
+        "size": 1308,
+        "sha256": "cb6d2097714795f963e39adc5e78bb637888a13d887d7aa830df0556646538ff",
+        "policy": "replace-generated"
+      },
+      {
+        "path": "package/dslens/dist/typescript/plugin/controller.js",
+        "size": 8954,
+        "sha256": "ec0c456bf3fa81824742e65aeda7153fc8e35728c9341eb38efe0afe0cf3fad9",
+        "policy": "replace-generated"
+      },
+      {
+        "path": "package/dslens/dist/typescript/plugin/controller.js.map",
+        "size": 8798,
+        "sha256": "9210e33a7fceefc2d74e0696a30b088162805cdfae9f0fd76b1916cef1b9abdc",
+        "policy": "replace-generated"
+      },
+      {
+        "path": "package/dslens/dist/typescript/plugin/global.d.ts",
+        "size": 398,
+        "sha256": "da265598cf7b5f20f81be996571f37f25a93989f3ce5a2a53da1cb75143504c0",
+        "policy": "replace-generated"
+      },
+      {
+        "path": "package/dslens/dist/typescript/plugin/global.d.ts.map",
+        "size": 367,
+        "sha256": "c61670e79f8c21f3228741c298c26834fda2b5738314e86448ea1a485d4a5a85",
+        "policy": "replace-generated"
+      },
+      {
+        "path": "package/dslens/dist/typescript/plugin/global.js",
+        "size": 2917,
+        "sha256": "c680f4e04326d5fcc9b526ed2860eee16736110b020e93512799fa826dcef569",
+        "policy": "replace-generated"
+      },
+      {
+        "path": "package/dslens/dist/typescript/plugin/global.js.map",
+        "size": 2403,
+        "sha256": "26d32dc520f3b29a9733372d2f1ed6b711c918302dd5b1dc1b0676787fe7b9fa",
+        "policy": "replace-generated"
+      },
+      {
+        "path": "package/dslens/dist/typescript/plugin/host.d.ts",
+        "size": 1672,
+        "sha256": "09101730f09b50b4f1b6bd22ddfb5b13585cbec6c83d0c2a707bfd38e5a0004f",
+        "policy": "replace-generated"
+      },
+      {
+        "path": "package/dslens/dist/typescript/plugin/host.d.ts.map",
+        "size": 1546,
+        "sha256": "238e0922dc0136989a4c58536ca3580f8873dca51b9457e32257f4b114c68da9",
+        "policy": "replace-generated"
+      },
+      {
+        "path": "package/dslens/dist/typescript/plugin/host.js",
+        "size": 5113,
+        "sha256": "22497f6acd9c5a117d5afa0e40537c34567684a8aba62ce571e8f9f47a240725",
+        "policy": "replace-generated"
+      },
+      {
+        "path": "package/dslens/dist/typescript/plugin/host.js.map",
+        "size": 4418,
+        "sha256": "df345d1972a4ee9040a8f08ae824dfaf18e8d65a500faeabbae67824224e8239",
+        "policy": "replace-generated"
+      },
+      {
+        "path": "package/dslens/dist/typescript/plugin/lifecycle.d.ts",
+        "size": 1332,
+        "sha256": "636391cb45638fba241c0222bcdc2d0f9b058fe93e518c44203324e66df88bba",
+        "policy": "replace-generated"
+      },
+      {
+        "path": "package/dslens/dist/typescript/plugin/lifecycle.d.ts.map",
+        "size": 849,
+        "sha256": "6a8fadf6a20ff36a6632f693b229c5d2b5fdd139c3f032d382046df458c666c8",
+        "policy": "replace-generated"
+      },
+      {
+        "path": "package/dslens/dist/typescript/plugin/lifecycle.js",
+        "size": 10658,
+        "sha256": "0603d114254908b2acea5297b62c4791bd46ed5a8abf6857e1144ecea5a64f0e",
+        "policy": "replace-generated"
+      },
+      {
+        "path": "package/dslens/dist/typescript/plugin/lifecycle.js.map",
+        "size": 10532,
+        "sha256": "8df71e64123c336ae42b7968ad7b0a87f873f890997150804b224b4e757a5745",
+        "policy": "replace-generated"
+      },
+      {
+        "path": "package/dslens/dist/typescript/plugin/pipeline.d.ts",
+        "size": 836,
+        "sha256": "3e08680933e32d1e1e7b01853ef01d422ad3a775bf83718698471cc0f1ece880",
+        "policy": "replace-generated"
+      },
+      {
+        "path": "package/dslens/dist/typescript/plugin/pipeline.d.ts.map",
+        "size": 732,
+        "sha256": "32fdfa9277e6fd809fdb14781d6a95eeaeb3b29e9f9e32d5a4ede4ab5b7373d7",
+        "policy": "replace-generated"
+      },
+      {
+        "path": "package/dslens/dist/typescript/plugin/pipeline.js",
+        "size": 5079,
+        "sha256": "1c83513735620d271adfff530232e6d2bd15f050ae593e20887158b3f2224787",
+        "policy": "replace-generated"
+      },
+      {
+        "path": "package/dslens/dist/typescript/plugin/pipeline.js.map",
+        "size": 5277,
+        "sha256": "6ce9eb8d30726525fc134ad1bcd240f9832df8ba43454a9d7c59f5ec86a90861",
+        "policy": "replace-generated"
+      },
+      {
+        "path": "package/dslens/dist/typescript/plugin/public.d.ts",
+        "size": 1572,
+        "sha256": "2900daf8a894667acfd3955150d242262df4b47f6f88adefbc047dc4135063b6",
+        "policy": "replace-generated"
+      },
+      {
+        "path": "package/dslens/dist/typescript/plugin/public.d.ts.map",
+        "size": 737,
+        "sha256": "2830e743b697c7dd4af47961627c34bbb4a48c9fd1c43d5729e5fecf12745d65",
+        "policy": "replace-generated"
+      },
+      {
+        "path": "package/dslens/dist/typescript/plugin/public.js",
+        "size": 1678,
+        "sha256": "c5a4719ccd89d0247e174789fb0d957c8ee5ecd54ff5473ca15fce7f375aec13",
+        "policy": "replace-generated"
+      },
+      {
+        "path": "package/dslens/dist/typescript/plugin/public.js.map",
+        "size": 1365,
+        "sha256": "26b6a865e8da265d6d584249313ade578dac7377c2f26cd78273bf6ca30381a3",
+        "policy": "replace-generated"
+      },
+      {
+        "path": "package/dslens/dist/typescript/plugin/styles.d.ts",
+        "size": 214,
+        "sha256": "b1a70b77f722c1042586506fd79d4ea05ed4de9abd414261c83e6e9f670e82d5",
+        "policy": "replace-generated"
+      },
+      {
+        "path": "package/dslens/dist/typescript/plugin/styles.d.ts.map",
+        "size": 239,
+        "sha256": "d0ef5a8c94348b0012bf8925d9b6d060290cbc083f7ba441ddc88f074257cf40",
+        "policy": "replace-generated"
+      },
+      {
+        "path": "package/dslens/dist/typescript/plugin/styles.js",
+        "size": 947,
+        "sha256": "6507159157c4819aaf22f0389e17f11deb2378acffecdb6c8504158822aae0db",
+        "policy": "replace-generated"
+      },
+      {
+        "path": "package/dslens/dist/typescript/plugin/styles.js.map",
+        "size": 903,
+        "sha256": "3b13f3e334e32cc12b600f9a446e9353e7fd108dc100130c1b79e2df26596cfd",
+        "policy": "replace-generated"
+      },
+      {
+        "path": "package/dslens/dist/typescript/plugin/view.d.ts",
+        "size": 938,
+        "sha256": "9f13fceb080b0491aaa1a97ca0dad3d4433607456acc31292764b6e158f26a8a",
+        "policy": "replace-generated"
+      },
+      {
+        "path": "package/dslens/dist/typescript/plugin/view.d.ts.map",
+        "size": 884,
+        "sha256": "a9089053b3b449b09287990e81cb766ca109e0f322f20958ac9cd4e6c4accb20",
+        "policy": "replace-generated"
+      },
+      {
+        "path": "package/dslens/dist/typescript/plugin/view.js",
+        "size": 5923,
+        "sha256": "a811798d66d9fb42aa4a57035cb593b27a26cce898762c73aecf184282585db9",
+        "policy": "replace-generated"
+      },
+      {
+        "path": "package/dslens/dist/typescript/plugin/view.js.map",
+        "size": 5766,
+        "sha256": "a813ab65e2ea7a0f23f8609cdcf3273b6557f571a6943017d03c5b9e8b3e2cc7",
+        "policy": "replace-generated"
+      },
+      {
+        "path": "package/dslens/dist/typescript/provenance/discovery.d.ts",
+        "size": 856,
+        "sha256": "16450c35de8d7662c2e358eb33e15ca1425aa8861184022feff0f597df0071e3",
+        "policy": "replace-generated"
+      },
+      {
+        "path": "package/dslens/dist/typescript/provenance/discovery.d.ts.map",
+        "size": 746,
+        "sha256": "d50bb410297a3061c81835def99ad3ee9a565a73a6bf79e195dbf0d27f9b3aeb",
+        "policy": "replace-generated"
+      },
+      {
+        "path": "package/dslens/dist/typescript/provenance/discovery.js",
+        "size": 7883,
+        "sha256": "417e96e19b61bc7fd85041e31e5d267e341235c2fd5b5c84f32b55fdeda6ed8b",
+        "policy": "replace-generated"
+      },
+      {
+        "path": "package/dslens/dist/typescript/provenance/discovery.js.map",
+        "size": 7450,
+        "sha256": "579ba374b2f7d74208a2a2e48d13fbc09b54786a6d275689c9b0499ff6a8b0f0",
+        "policy": "replace-generated"
+      },
+      {
+        "path": "package/dslens/dist/typescript/server.d.ts",
+        "size": 154,
+        "sha256": "aab431b8a4be5b70cd72a2e9644e52763f5a5f15baeb1771693037cb53363e25",
+        "policy": "replace-generated"
+      },
+      {
+        "path": "package/dslens/dist/typescript/server.d.ts.map",
+        "size": 150,
+        "sha256": "c70b0a775d945796ea911f9b5f3ab9ae811341027f0ec882491d5590004434e1",
+        "policy": "replace-generated"
+      },
+      {
+        "path": "package/dslens/dist/typescript/server.js",
+        "size": 379,
+        "sha256": "937d7e8abb4700734b9112bc1a97d5e5f3b10164fa35fac085e742db2df2eccb",
+        "policy": "replace-generated"
+      },
+      {
+        "path": "package/dslens/dist/typescript/server.js.map",
+        "size": 162,
+        "sha256": "6a171022d29b7aee925068a36c9bc342fc1c587223b02dd2e484f34f37206d7c",
+        "policy": "replace-generated"
+      },
+      {
+        "path": "package/dslens/dist/typescript/worker.d.ts",
+        "size": 425,
+        "sha256": "0bf42edd1a49f559b89cb01f1c9ccea47bc2444ef24b290092736fe5b6526f40",
+        "policy": "replace-generated"
+      },
+      {
+        "path": "package/dslens/dist/typescript/worker.d.ts.map",
+        "size": 430,
+        "sha256": "ec7416ede52ea757c06cc67275376e881fce27f5d500ea1a205f337726393372",
+        "policy": "replace-generated"
+      },
+      {
+        "path": "package/dslens/dist/typescript/worker.js",
+        "size": 555,
+        "sha256": "aeea98db0dfcc75970e5a492a4ab6224c9dae20e3268e8bf511b0eedf59c6850",
+        "policy": "replace-generated"
+      },
+      {
+        "path": "package/dslens/dist/typescript/worker.js.map",
+        "size": 365,
+        "sha256": "c759e455020aacd4c65f56f14481309012cc08835d7c38139cc83ea89013db63",
+        "policy": "replace-generated"
+      },
+      {
+        "path": "package/dslens/docs/i18n/en-US/README.md",
+        "size": 32073,
+        "sha256": "f54605ad842982d8557e06659a2d8918703346d0f0ebd4759f030afde1cc2cf1",
+        "policy": "replace-generated"
+      },
+      {
+        "path": "package/dslens/docs/i18n/es/README.md",
+        "size": 34877,
+        "sha256": "18f551bf1a992c40bbabed1078d478ec811da8fc940ad2c4e0e651df0e1de03f",
+        "policy": "replace-generated"
+      },
+      {
+        "path": "package/dslens/package.json",
+        "size": 5039,
+        "sha256": "0e9c74717b7d128282eaae65e8b975bb29f1c98e4e9b59fa2bdf930d6f2fab4a",
+        "policy": "replace-generated"
+      },
+      {
+        "path": "package/dslens/src/all-in-one.ts",
+        "size": 486,
+        "sha256": "01c482cd4df07cd8ac6aac092b551aa2dbedc0d44fb2d3437586ae41cb00530f",
+        "policy": "replace-generated"
+      },
+      {
+        "path": "package/dslens/src/browser.ts",
+        "size": 6435,
+        "sha256": "19e454c7a671977d2c819c42df582e3663589a06c103a07f156d9e8325642b81",
+        "policy": "replace-generated"
+      },
+      {
+        "path": "package/dslens/src/browser/components/detect.ts",
+        "size": 302,
+        "sha256": "bc90aa7ca0265a7e8ff0cd40b7cf075cd5a2c9d09e9e0443e0def6674fa12156",
+        "policy": "replace-generated"
+      },
+      {
+        "path": "package/dslens/src/browser/components/resolve-data.ts",
+        "size": 290,
+        "sha256": "3b786a788497d68a7b54443d2915dddfff202509012b39d5ad1e3ade4d8c167b",
+        "policy": "replace-generated"
+      },
+      {
+        "path": "package/dslens/src/browser/components/resolve-source.ts",
+        "size": 351,
+        "sha256": "b19c18722f31ae580ada01fa6c8031ba78bbb0db667f76420d5bf314895ebc81",
+        "policy": "replace-generated"
+      },
+      {
+        "path": "package/dslens/src/components/detect.ts",
+        "size": 299,
+        "sha256": "b11b6329f3f761c78fddf60a492c3380710a65fa4f34c20dac2a224791cc71d2",
+        "policy": "replace-generated"
+      },
+      {
+        "path": "package/dslens/src/components/resolve-data.ts",
+        "size": 287,
+        "sha256": "b245985f1a88fbe33e5e832ceaddba2eba0e4a666d2a0d7a8d77741e007d58d0",
+        "policy": "replace-generated"
+      },
+      {
+        "path": "package/dslens/src/components/resolve-source.ts",
+        "size": 345,
+        "sha256": "8ba0cd98e6520aceab57d3fadde52bba38acbd67951f927ed7275214051cdc6f",
+        "policy": "replace-generated"
+      },
+      {
+        "path": "package/dslens/src/core.ts",
+        "size": 30301,
+        "sha256": "fd0fcb121f6cd47fd67cab5e49acbb3ca1181431b44b721bb3346f940c301273",
+        "policy": "replace-generated"
+      },
+      {
+        "path": "package/dslens/src/index.ts",
+        "size": 461,
+        "sha256": "fd636b5350f91a0e56730f144d3cdce295bf610dc84c2eda0ec9050d11303c28",
+        "policy": "replace-generated"
+      },
+      {
+        "path": "package/dslens/src/plugin.ts",
+        "size": 655,
+        "sha256": "911075b3bc19b4e7cdaed674cea0a7e600ba5541f4edb590c38ffc543ef0a525",
+        "policy": "replace-generated"
+      },
+      {
+        "path": "package/dslens/src/plugin/controller.ts",
+        "size": 9395,
+        "sha256": "e87faabc436f5c3b06ab118f019ccb098796338470f48a55e1a837eb52c96c64",
+        "policy": "replace-generated"
+      },
+      {
+        "path": "package/dslens/src/plugin/dslens-plugin.css",
+        "size": 1744,
+        "sha256": "4a5a829e09b313df1ba572f872512d8b49609f1da940cbf3e1298bd037676c1d",
+        "policy": "replace-generated"
+      },
+      {
+        "path": "package/dslens/src/plugin/dslens-plugin.css.d.ts",
+        "size": 159,
+        "sha256": "fef44ec964b1a429bd8ffbdca0c3b911e6c824c6daf39bf603f70ac745848d0f",
+        "policy": "replace-generated"
+      },
+      {
+        "path": "package/dslens/src/plugin/global.ts",
+        "size": 2809,
+        "sha256": "529c70223b225f8751acc995de985711040e585d70f4cfad968c0dbf69958e05",
+        "policy": "replace-generated"
+      },
+      {
+        "path": "package/dslens/src/plugin/host.ts",
+        "size": 5926,
+        "sha256": "3882df323e25cdcfeae436eafb3b17c87c5a3c6de20e7eece84129d8a966af44",
+        "policy": "replace-generated"
+      },
+      {
+        "path": "package/dslens/src/plugin/lifecycle.ts",
+        "size": 10604,
+        "sha256": "8da8bcd85ef9938b89c67bd309e166ce8ad9b99ae13fec248101bd5f9a80914a",
+        "policy": "replace-generated"
+      },
+      {
+        "path": "package/dslens/src/plugin/pipeline.ts",
+        "size": 5058,
+        "sha256": "8145905af57d484046a2393d0394dc3dbfb7c7a733e662fd88adf2615b5d7f25",
+        "policy": "replace-generated"
+      },
+      {
+        "path": "package/dslens/src/plugin/public.ts",
+        "size": 2178,
+        "sha256": "bd9aa643b3bca94e8a2c562bf3e492414e73bcd86dd6195de46e48b8f75ec36d",
+        "policy": "replace-generated"
+      },
+      {
+        "path": "package/dslens/src/plugin/styles.ts",
+        "size": 871,
+        "sha256": "a7e880fd309abb457c5609452f5b6bf01b4ba6cdd67de4e72e16b082a39301bb",
+        "policy": "replace-generated"
+      },
+      {
+        "path": "package/dslens/src/plugin/view.ts",
+        "size": 5952,
+        "sha256": "fb79c60b2ce959f51a73b1f54ea463e117478e07f5ec701eaa4f37864aaffe63",
+        "policy": "replace-generated"
+      },
+      {
+        "path": "package/dslens/src/provenance/discovery.ts",
+        "size": 8248,
+        "sha256": "4361238e78d7027b109c2c28025575b4cd5eff1a13ca26834bcee2319cf1f40b",
+        "policy": "replace-generated"
+      },
+      {
+        "path": "package/dslens/src/server.ts",
+        "size": 346,
+        "sha256": "9d1268a5ecfccb33bd753bcb6fe150914d5164a41079857d4324fb083465a4d3",
+        "policy": "replace-generated"
+      },
+      {
+        "path": "package/dslens/src/worker.ts",
+        "size": 739,
+        "sha256": "62d7857334cff9affef4df4bab8ab2e58205633d109a3e670441bc574a90ee34",
+        "policy": "replace-generated"
+      },
+      {
+        "path": "site/dist/assets/browser.min.js.map",
+        "size": 60824,
+        "sha256": "2eb95304239812fbd62fef9d9835058a4f291795270b5ca3f12d0cb1bab82296",
+        "policy": "replace-generated"
+      },
+      {
+        "path": "site/dist/assets/ci.js",
+        "size": 7886,
+        "sha256": "263cf8a8c70b047e3a0addb580c42d21afd409338494a079f8e36cd2b3ac19ec",
+        "policy": "replace-generated"
+      },
+      {
+        "path": "site/dist/assets/demo-core.js",
+        "size": 1683,
+        "sha256": "26f60b63aa1761236fc8c784a2ae850c57517a8aec34fd3ade3d9db9691e5e26",
+        "policy": "replace-generated"
+      },
+      {
+        "path": "site/dist/assets/dslens.browser.min.js",
+        "size": 12262,
+        "sha256": "4eecf70b0c0fa6e7a7a2c077545eb519f0878ac1a504ab8f9c8b65d851a0db9b",
+        "policy": "replace-generated"
+      },
+      {
+        "path": "site/dist/assets/home.js",
+        "size": 1276,
+        "sha256": "481bf6cb52dcb6bf11f7f17de3cf3204ecf1da93d2cbe54ea75d8b6c744fad52",
+        "policy": "replace-generated"
+      },
+      {
+        "path": "site/dist/assets/plugin/dslens-plugin.browser.min.js",
+        "size": 16885,
+        "sha256": "3e54558354a415d75a9cc4ec46a480c9e16c179043027b3cf128c83905d2b208",
+        "policy": "replace-generated"
+      },
+      {
+        "path": "site/dist/assets/plugin/dslens-plugin.browser.min.js.map",
+        "size": 67932,
+        "sha256": "b12cb417be4bd6839003ebb3b9e08553bc76b3c3016bef96a541f5d95690ec4b",
+        "policy": "replace-generated"
+      },
+      {
+        "path": "site/dist/assets/plugin/dslens-plugin.css",
+        "size": 1744,
+        "sha256": "4a5a829e09b313df1ba572f872512d8b49609f1da940cbf3e1298bd037676c1d",
+        "policy": "replace-generated"
+      },
+      {
+        "path": "site/dist/assets/plugin/dslens.browser.min.js",
+        "size": 13364,
+        "sha256": "bf35c88c4ff55835eb87ff21af00aea7b8ff3233d97545f45d76708a0c31b2a9",
+        "policy": "replace-generated"
+      },
+      {
+        "path": "site/dist/assets/plugin/dslens.browser.min.js.map",
+        "size": 64877,
+        "sha256": "e2234af58f4fe804680a0cd7897f3a7aedd3462dfeed5e42fe53b153e72856f9",
+        "policy": "replace-generated"
+      },
+      {
+        "path": "site/dist/assets/portal.css",
+        "size": 3276,
+        "sha256": "b9a1ca7ea5bd7338c71e924e8c0141817bc4c659bb3274b92781d5e1ab515ef4",
+        "policy": "replace-generated"
+      },
+      {
+        "path": "site/dist/assets/query.css",
+        "size": 2204,
+        "sha256": "498c7039022f3bd5254e2d07c37eba4f627c928c8083dfd6c4d196a11183070d",
+        "policy": "replace-generated"
+      },
+      {
+        "path": "site/dist/assets/query.js",
+        "size": 2102,
+        "sha256": "d82559587c77985d62ab36f6f6d32783c4f8af23b58d68e83aaf167ff6130c36",
+        "policy": "replace-generated"
+      },
+      {
+        "path": "site/dist/assets/signal.svg",
+        "size": 968,
+        "sha256": "fbc9b14b70123bc4645ff303b541b9889c6a920d1ceddcee50871d61abaa96c7",
+        "policy": "replace-generated"
+      },
+      {
+        "path": "site/dist/assets/site.css",
+        "size": 2332,
+        "sha256": "8030ec825606f75212f3752748c8f0d4432449a4da8d175a923f1bd9245dd57d",
+        "policy": "replace-generated"
+      },
+      {
+        "path": "site/dist/assets/site.js",
+        "size": 788,
+        "sha256": "773d1d97ebfcf1069f41d50ea5f6e87210b13dd440fa4cece16ce49da14cd0eb",
+        "policy": "replace-generated"
+      },
+      {
+        "path": "site/dist/assets/suite.css",
+        "size": 2343,
+        "sha256": "876a84c29781adc2e20fb58336961c7a7626830681af52616afbb7d78c20463f",
+        "policy": "replace-generated"
+      },
+      {
+        "path": "site/dist/assets/suite.js",
+        "size": 4556,
+        "sha256": "ab29f180d25dff3e073b819a15c7990f1f9da0e30ad92cea833927dd09366edd",
+        "policy": "replace-generated"
+      },
+      {
+        "path": "site/dist/ci.html",
+        "size": 4539,
+        "sha256": "561c3a6359b62ba28c27959116c2f4987ec998b6d33974547c15b8e74373c7f9",
+        "policy": "replace-generated"
+      },
+      {
+        "path": "site/dist/demos/github.html",
+        "size": 2320,
+        "sha256": "8ddbc836704d69fa2dd9f4735c5b367211ee474361be8f725ba1a8ff2fca5f1a",
+        "policy": "replace-generated"
+      },
+      {
+        "path": "site/dist/demos/head.html",
+        "size": 2192,
+        "sha256": "ee07f7d620ee1e6b1ea6be3eb5368fdb7941f9dfa4fb25eefa8112d48c243854",
+        "policy": "replace-generated"
+      },
+      {
+        "path": "site/dist/demos/json.html",
+        "size": 2430,
+        "sha256": "5c57c03346ac53593f71170d62cc137464d7597ff5563abeb06381daa1e7569f",
+        "policy": "replace-generated"
+      },
+      {
+        "path": "site/dist/demos/pipeline.html",
+        "size": 2623,
+        "sha256": "b303f763234c0c5afcd285111f97155a6533b09784d5c80657c0bd8fba1fcb01",
+        "policy": "replace-generated"
+      },
+      {
+        "path": "site/dist/demos/xml.html",
+        "size": 2204,
+        "sha256": "6ed88c06111092c14f9dd6a3e892d4d863a63ae90933ab4a11924439d44f84ed",
+        "policy": "replace-generated"
+      },
+      {
+        "path": "site/dist/docs/history.json",
+        "size": 523,
+        "sha256": "d05b555811c8f10f8b86a12235310c8c32961d58959c54a10de1374f7217f892",
+        "policy": "replace-generated"
+      },
+      {
+        "path": "site/dist/docs/index.html",
+        "size": 44387,
+        "sha256": "8cce9f192f51f0fed1b91dc217ef3421e274fd8a885f1e8363ad76c43c5330e7",
+        "policy": "replace-generated"
+      },
+      {
+        "path": "site/dist/docs/states/a4c969304ac7b84e9280e4cd91c5524a8c22a1753dc6563341a079369782bee8/RCF.md.html",
+        "size": 37100,
+        "sha256": "6326b8bfe27ce22862054ee357e4fdc7e9663adc7a180282bd26bab9eac8ff29",
+        "policy": "replace-generated"
+      },
+      {
+        "path": "site/dist/docs/states/a4c969304ac7b84e9280e4cd91c5524a8c22a1753dc6563341a079369782bee8/README.md.html",
+        "size": 42526,
+        "sha256": "6fb65f92279a4e86df419f44d55ddaa75554b1a449befd1bb1da7f7d92d1cec4",
+        "policy": "replace-generated"
+      },
+      {
+        "path": "site/dist/docs/states/a4c969304ac7b84e9280e4cd91c5524a8c22a1753dc6563341a079369782bee8/docs/components/detect.md.html",
+        "size": 3392,
+        "sha256": "08efdb430d9fb6537116a9b333148f82387b76970023572186821e680d618001",
+        "policy": "replace-generated"
+      },
+      {
+        "path": "site/dist/docs/states/a4c969304ac7b84e9280e4cd91c5524a8c22a1753dc6563341a079369782bee8/docs/components/resolve-data.md.html",
+        "size": 14786,
+        "sha256": "0bb42718d4eea774b94b9ddc2f145746ccd7d0a69facda8978a9f9f5501a7a56",
+        "policy": "replace-generated"
+      },
+      {
+        "path": "site/dist/docs/states/a4c969304ac7b84e9280e4cd91c5524a8c22a1753dc6563341a079369782bee8/docs/components/resolve-source.md.html",
+        "size": 4540,
+        "sha256": "4aeead1b4df02174635d2fbc381fa72b2041fbee072f8bc624ad9b52be457154",
+        "policy": "replace-generated"
+      },
+      {
+        "path": "site/dist/docs/states/a4c969304ac7b84e9280e4cd91c5524a8c22a1753dc6563341a079369782bee8/docs/i18n/en-US/RCF.md.html",
+        "size": 35341,
+        "sha256": "8e7efe090ebf9eef5216c97ebdb3e7f57e52d3deb1c2d04029cd39014d561e77",
+        "policy": "replace-generated"
+      },
+      {
+        "path": "site/dist/docs/states/a4c969304ac7b84e9280e4cd91c5524a8c22a1753dc6563341a079369782bee8/docs/i18n/en-US/README.md.html",
+        "size": 41444,
+        "sha256": "2e1802baf1487400c119675f3413c08f29bc0fd12ac6a2de81fce612a8cb45b4",
+        "policy": "replace-generated"
+      },
+      {
+        "path": "site/dist/docs/states/a4c969304ac7b84e9280e4cd91c5524a8c22a1753dc6563341a079369782bee8/docs/i18n/en-US/rcf/browser-plugin.md.html",
+        "size": 30206,
+        "sha256": "d8575ccee2522ec8488726d55e6187c995e19a884085d063bf419b2911616788",
+        "policy": "replace-generated"
+      },
+      {
+        "path": "site/dist/docs/states/a4c969304ac7b84e9280e4cd91c5524a8c22a1753dc6563341a079369782bee8/docs/i18n/en-US/rcf/distribution.md.html",
+        "size": 11728,
+        "sha256": "435191ed74d6bfc8a9f8bec5d48364536b78a8ba06f6bd763783031f0661b680",
+        "policy": "replace-generated"
+      },
+      {
+        "path": "site/dist/docs/states/a4c969304ac7b84e9280e4cd91c5524a8c22a1753dc6563341a079369782bee8/docs/i18n/en-US/rcf/head.md.html",
+        "size": 7170,
+        "sha256": "5228f7971a02a36fd27c54e875974a4059f93be5485c006c2f3c77d11d002a73",
+        "policy": "replace-generated"
+      },
+      {
+        "path": "site/dist/docs/states/a4c969304ac7b84e9280e4cd91c5524a8c22a1753dc6563341a079369782bee8/docs/i18n/en-US/rcf/powershell.md.html",
+        "size": 7683,
+        "sha256": "d1dce41ce87db7da696b34496746b2e901dcb49361e0b9ebf0af8bd937d535be",
+        "policy": "replace-generated"
+      },
+      {
+        "path": "site/dist/docs/states/a4c969304ac7b84e9280e4cd91c5524a8c22a1753dc6563341a079369782bee8/docs/i18n/en-US/rcf/python.md.html",
+        "size": 6136,
+        "sha256": "fa38bafefa8c22ac3c05eea7264ea5a24527c6010430dd70781fec3966c22e5d",
+        "policy": "replace-generated"
+      },
+      {
+        "path": "site/dist/docs/states/a4c969304ac7b84e9280e4cd91c5524a8c22a1753dc6563341a079369782bee8/docs/i18n/en-US/rcf/rust.md.html",
+        "size": 8025,
+        "sha256": "ef4858094daf8dae8b5d7a783fe94263d1f61c90fb5821707d5a3047ca571194",
+        "policy": "replace-generated"
+      },
+      {
+        "path": "site/dist/docs/states/a4c969304ac7b84e9280e4cd91c5524a8c22a1753dc6563341a079369782bee8/docs/i18n/en-US/rcf/seletores-textuais.md.html",
+        "size": 8268,
+        "sha256": "4727c02b3641f838d64190fcd0c5b396c490c4c8ebd3b1fcb3fc8011d7876f53",
+        "policy": "replace-generated"
+      },
+      {
+        "path": "site/dist/docs/states/a4c969304ac7b84e9280e4cd91c5524a8c22a1753dc6563341a079369782bee8/docs/i18n/en-US/rcf/typescript-javascript.md.html",
+        "size": 13662,
+        "sha256": "092195bd7d9785a06bc9258f97c2247dd78e0bc34f39d499933f8f2bb965d343",
+        "policy": "replace-generated"
+      },
+      {
+        "path": "site/dist/docs/states/a4c969304ac7b84e9280e4cd91c5524a8c22a1753dc6563341a079369782bee8/docs/i18n/en-US/rcf/validacao-portal.md.html",
+        "size": 7762,
+        "sha256": "3b735eccaa9e99094ab7bf772eaf02c344e62d8723a5d7a1193e91d19932bd56",
+        "policy": "replace-generated"
+      },
+      {
+        "path": "site/dist/docs/states/a4c969304ac7b84e9280e4cd91c5524a8c22a1753dc6563341a079369782bee8/docs/i18n/es/RCF.md.html",
+        "size": 38486,
+        "sha256": "49352761519215593783ee33bdc86f0a01faa4de3cc33a7eea52c6897ce6c719",
+        "policy": "replace-generated"
+      },
+      {
+        "path": "site/dist/docs/states/a4c969304ac7b84e9280e4cd91c5524a8c22a1753dc6563341a079369782bee8/docs/i18n/es/README.md.html",
+        "size": 44292,
+        "sha256": "60fc863902b8cc6a9fa1389f6d635ea05322f55d0c50756993f5a7e2fc922fb9",
+        "policy": "replace-generated"
+      },
+      {
+        "path": "site/dist/docs/states/a4c969304ac7b84e9280e4cd91c5524a8c22a1753dc6563341a079369782bee8/docs/i18n/es/rcf/browser-plugin.md.html",
+        "size": 32660,
+        "sha256": "ccd177100ab1d10b70f2b38479b14e2beebf5055f1e96e628eff0cfb2f473e34",
+        "policy": "replace-generated"
+      },
+      {
+        "path": "site/dist/docs/states/a4c969304ac7b84e9280e4cd91c5524a8c22a1753dc6563341a079369782bee8/docs/i18n/es/rcf/distribution.md.html",
+        "size": 12717,
+        "sha256": "4ee774f3bc97814d8b99b1de1869cc0b1211eadc780b5e23496f8f2287c6f50a",
+        "policy": "replace-generated"
+      },
+      {
+        "path": "site/dist/docs/states/a4c969304ac7b84e9280e4cd91c5524a8c22a1753dc6563341a079369782bee8/docs/i18n/es/rcf/head.md.html",
+        "size": 7478,
+        "sha256": "0d7a3d3afd718aa556d2f7cb05890fa91db2a69c4441a2f21e1d2b6613a6c134",
+        "policy": "replace-generated"
+      },
+      {
+        "path": "site/dist/docs/states/a4c969304ac7b84e9280e4cd91c5524a8c22a1753dc6563341a079369782bee8/docs/i18n/es/rcf/powershell.md.html",
+        "size": 8067,
+        "sha256": "e4860409891d6b6fa2df3ad4725c617e3203de96c9149acc1e4f1d6838b2541d",
+        "policy": "replace-generated"
+      },
+      {
+        "path": "site/dist/docs/states/a4c969304ac7b84e9280e4cd91c5524a8c22a1753dc6563341a079369782bee8/docs/i18n/es/rcf/python.md.html",
+        "size": 6426,
+        "sha256": "8932fdb016c53aadb5387dc53612e6f348d01d2e0a0fc7b7fc33434560f89aa5",
+        "policy": "replace-generated"
+      },
+      {
+        "path": "site/dist/docs/states/a4c969304ac7b84e9280e4cd91c5524a8c22a1753dc6563341a079369782bee8/docs/i18n/es/rcf/rust.md.html",
+        "size": 8483,
+        "sha256": "ff821a5ae4a1f396638077114e6954f2d518a672a2ac602ce2bb3ae577330639",
+        "policy": "replace-generated"
+      },
+      {
+        "path": "site/dist/docs/states/a4c969304ac7b84e9280e4cd91c5524a8c22a1753dc6563341a079369782bee8/docs/i18n/es/rcf/seletores-textuais.md.html",
+        "size": 8943,
+        "sha256": "8e9a928bf9d25e04e7445f6b2a7c70d0f17a100c2c3e0cc00f2cbc57fe8fe086",
+        "policy": "replace-generated"
+      },
+      {
+        "path": "site/dist/docs/states/a4c969304ac7b84e9280e4cd91c5524a8c22a1753dc6563341a079369782bee8/docs/i18n/es/rcf/typescript-javascript.md.html",
+        "size": 14671,
+        "sha256": "f04eecc4c1d02a5c67bf760dad102eaed3dbe7c27ab7eb5acc5aceccb69951aa",
+        "policy": "replace-generated"
+      },
+      {
+        "path": "site/dist/docs/states/a4c969304ac7b84e9280e4cd91c5524a8c22a1753dc6563341a079369782bee8/docs/i18n/es/rcf/validacao-portal.md.html",
+        "size": 8372,
+        "sha256": "8ea016b2b4e0b15cf9ab31c748eb4cf6c87b751d2c16040e74b7137468cbc37c",
+        "policy": "replace-generated"
+      },
+      {
+        "path": "site/dist/docs/states/a4c969304ac7b84e9280e4cd91c5524a8c22a1753dc6563341a079369782bee8/docs/rcf/browser-plugin.md.html",
+        "size": 31350,
+        "sha256": "38f46c53f535a8a303080f84263857b8b969d7f5f581a5abd524d0f77e1a0bcf",
+        "policy": "replace-generated"
+      },
+      {
+        "path": "site/dist/docs/states/a4c969304ac7b84e9280e4cd91c5524a8c22a1753dc6563341a079369782bee8/docs/rcf/distribution.md.html",
+        "size": 12131,
+        "sha256": "8f3da9f4fefe662705908367ffd73679b0366e7797d02fe39a9b01ce7d3ccc76",
+        "policy": "replace-generated"
+      },
+      {
+        "path": "site/dist/docs/states/a4c969304ac7b84e9280e4cd91c5524a8c22a1753dc6563341a079369782bee8/docs/rcf/head.md.html",
+        "size": 7256,
+        "sha256": "33c27e11fa7b70fe88e0d3ee8b11b90d78a49033156459db405e597bcb1154e0",
+        "policy": "replace-generated"
+      },
+      {
+        "path": "site/dist/docs/states/a4c969304ac7b84e9280e4cd91c5524a8c22a1753dc6563341a079369782bee8/docs/rcf/powershell.md.html",
+        "size": 7862,
+        "sha256": "ac534a6c180b1d47252ab39282211f458500956a558b40f7c1a060c97af072b1",
+        "policy": "replace-generated"
+      },
+      {
+        "path": "site/dist/docs/states/a4c969304ac7b84e9280e4cd91c5524a8c22a1753dc6563341a079369782bee8/docs/rcf/python.md.html",
+        "size": 6191,
+        "sha256": "5b6eb8be9d1a5af06529dd3316ed26c0e206c05dc139dcf1cc6830d7e984fd3e",
+        "policy": "replace-generated"
+      },
+      {
+        "path": "site/dist/docs/states/a4c969304ac7b84e9280e4cd91c5524a8c22a1753dc6563341a079369782bee8/docs/rcf/rust.md.html",
+        "size": 8251,
+        "sha256": "cc52c314638bdc822850839f73fca5949164d877829faeb0667217ecfa854494",
+        "policy": "replace-generated"
+      },
+      {
+        "path": "site/dist/docs/states/a4c969304ac7b84e9280e4cd91c5524a8c22a1753dc6563341a079369782bee8/docs/rcf/seletores-textuais.md.html",
+        "size": 8716,
+        "sha256": "eb44747fe19a690adbecb40812e6b25e2083fd7ad96c370cf417287d0bf8f639",
+        "policy": "replace-generated"
+      },
+      {
+        "path": "site/dist/docs/states/a4c969304ac7b84e9280e4cd91c5524a8c22a1753dc6563341a079369782bee8/docs/rcf/typescript-javascript.md.html",
+        "size": 13984,
+        "sha256": "834927461c1a6e129375b1203fa8f55cbd406b7d13332b0038747d1aae6bba9b",
+        "policy": "replace-generated"
+      },
+      {
+        "path": "site/dist/docs/states/a4c969304ac7b84e9280e4cd91c5524a8c22a1753dc6563341a079369782bee8/docs/rcf/validacao-portal.md.html",
+        "size": 8088,
+        "sha256": "aead9de53b5b4de3f838e2dad4bbb9a7d3af384970ded6bea3ffe244ccc12447",
+        "policy": "replace-generated"
+      },
+      {
+        "path": "site/dist/docs/states/a4c969304ac7b84e9280e4cd91c5524a8c22a1753dc6563341a079369782bee8/docs/rust.md.html",
+        "size": 20571,
+        "sha256": "85d92de0a82c328018db62baa81d91f0e48c93264e0b9eef81a76da2627431a5",
+        "policy": "replace-generated"
+      },
+      {
+        "path": "site/dist/docs/states/a4c969304ac7b84e9280e4cd91c5524a8c22a1753dc6563341a079369782bee8/src/ts/browser.ts.md.html",
+        "size": 2468,
+        "sha256": "d67e339491f9166ff39792934c8def7c94ebf7841a75337f190db46017a3fd6b",
+        "policy": "replace-generated"
+      },
+      {
+        "path": "site/dist/fixtures/catalog.xml",
+        "size": 62,
+        "sha256": "cb9afd4b26d7582bef1debb3e94d00dfc3a5e9cdfdd6edce255fcc0d7e729dcb",
+        "policy": "replace-generated"
+      },
+      {
+        "path": "site/dist/fixtures/users.json",
+        "size": 143,
+        "sha256": "1872463ce3632ae714e630c52960e44c949f5aef511bff98d3e4f7caae1dd616",
+        "policy": "replace-generated"
+      },
+      {
+        "path": "site/dist/fixtures/users.yaml",
+        "size": 73,
+        "sha256": "6c345ce8af5b29d92fb88610bf03c251203613d56e63973b564086a54e382617",
+        "policy": "replace-generated"
+      },
+      {
+        "path": "site/dist/index.html",
+        "size": 4366,
+        "sha256": "2d5a11a7c2297d92cde45b16a4850d67d94ac2db26317c2f8b6333fe704e95c2",
+        "policy": "replace-generated"
+      },
+      {
+        "path": "site/dist/manifests/components/detect.json",
+        "size": 1170,
+        "sha256": "fd26e8e03c85e06eb88d3ea5699c84d7cbb25b75baa2e393f0b619b2773053c4",
+        "policy": "replace-generated"
+      },
+      {
+        "path": "site/dist/manifests/components/index.json",
+        "size": 976,
+        "sha256": "5a744d63852e93c7fd1dfab50edb110e82e0d3f333bb4cb754f5bc29aeb8128b",
+        "policy": "replace-generated"
+      },
+      {
+        "path": "site/dist/manifests/components/resolve-data.json",
+        "size": 1281,
+        "sha256": "669c1bff9a5521bc794aa53bed9c04368e76f2aa25903792dde4f6acd574b219",
+        "policy": "replace-generated"
+      },
+      {
+        "path": "site/dist/manifests/components/resolve-source.json",
+        "size": 1499,
+        "sha256": "1185f9eb3657d20b51b3f6a73e873b5b28cdebd48d9fe0b39c2d41ef94509e9c",
+        "policy": "replace-generated"
+      },
+      {
+        "path": "site/dist/manifests/dslens.json",
+        "size": 78558,
+        "sha256": "97f92bdfb50385a68272b2603e9169fce59dba95dc26878e0b60d8837a48c056",
+        "policy": "replace-generated"
+      },
+      {
+        "path": "site/dist/manifests/plugin.json",
+        "size": 10677,
+        "sha256": "6bac3c1ccb65c156ea7d4f0e26875e5dd4f74663fc4bd1ce03e315ee93f8f0b0",
+        "policy": "replace-generated"
+      },
+      {
+        "path": "site/dist/suite.html",
+        "size": 2125,
+        "sha256": "ef480fda31ebc1664bf38a63629ef718b074b47844f5db9760e58d1244044171",
+        "policy": "replace-generated"
+      }
+    ]
+  }
+}

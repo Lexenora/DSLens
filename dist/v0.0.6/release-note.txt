@@ -1,0 +1,11 @@
+DSLens v0.0.6
+
+Acompanhamento da suíte no painel público (FT-20261214009).
+
+O operador local oferece um link para a tentativa confirmada. Ao consultar o GitHub, o painel compara a revisão com a do recibo antes de exibir resultados. A sessão privada permanece no operador.
+
+Os guias em português, inglês e espanhol explicam como instalar o pacote da release e conferir sua integridade.
+
+Revisão do produto eddc7700c0b88d486005e506d9fd5af3f7ab3d4c
+
+Documentação e demonstrações em https://dslens.jcem.pro/
