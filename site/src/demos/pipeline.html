@@ -26,8 +26,7 @@
     <main>
       <section>
         <h1>Pipeline sem FormulaKit</h1>
-        <p>Compare a consulta ao <a id="source" href="../fixtures/users.json">JSON local</a>
-          com e sem uma transformação. Sem um FormulaKit validado, o plugin preserva o texto original do HTML.</p>
+        <p>Consulte o <a id="source" href="../fixtures/users.json">JSON local</a> com e sem transformação.</p>
         <form>
           <label for="selector">Seletor DSLens</label>
           <input id="selector" required maxlength="512" spellcheck="false"
@@ -37,10 +36,13 @@
           <select id="pipeline" aria-describedby="policy">
             <option>$.externa($.interna(@))</option>
             <option>$.externa(@,@)</option>
+            <option data-fail value="$.externa(@)">$.externa(@) · fail</option>
             <option value="">Sem transformação</option>
           </select>
           <p id="policy">Os nomes são ilustrativos. O símbolo <code>@</code> representa o valor consultado.
             Escolha “Sem transformação” para ver o nome.</p>
+          <label for="fallback">Texto substituto para <code>fail</code></label>
+          <input id="fallback" maxlength="128" placeholder="[error]" disabled />
           <button type="submit" disabled>Executar</button>
           <button type="button" disabled>Cancelar</button>
         </form>

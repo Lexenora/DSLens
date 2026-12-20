@@ -3,9 +3,15 @@ import type * as PluginApi from '../../../package/dslens/dist/typescript/plugin.
 type Plugin = typeof PluginApi;
 const api = (window as Window & { DSLens?: { browserPlugin?: Plugin } }).DSLens?.browserPlugin;
 const find = <T extends Element = Element>(selector: string) => document.querySelector<T>(selector);
-const form = find('form')!;
+const form = find<HTMLFormElement>('form')!;
 const selector = find<HTMLInputElement>('#selector')!;
 const transform = find<HTMLSelectElement>('#pipeline');
+const fallback = find<HTMLInputElement>('#fallback');
+if (transform && fallback) {
+  const update = () => { fallback.disabled = !transform.querySelector('[data-fail]:checked'); };
+  transform.onchange = update;
+  update();
+}
 const source = find<HTMLAnchorElement>('#source')!;
 const request = source.hasAttribute('data-head') ? ';{"method":"HEAD"}' : '';
 const run = find<HTMLButtonElement>('[type="submit"]')!;
@@ -51,9 +57,12 @@ async function execute(plugin: Plugin) {
   host.dataset.dslensExpression = '$' + '{' + JSON.stringify(source.href) + request + '}' + selector.value;
   slot.dataset.dslensResult = '';
   const pipeline = transform?.value;
+  const substitute = fallback && !fallback.disabled;
   if (pipeline) {
-    host.dataset.dslensOptions = JSON.stringify({ pipeline });
-    slot.textContent = 'Nome indisponível';
+    const options = substitute ? { pipeline, formulaKitPolicy: 'fail',
+      formulaKitFallback: fallback.value || undefined } : { pipeline };
+    host.dataset.dslensOptions = JSON.stringify(options);
+    if (!substitute) slot.textContent = 'Nome indisponível';
   }
   host.append(slot);
   showMarkup(host);
@@ -68,7 +77,8 @@ async function execute(plugin: Plugin) {
     if (result.state === 'resolved') {
       report('Consulta concluída.', result.state);
     } else if (result.code === 'DSLENS_PLUGIN_DEPENDENCY_FORMULAKIT_UNAVAILABLE') {
-      report('Sem FormulaKit validado. O plugin manteve o texto original.', result.code);
+      report(substitute ? 'Texto substituto aplicado.' :
+        'Sem FormulaKit validado. O plugin manteve o texto original.', result.code);
     } else {
       clearHost();
       report('Confira o seletor e a fonte.', result.code);
@@ -86,15 +96,15 @@ async function execute(plugin: Plugin) {
   }
 }
 
-form.addEventListener('submit', event => {
+form.onsubmit = event => {
   event.preventDefault();
   if (api) void execute(api);
-});
-cancel.addEventListener('click', () => {
+};
+cancel.onclick = () => {
   clearHost();
   report('Consulta cancelada.');
   selector.focus();
-});
+};
 if (api) {
   run.disabled = false;
   report('Aguardando consulta.');

@@ -135,6 +135,11 @@ export async function assemble(version, build) {
       'O operador local oferece um link para a tentativa confirmada. Ao consultar o GitHub, o painel compara a revisão com a do recibo antes de exibir resultados. A sessão privada permanece no operador.',
       'Os guias em português, inglês e espanhol explicam como instalar o pacote da release e conferir sua integridade.',
     ].join('\n\n'),
+    '0.0.7': [
+      'Texto substituto na demonstração do plugin (FT-20260810-003 e FT-20261214009).',
+      'Na opção fail, deixe o campo vazio para ver [error] ou informe o texto desejado. O plugin exibe a resposta como texto, mesmo quando ela contém marcação HTML. A consulta direta continua disponível sem FormulaKit.',
+      'O montador confere as frentes do manifesto com o módulo oficial antes de encerrar as issues elegíveis da versão publicada.',
+    ].join('\n\n'),
   };
   const notes = ['DSLens v' + version, changes[version], describeFronts(fronts), 'Revisão do produto ' + release.commit,
     'Documentação e demonstrações em https://dslens.jcem.pro/'].filter(Boolean).join('\n\n') + '\n';

@@ -26,24 +26,22 @@
     <main>
       <section>
         <h1>Consultar usuários</h1>
-        <p>O plugin consulta o <a id="source" href="../fixtures/users.json">arquivo local users.json</a>.
-          Edite o seletor e pressione Enter.</p>
+        <p>Consulte <a id="source" href="../fixtures/users.json">users.json</a> com Enter.</p>
         <form>
           <label for="selector">Seletor DSLens</label>
-          <input id="selector" required maxlength="512" spellcheck="false"
-            value=".users[0].name" list="filters" aria-describedby="hint" />
+          <input id="selector" required maxlength="512" spellcheck="false" value=".users[0].name" list="filters" aria-describedby="hint" />
           <datalist id="filters">
             <option value='all(.users[?(literal(@.name,"a"))]->value)' label='Contém a letra a'></option>
             <option value='all(.users[?(!token(@.name,"Ana"))].name)' label='Sem o termo Ana'></option>
           </datalist>
-          <p id="hint">Limpe o campo para escolher um filtro ou use <code>.users[1].name</code>.</p>
+          <p id="hint">Limpe para ver filtros ou use <code>.users[1].name</code>.</p>
           <button type="submit" disabled>Executar</button>
           <button type="button" disabled>Cancelar</button>
         </form>
       </section>
       <section aria-labelledby="result">
         <h2 id="result">Resultado</h2>
-        <p id="status" role="status">Consulta indisponível. Verifique se o JavaScript e o plugin foram carregados.</p>
+        <p id="status" role="status">Verifique se o JavaScript e o plugin estão ativos.</p>
         <pre id="output" aria-live="polite"></pre>
         <details>
           <summary>Diagnóstico e HTML enviado ao plugin</summary>

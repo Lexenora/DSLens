@@ -273,7 +273,25 @@ async function exercise() {
     check(!find('#output [data-dslens-loader]') && !find('#output [aria-busy]') &&
       !find('#output').hasAttribute('aria-busy') && find('[type="button"]').disabled, 'fim do pipeline');
   }
+  const change = field => field.dispatchEvent(new frame.contentWindow.Event('change'));
+  check(find('#fallback').disabled, 'política padrão');
+  choice.value = '$.externa(@)';
+  change(choice);
+  check(!find('#fallback').disabled, 'texto configurável');
+  for (const fallback of ['', '<img src=x> "A" & B']) {
+    find('#fallback').value = fallback;
+    submit();
+    await wait(() => state('Texto substituto aplicado.'), 'política fail');
+    const example = new DOMParser().parseFromString(find('#markup').textContent, 'text/html');
+    const options = JSON.parse(example.querySelector('span').dataset.dslensOptions);
+    check(options.formulaKitPolicy === 'fail' && options.formulaKitFallback === (fallback || undefined) &&
+      !example.querySelector('[data-dslens-result]').textContent, 'resultado inicialmente vazio');
+    check(output() === (fallback || '[error]') && !find('#output img, #markup img') &&
+      !find('#output [aria-busy], #output[aria-busy]'), 'texto seguro fornecido pelo plugin');
+  }
   choice.value = '';
+  change(choice);
+  check(find('#fallback').disabled, 'consulta direta sem política');
   find('#selector').value = '.users[1].name';
   submit();
   await wait(done, 'consulta independente');
@@ -695,7 +713,7 @@ try {
   ], { timeout: 30000, windowsHide: true });
   assert.equal(report, 'HOME_BROWSER_OK');
   assert.equal(requests, 2);
-  assert.equal(reads, 10);
+  assert.equal(reads, 12); // Dez consultas anteriores e duas consultas reais com a política fail.
   assert.deepEqual(heads, [...Array(3).fill('/DSLens/fixtures/users.json'), '/DSLens/demo/offline/fixtures/users.json']);
   assert.equal(localReads, 15);
   assert.equal(xmlReads, 6);
