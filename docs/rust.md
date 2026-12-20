@@ -121,7 +121,16 @@ Cada modo faz um HEAD e um GET em `https://api.github.com`, sem credenciais, red
 
 ## Distribuição e matriz experimental
 
-Na [release v0.0.2](https://github.com/Lexenora/DSLens/releases/tag/v0.0.2), escolha o relatório JSON da sua arquitetura e sistema. Baixe a CLI, a biblioteca e os demais ativos indicados em `artifacts`. Confira cada arquivo contra o tamanho e o SHA-256 do relatório autenticado antes de renomeá-lo conforme o campo `install`. No Linux e no macOS, conceda permissão de execução à CLI após a conferência.
+Escolha a [release do DSLens](https://github.com/Lexenora/DSLens/releases) e o relatório JSON da sua arquitetura e sistema. Use os arquivos da mesma versão. Confira cada arquivo contra o tamanho e o SHA-256 do relatório autenticado antes de renomeá-lo conforme o campo `install`. No Linux e no macOS, conceda permissão de execução à CLI após a conferência.
+
+| Para usar | Entradas em `artifacts` |
+| --- | --- |
+| Linha de comando | `cli` |
+| Python ou Node.js | `bindings` e `library` para a biblioteca ou `cli` para o processo. Baixe ambos os binários para executar os exemplos deste guia |
+| C ou C++ com a biblioteca | `bindings`, `header` e `library`. No Windows com MSVC, inclua também `import` para a ligação |
+| C ou C++ com a CLI | `bindings`, `process` e `cli` |
+
+O ZIP de bindings inclui os cabeçalhos e os exemplos. Preserve a estrutura de pastas ao extrair. Para reproduzir os testes offline do cliente Node, use o mesmo cache npm na instalação inicial e na execução de `rust_distribution.py`.
 
 Em 20 de dezembro de 2026, os 28 arquivos nativos distintos baixados da v0.0.2 coincidiram com os arquivos testados nos seis alvos da [matriz de publicação](https://github.com/Lexenora/DSLens/actions/runs/50595842856). No Windows x64, os downloads também passaram nos exemplos do guia, em 177 execuções da CLI, em 708 chamadas à biblioteca e no cliente Python nos dois modos. Nos outros cinco alvos, os testes de execução ocorreram na CI antes da publicação.
 

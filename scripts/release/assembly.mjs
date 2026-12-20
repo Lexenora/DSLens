@@ -100,6 +100,11 @@ export async function assemble(version, build) {
   const changes = {
     '0.0.2': 'HEAD lógico para consultas DSLens (FT-20261214006).',
     '0.0.3': 'Seleção, correspondência e projeção de resultados (FT-20261214007).',
+    '0.0.4': [
+      'Rust e interoperabilidade (FT-20261214008, #1).',
+      'CLI e biblioteca dinâmica para Windows, Linux GNU e macOS em x86_64 e ARM64. ABI C 1 e clientes para C, C++, Python e Node.js.',
+      'Escolha o relatório JSON do seu sistema e arquitetura. Confira os tamanhos e SHA-256 antes de instalar os arquivos indicados. O guia está em docs/rust.md no ZIP de bindings.',
+    ].join('\n\n'),
   };
   const notes = ['DSLens v' + version, changes[version], 'Revisão do produto ' + release.commit,
     'Documentação e demonstrações em https://dslens.jcem.pro/'].filter(Boolean).join('\n\n') + '\n';
