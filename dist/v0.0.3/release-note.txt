@@ -1,0 +1,7 @@
+DSLens v0.0.3
+
+Seleção, correspondência e projeção de resultados (FT-20261214007).
+
+Revisão do produto 6cb06697fc69700ce5041e6afd02e938b4c462cd
+
+Documentação e demonstrações em https://dslens.jcem.pro/
