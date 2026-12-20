@@ -1,0 +1,11 @@
+DSLens v0.1.1
+
+Correções de seletores em JavaScript, TypeScript, Python e PowerShell (FT-20261220005).
+
+O filtro [@campo="valor"] volta a escolher a primeira correspondência de cada lista. Para obter todas as correspondências, use [?(@.campo="valor")].
+
+O limite de 32 filtros por consulta inclui as duas sintaxes. A suíte confere esse limite, comparações numéricas e recuperação após erros.
+
+Revisão do produto 3833acb5dfb2f352186a8aa346744e7cd204b6a7
+
+Documentação e demonstrações em https://dslens.jcem.pro/
