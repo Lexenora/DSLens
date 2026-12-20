@@ -28,11 +28,26 @@ function verifyLimits({ resolveDslData: select, parseDslExpression: parse }) {
     check([1], '[?(@)]'.repeat(32 + delta), '1', 'filtros');
     const key = 'k'.repeat(512 + delta);
     check({ [key]: 1 }, '.["' + key + '"]', '1', 'literal');
+    // O limite se aplica ao valor decodificado, mesmo com aspas e barras escapadas.
+    const escaped = '"\\'.repeat(256) + 'x'.repeat(delta);
+    check([{ k: escaped }], 'count([?(@.k=' + JSON.stringify(escaped) + ')])', '1', 'literal escapado');
     check(Array.from({ length: 1024 + delta }, (_, i) => i), 'count([*])', '1024', 'resultados');
     const sparse = new Array(10000 + delta);
     sparse[0] = 1;
     check(sparse, 'count([*])', '1', 'extensão da sequência');
   }
+  // Uma visita à raiz, duas às listas e uma por candidato. Só o primeiro corresponde.
+  const groups = [Array.from({ length: 5000 }, () => ({})), Array.from({ length: 4997 }, () => ({}))];
+  groups[0][0].ok = true;
+  const path = 'count([*][?(@.ok)])';
+  const errors = [];
+  const count = () => select(groups, path, (message, level) => errors.push([message, level]));
+  assert.equal(count(), '1', '10 mil visitas distribuídas');
+  groups[1].push({});
+  assert.equal(count(), null, 'o excesso na segunda lista deve descartar o resultado da primeira');
+  groups[1].pop();
+  assert.equal(count(), '1', 'o limite deve ser independente entre consultas');
+  assert.deepEqual(errors, [['INVALID_PATH select ' + (path.length - 1), 'error']]);
   // Os dois mapas têm validações distintas e conservam chaves próprias sem protótipo.
   const request = (options) => parse('${"https://example.test/";' + JSON.stringify(options) + '}.x');
   const { query, headers } = request({
@@ -47,6 +62,27 @@ function verifyLimits({ resolveDslData: select, parseDslExpression: parse }) {
     { headers: { token: false } }, { headers: { token: { env: 'KEY', other: true } } },
     { query: { token: { env: 'KEY' } } }, { query: [] }, { headers: [] },
   ]) assert.equal(request(options), null);
+}
+
+/** Confere a validação antes do transporte e o primeiro pedido válido após uma rejeição. */
+async function verifyFilterPreflight(resolve) {
+  const errors = [];
+  let requests = 0;
+  const fetcher = async () => {
+    requests++;
+    return Response.json([{ tag: 'x' }]);
+  };
+  const query = n => resolve(
+    '${"https://example.test/"}count([@tag="x"]' + '[?(@.tag)]'.repeat(n) + ')',
+    { fetcher }, (message, level) => errors.push([message, level]),
+  );
+  assert.equal(await query(32), null);
+  assert.equal(requests, 0, '33 filtros não devem iniciar o transporte');
+  assert.equal(await query(31), '1');
+  assert.equal(requests, 1, '32 filtros devem iniciar um único pedido');
+  assert.equal(errors.length, 1);
+  assert.match(errors[0][0], /^INVALID_PATH select \d+$/u);
+  assert.equal(errors[0][1], 'error');
 }
 
 /** Compara o ESM otimizado com a API publicada e os resultados independentes dos vetores. */
@@ -66,6 +102,8 @@ export async function verifyBrowserMin(api) {
   }
   verifyLimits(browser);
   verifyLimits(api);
+  await verifyFilterPreflight(browser.resolveParserExpression);
+  await verifyFilterPreflight(api.resolveParserExpression);
   const v1 = await vectors('v1');
   for (const { input, expected } of v1.detection) {
     assert.equal(api.hasParserExpression(input), expected);
