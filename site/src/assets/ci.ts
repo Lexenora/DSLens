@@ -233,7 +233,7 @@ function mount() {
       const link = context.querySelector('a') ?? document.createElement('a');
       link.href = url + '/attempts/' + attempt;
       link.textContent = 'Execução ' + id + ' · tentativa ' + attempt;
-      if (!link.isConnected) context.append(link);
+      if (!link.isConnected) context.replaceChildren(link);
       link.nextSibling?.remove();
       context.append(' · ' + event + '\nCriação ' + date + '\nRevisão ' + sha + '\nConsulta ' + new Date().toISOString());
       info.textContent = (count < rows.length ? 'Tentativa incompleta' : 'Perfis recebidos') +

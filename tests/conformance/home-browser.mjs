@@ -465,6 +465,14 @@ async function exercise() {
   await navigate(pin);
   check(!external().length && find('#run').value === '12345' && find('#attempt').value === '2' &&
     find('#context').textContent.includes(sampleRun.head_sha) && !find('li'), 'link sob demanda');
+  mock();
+  read();
+  await wait(() => message().includes('1 de 10'), 'primeira leitura do link confirmado');
+  const confirmedContext = find('#context').textContent;
+  check(confirmedContext.startsWith('Execução 12345 · tentativa 2') &&
+    confirmedContext.split(sampleRun.head_sha).length === 2, 'substituir a revisão esperada pela confirmada');
+  await navigate('index.html');
+  await navigate(pin);
   const calls = [];
   frame.contentWindow.fetch = async url => {
     calls.push(url);
