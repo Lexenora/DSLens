@@ -117,16 +117,32 @@ function timestamp(value) {
 }
 
 /** O GitHub informa a duração da etapa de integração, não a de cada teste do libtest. */
-export function integrationCases(steps) {
+export function integrationCases(steps, conclusion) {
+  // Após o cancelamento, o Actions pode manter uma etapa aberta e as seguintes pendentes.
+  const interrupted = conclusion === 'cancelled' || conclusion === 'timed_out';
+  let unfinished = false;
   let previous = -1;
   return integrations.map(([name, title]) => {
     const matches = steps.filter(step => step?.name === name);
-    check(matches.length === 1 && matches[0].status === 'completed');
+    check(matches.length === 1);
     const [step] = matches;
     const position = steps.indexOf(step);
-    const result = labels.get(step.conclusion);
-    check(position > previous && result);
+    check(position > previous);
     previous = position;
+    if (interrupted && step.status !== 'completed') {
+      check(step.conclusion === null && step.completed_at === null);
+      if (step.status === 'in_progress') {
+        check(!unfinished);
+        timestamp(step.started_at);
+        unfinished = true;
+        return { title, result: 'INCOMPLETE' };
+      }
+      check(step.status === 'pending' && step.started_at === null);
+      unfinished = true;
+      return { title, result: 'PENDING' };
+    }
+    const result = labels.get(step.conclusion);
+    check(!unfinished && step.status === 'completed' && result);
     if (result === 'SKIP') return { title, result };
     const duration = timestamp(step.completed_at) - timestamp(step.started_at);
     check(duration >= 0 && duration <= 3600000);
@@ -144,7 +160,7 @@ const phaseTitles = new Map([
 /** Isola a execução de depuração. A distribuição repete os marcadores em outra etapa. */
 export function processPhases(stdout, outcome) {
   check(typeof stdout === 'string' && stdout.length <= 262144);
-  check(['PASS', 'FAIL', 'CANCEL', 'TIMEOUT'].includes(outcome));
+  check(['PASS', 'FAIL', 'CANCEL', 'TIMEOUT', 'INCOMPLETE'].includes(outcome));
   const command = '##[group]Run python -I -B tests/conformance/rust_process.py';
   const lines = stdout.split(/\r?\n/u).map(row =>
     /^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d\.\d{7}Z /u.test(row) ? row.slice(29) : '');

@@ -6,7 +6,7 @@ import { join, resolve } from 'node:path';
 import { promisify } from 'node:util';
 import { startOperator } from '../../scripts/test/operator.mjs';
 
-async function exercise(scenario, adapter) {
+async function exercise(scenario, adapter, missing) {
   const failure = adapter ? 'TIMEOUT · Processo em C e C++ · 3 s' : 'FAIL · C e C++ · 3 s';
   const find = selector => document.querySelector(selector);
   const check = (ok, name) => { if (!ok) throw Error(name); };
@@ -72,8 +72,14 @@ async function exercise(scenario, adapter) {
   const partial = 'Comparação do pacote incompleta.';
   check(find('#report').textContent.includes(partial), 'comparação parcial');
   const native = find('#results details:last-child');
-  check(native.querySelector('pre').textContent.includes('PASS · Test local profile · tests::case'), 'cargo');
-  if (scenario === 'interrupted') {
+  if (!missing) check(native.querySelector('pre').textContent.includes('PASS · Test local profile · tests::case'), 'cargo');
+  if (missing) {
+    check(native.querySelector('summary').textContent.includes('registro Cargo indisponível · perfil cancelado'), 'perfil');
+    check(native.textContent.includes('PASS · C e C++ · 5 s'), 'resultado anterior');
+    check(native.textContent.includes('Sem desfecho · Processo em C e C++'), 'operação aberta');
+    check(native.textContent.includes('Sem início confirmado · Distribuição instalada'), 'etapa pendente');
+    check(!/SKIP|FAIL|TIMEOUT|undefined|Operações do adaptador/u.test(native.textContent), 'sem causa presumida');
+  } else if (scenario === 'interrupted') {
     check(native.querySelector('summary').textContent.includes('execução interrompida'), 'interrupção');
     check(native.querySelector('summary').textContent.includes('falha ou interrupção em ' + (adapter ? 'Processo em C e C++' : 'C e C++')), 'falha');
   } else {
@@ -83,11 +89,11 @@ async function exercise(scenario, adapter) {
     check(native.querySelector('pre').textContent.includes((cancelled ? 'CANCEL' : 'TIMEOUT') +
       ' · Test HTTP on loopback'), 'estado Cargo');
   }
-  if (scenario === 'interrupted') {
+  if (scenario === 'interrupted' && !missing) {
     check(native.textContent.includes(failure), 'duração');
     if (adapter) check(native.textContent.includes('Sem desfecho · Execução C++17'), 'sem desfecho');
   } else check(!native.textContent.includes('Operações do adaptador'), 'sem diagnóstico inventado');
-  check(native.querySelector('pre').textContent.includes('SKIP · Distribuição instalada'), 'etapa não executada');
+  if (!missing) check(native.querySelector('pre').textContent.includes('SKIP · Distribuição instalada'), 'etapa não executada');
   find('#refresh').click();
   await wait(() => count === 4 && !find('#refresh').disabled);
   check(find('#results details') && find('#report').textContent.includes('consulta anterior. Consultas restantes · 2'), 'atualização');
@@ -130,7 +136,7 @@ async function exercise(scenario, adapter) {
   check(find('#earlier').childElementCount === 2 && find('#earlier summary').textContent.includes('2 de 3'), 'ordem');
   find('#earlier > details:last-child > summary').click();
   check(previous.closest('#earlier > details').open && previous.textContent.includes('CHILD_EXIT') &&
-    find('#earlier').textContent.includes(failure), 'falhas anteriores');
+    find('#earlier').textContent.includes(missing ? 'Sem desfecho · Processo em C e C++' : failure), 'falhas anteriores');
   check(!document.body.textContent.includes('private'), 'mensagem sanitizada');
   check(document.documentElement.scrollWidth <= document.documentElement.clientWidth, 'histórico estreito');
   find('#refresh').click();
@@ -141,9 +147,10 @@ async function exercise(scenario, adapter) {
 
 const root = resolve('.runtime');
 assert.equal(await realpath(root), root);
-for (const variant of ['interrupted', 'node', 'rust', 'adapter']) {
+for (const variant of ['interrupted', 'node', 'rust', 'adapter', 'missing']) {
+  const missing = variant === 'missing';
   const adapter = variant === 'adapter';
-  const scenario = adapter ? 'interrupted' : variant;
+  const scenario = adapter || missing ? 'interrupted' : variant;
   const profile = await mkdtemp(join(root, 'chrome-operator-'));
   let starts = 0;
   let reads = 0;
@@ -181,7 +188,12 @@ for (const variant of ['interrupted', 'node', 'rust', 'adapter']) {
         execution: 'example', exit: i ? 0 : 1,
         installation: [{ result: 'SKIP' }, { result: 'FAIL' }, { result: 'PASS', version: '1.2.3', files: 183, comparison: 'INCOMPLETE' }][i], stages: [{
         name: 'build', result: i ? 'PASS' : 'FAIL', exit: i ? 0 : 1, duration: 1, cause: i ? 'none' : 'CHILD_EXIT', profile: 'node',
-      }] })).concat(reads === 2 ? [] : [{ name: 'Rust / ubuntu-latest', id: reads === 3 && scenario === 'rust' ? 9000 : 1238, cargo: [
+      }] })).concat(reads === 2 ? [] : missing ? [{
+        name: 'Rust / ubuntu-latest', id: 1238, nativeInterruption: 'CANCEL',
+        integrations: ['CLI e biblioteca', 'Python', 'Node', 'C e C++', 'Processo em C e C++', 'Distribuição instalada']
+          .map((title, i) => i < 4 ? { title, result: 'PASS', duration: 5000 } :
+            { title, result: i === 4 ? 'INCOMPLETE' : 'PENDING' }),
+      }] : [{ name: 'Rust / ubuntu-latest', id: reads === 3 && scenario === 'rust' ? 9000 : 1238, cargo: [
         { result: 'PASS', profile: 'Test local profile', name: 'tests::case' },
         { result: 'PASS', profile: 'Test HTTP on loopback', name: 'tests::case' },
       ], ...(scenario === 'interrupted' ? {} : {
@@ -205,7 +217,7 @@ for (const variant of ['interrupted', 'node', 'rust', 'adapter']) {
       if (req.url === '/check.js') {
         res.writeHead(200, { 'Content-Type': 'text/javascript' }).end(
           "const hold=document.createElement('script');hold.src='/hold.js';document.head.append(hold);" +
-          'const report=await (' + exercise.toString() + ')(' + JSON.stringify(scenario) + ',' + adapter + ').catch(e=>e.message);' +
+          'const report=await (' + exercise.toString() + ')(' + JSON.stringify(scenario) + ',' + adapter + ',' + missing + ').catch(e=>e.message);' +
           'await fetch("/report",{method:"POST",body:report})');
         return;
       }

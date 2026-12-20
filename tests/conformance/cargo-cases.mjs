@@ -237,4 +237,40 @@ for (const [conclusion, body, expected] of [
   assert.deepEqual(response[4].cargo, output);
   assert.ok(!JSON.stringify(response).includes('private'));
 }
+
+const open = { ...consumers[4], status: 'in_progress', conclusion: null, completed_at: null };
+const waiting = { ...consumers[5], status: 'pending', conclusion: null, started_at: null, completed_at: null };
+const unfinished = [...consumers.slice(0, 4), open, waiting];
+for (const [conclusion, result] of [['cancelled', 'CANCEL'], ['timed_out', 'TIMEOUT']]) {
+  for (const hasLog of [false, true]) {
+    const job = { ...all[4], status: 'completed', conclusion, steps: [...steps, ...unfinished] };
+    const response = await readCases({ total_count: 5, jobs: [...jobs, job] }, 19, revision, () => {
+      if (!hasLog) throw Error('private');
+      return log + '\n' + phaseLog(trace.slice(0, 10));
+    });
+    const report = response[4];
+    assert.equal(report.nativeInterruption, result);
+    assert.deepEqual(report.integrations.slice(0, 4), integrationCases(consumers).slice(0, 4));
+    assert.equal(report.integrations[4].result, 'INCOMPLETE');
+    assert.equal(report.integrations[4].duration, undefined);
+    assert.equal(report.integrations[4].phases?.at(-1).result, hasLog ? 'INCOMPLETE' : undefined);
+    assert.deepEqual(report.integrations[5], { title: 'Distribuição instalada', result: 'PENDING' });
+    assert.deepEqual(report.cargo, hasLog ? output : undefined);
+    assert.equal(report.distribution, undefined);
+    assert.ok(!JSON.stringify(report).includes('private'));
+  }
+  for (let i = 0; i < consumers.length; i++) {
+    const sample = consumers.map((step, j) => j < i ? step : { ...(i === j ? open : waiting), name: step.name });
+    const checked = integrationCases(sample, conclusion);
+    assert.equal(checked[i].result, 'INCOMPLETE');
+    assert.ok(checked.slice(i + 1).every(entry => entry.result === 'PENDING'));
+  }
+}
+for (const outcome of [undefined, 'success', 'failure', 'skipped'])
+  assert.throws(() => integrationCases(unfinished, outcome));
+for (const sample of [unfinished.with(5, consumers[5]), unfinished.with(5, { ...open, name: waiting.name }),
+  unfinished.with(5, { ...waiting, started_at: open.started_at }), unfinished.with(4, { ...open, started_at: null }),
+  unfinished.with(4, { ...open, conclusion: 'success' }), unfinished.with(4, { ...open, completed_at: open.started_at }),
+  unfinished.with(4, { ...open, status: 'private' }), unfinished.toReversed(), unfinished.concat(open)])
+  assert.throws(() => integrationCases(sample, 'cancelled'));
 console.log('CARGO_CASES_OK');

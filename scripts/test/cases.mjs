@@ -121,7 +121,9 @@ export async function readCases(page, id, revision, read) {
       const job = jobs.get(name);
       const report = { id: job.id, name };
       try {
-        report.integrations = integrationCases(job.steps);
+        report.integrations = integrationCases(job.steps, job.conclusion);
+        if (job.conclusion === 'cancelled' || job.conclusion === 'timed_out')
+          report.nativeInterruption = outcomes.get(job.conclusion);
       } catch {
         // A ausência de tempos válidos não invalida a saída do libtest.
       }
@@ -133,7 +135,7 @@ export async function readCases(page, id, revision, read) {
         // Manter as etapas verificadas mesmo sem acesso ao registro.
       }
       const adapter = report.integrations?.[4];
-      if (adapter && adapter.result !== 'SKIP') {
+      if (adapter && !['SKIP', 'PENDING'].includes(adapter.result)) {
         try {
           adapter.phases = processPhases(stdout, adapter.result);
         } catch {

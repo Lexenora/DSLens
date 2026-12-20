@@ -33,6 +33,7 @@ type Report = {
     title: string; result: string; duration?: number;
     phases?: { title: string; result: string; duration?: number }[];
   }[];
+  nativeInterruption?: 'CANCEL' | 'TIMEOUT';
   cargoInterruption?: { profile: string; result: 'CANCEL' | 'TIMEOUT' };
   cargo?: { profile: string; name: string; result: 'PASS' | 'FAIL' }[];
   stages?: { name: string; profile: string; result?: string; exit?: number; duration?: number; cause?: string }[];
@@ -123,7 +124,11 @@ cases.addEventListener('click', async () => {
           if (integrations.length !== 6) throw Error('INTEGRATIONS');
           const failed = integrations.filter(step => ['FAIL', 'TIMEOUT', 'CANCEL'].includes(step.result));
           if (failed.length) label += ' · falha ou interrupção em ' + failed.map(step => step.title).join(', ');
-          lines.push('Integrações', ...integrations.map(step => step.result + ' · ' + step.title +
+          if (item.nativeInterruption)
+            label += item.nativeInterruption === 'CANCEL' ? ' · perfil cancelado' : ' · tempo do perfil esgotado';
+          lines.push('Integrações', ...integrations.map(step =>
+            (step.result === 'INCOMPLETE' ? 'Sem desfecho' : step.result === 'PENDING' ? 'Sem início confirmado' : step.result) +
+            ' · ' + step.title +
             (step.duration === undefined ? '' : ' · ' + step.duration / 1000 + ' s')));
           const phases = integrations[4]?.phases;
           if (phases) {
@@ -155,7 +160,7 @@ cases.addEventListener('click', async () => {
         fragment.append(details);
         continue;
       }
-      if (item.distribution || item.cargo || item.cargoInterruption || item.integrations) throw Error('CASES');
+      if (item.nativeInterruption || item.distribution || item.cargo || item.cargoInterruption || item.integrations) throw Error('CASES');
       const installed = item.installation;
       let tests = item.stages ? 'npm test · saída ' + item.exit : 'registro indisponível';
       if (item.interruption) {
