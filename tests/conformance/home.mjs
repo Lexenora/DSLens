@@ -26,7 +26,8 @@ const { target, module } = resolveEcmascriptPolicy(new Date().getUTCFullYear());
 execFileSync(process.execPath, ['node_modules/typescript/bin/tsc', '--target', target, '--module', module,
   '--lib', target + ',DOM', '--moduleResolution', 'Bundler', '--allowJs', '--noEmit', '--strict',
   '--isolatedModules', '--noImplicitOverride', '--noUncheckedIndexedAccess', '--exactOptionalPropertyTypes',
-  '--jsx', 'react', 'site/src/assets/home.ts', 'site/operator/start.ts', 'site/src/assets/ci.ts', 'site/src/assets/suite.ts', 'site/src/assets/query.ts'], { stdio: 'inherit', windowsHide: true });
+  '--jsx', 'react', 'site/src/assets/home.ts', 'site/operator/start.ts', 'site/src/assets/ci.ts', 'site/src/assets/suite.ts',
+  'site/src/assets/query.ts', 'site/src/assets/url.ts'], { stdio: 'inherit', windowsHide: true });
 for (const tag of ['pre', 'textarea', 'script', 'style', 'template']) {
   const literal = '<' + tag + ' class="sample">\n  x = 1;\n</' + tag + '>';
   assert.equal(compactHtml('  ' + literal), literal);
@@ -42,6 +43,15 @@ assert.throws(() => compactHtml('<template><pre></template></pre>'), /SITE_LITER
 const site = 'site/dist/';
 const read = path => readFile(site + path, 'utf8');
 const html = await read('index.html');
+assert.ok(html.includes('href="./demos/url.html"') && html.includes('href="./uso.html"'));
+const guide = await read('uso.html');
+for (const label of ['Com npm', 'Sem npm', 'JavaScript', 'TypeScript', 'PowerShell', 'Python', 'Rust', 'C++', '>C<'])
+  assert.ok(guide.includes(label), label);
+assert.ok(guide.includes('&lt;script') && !guide.includes('<script'));
+const yamlAsset = await read('assets/yaml.js');
+assert.ok(yamlAsset.includes('Copyright Eemeli') && Buffer.byteLength(yamlAsset) < 110000);
+assert.match(await read('assets/browser.js'), /import\("\.\/yaml\.js"\)/u);
+assert.ok((await read('assets/url.js')).includes('./plugin.js'));
 assert.ok(html.includes('href="./suite.html"'));
 assert.ok(html.includes('href="./ci.html"'));
 const releases = 'https://github.com/Lexenora/DSLens/releases';
@@ -177,6 +187,7 @@ for (const offline of [false, true]) {
       ['package/dslens/dist/javascript/plugin.js', 'plugin.js.map'],
     ] : [
       ['assets/dslens.browser.min.js', 'browser.min.js.map'],
+      ['assets/plugin.js', 'plugin.js.map'],
       ['assets/plugin/dslens.browser.min.js', 'dslens.browser.min.js.map'],
       ['assets/plugin/dslens-plugin.browser.min.js', 'dslens-plugin.browser.min.js.map'],
     ];

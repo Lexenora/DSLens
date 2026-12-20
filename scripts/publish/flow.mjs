@@ -69,6 +69,10 @@ async function publishVerify() {
   await publishBuild();
   for (const path of [
     'site/dist/index.html',
+    'site/dist/uso.html',
+    'site/dist/demos/url.html',
+    'site/dist/assets/url.js',
+    'site/dist/assets/yaml.js',
     'site/dist/ci.html',
     'site/dist/assets/ci.js',
     'site/dist/suite.html',

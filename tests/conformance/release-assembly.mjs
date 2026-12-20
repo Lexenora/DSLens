@@ -24,6 +24,13 @@ assert.equal(JSON.parse(edits.get('package-lock.json')).packages[''].version, ne
 assert.ok(edits.get('src/rust/Cargo.toml').includes('version = "' + next + '"'));
 assert.throws(() => projectVersion(version));
 assert.throws(() => projectVersion([major, minor, patch + 2].join('.')));
+const nextMinor = [major, minor + 1, 0].join('.');
+const finalEdits = projectVersion(nextMinor);
+assert.deepEqual([...finalEdits.keys()], [...edits.keys()]);
+assert.equal(JSON.parse(finalEdits.get('package.json')).version, nextMinor);
+assert.ok(finalEdits.get('src/rust/Cargo.toml').includes('version = "' + nextMinor + '"'));
+assert.throws(() => projectVersion([major, minor + 1, 1].join('.')));
+assert.throws(() => projectVersion([major, minor + 2, 0].join('.')));
 assert.throws(() => projectVersion(next, name => name === 'package.json' ?
   JSON.stringify(pkg) : JSON.stringify({ version: next })));
 

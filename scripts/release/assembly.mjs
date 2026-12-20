@@ -140,6 +140,15 @@ export async function assemble(version, build) {
       'Na opção fail, deixe o campo vazio para ver [error] ou informe o texto desejado. O plugin exibe a resposta como texto, mesmo quando ela contém marcação HTML. A consulta direta continua disponível sem FormulaKit.',
       'O montador confere as frentes do manifesto com o módulo oficial antes de encerrar as issues elegíveis da versão publicada.',
     ].join('\n\n'),
+    '0.0.8': [
+      'Consulte uma URL pública na demo do DSLens. Cole a expressão completa ou informe a URL e o seletor. O navegador lê JSON, XML e YAML por GET, respeitando CORS.',
+      'O guia de uso reúne exemplos com e sem npm para JavaScript, TypeScript, PowerShell, Python, Rust e os clientes C e C++.',
+    ].join('\n\n'),
+    '0.1.0': [
+      'DSLens reúne consultas HEAD, seleção e projeção de resultados, plugin de navegador e distribuição Rust para seis plataformas.',
+      'O portal reúne os guias, o histórico de documentação, as demonstrações interativas e o painel de testes. Cada demonstração executa a consulta e mostra o resultado obtido.',
+      'Use o tarball desta release para instalar o pacote. As consultas diretas funcionam sem FormulaKit. Transformações opcionais permanecem indisponíveis sem procedência validada.',
+    ].join('\n\n'),
   };
   const notes = ['DSLens v' + version, changes[version], describeFronts(fronts), 'Revisão do produto ' + release.commit,
     'Documentação e demonstrações em https://dslens.jcem.pro/'].filter(Boolean).join('\n\n') + '\n';

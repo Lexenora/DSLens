@@ -52,7 +52,7 @@ export const DSLENS_DEMO_EXAMPLES = [
     command: '.users[0].name',
     mode: 'documental',
     note:
-      'Este navegador não inclui um parser YAML. Use um objeto já carregado ou um ambiente com parser seguro.',
+      'O núcleo recebe dados já carregados. A demo de URL do site carrega o leitor YAML sob demanda.',
   },
 ];
 

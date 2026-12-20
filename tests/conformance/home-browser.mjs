@@ -9,9 +9,11 @@ import { promisify } from 'node:util';
 
 const files = new Map();
 const types = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript',
-  '.css': 'text/css', '.svg': 'image/svg+xml', '.json': 'application/json', '.xml': 'application/xml' };
+  '.css': 'text/css', '.svg': 'image/svg+xml', '.json': 'application/json', '.xml': 'application/xml', '.yaml': 'application/yaml' };
 for (const file of ['index.html', 'ci.html', 'assets/ci.js', 'suite.html', 'assets/suite.js', 'assets/suite.css', 'assets/home.js', 'assets/site.js', 'assets/demo-core.js',
   'demos/github.html', 'demos/json.html', 'demos/head.html', 'demos/pipeline.html', 'demos/xml.html', 'fixtures/catalog.xml', 'assets/query.js', 'assets/query.css',
+  'demos/url.html', 'assets/url.js', 'assets/yaml.js', 'fixtures/users.yaml', 'uso.html',
+  'assets/plugin.js', 'assets/browser.js',
   'assets/plugin/dslens.browser.min.js', 'assets/plugin/dslens-plugin.browser.min.js',
   'assets/plugin/dslens-plugin.css', 'assets/dslens.browser.min.js', 'assets/site.css', 'assets/signal.svg', 'fixtures/users.json'])
   files.set('/DSLens/' + file, await readFile('site/dist/' + file));
@@ -604,6 +606,67 @@ async function exercise() {
   await wait(() => find('#panel [data-dslens-result]')?.textContent === '["Ana","Carla"]', 'seletor padrão local');
   check(!form.hidden && !find('#field').value && !find('#pipeline').value && external().length === 1,
     'padrões restaurados sem acesso externo adicional');
+  await navigate('uso.html');
+  check(!find('script') && find('main').textContent.includes('resolveDslData'), 'guia sem execução');
+  await follow('a[href="./demos/url.html"]');
+  const field = find('#expression');
+  const runUrl = async () => {
+    find('form').requestSubmit();
+    await wait(() => !find('#output').hasAttribute('aria-busy'), 'consulta por URL');
+  };
+  const edit = value => {
+    field.value = value;
+    field.dispatchEvent(new Event('input'));
+  };
+  const yamlFetched = () => frame.contentWindow.performance.getEntriesByType('resource')
+    .some(entry => entry.name.endsWith('/assets/yaml.js'));
+  check(field.value.includes('/DSLens/fixtures/users.json') && !output(), 'fonte por subpath');
+  await runUrl();
+  check(output() === 'Ana' && !yamlFetched(), 'JSON sem custo do YAML');
+  const sent = new DOMParser().parseFromString(find('#markup').textContent, 'text/html');
+  check(find('#output [data-dslens-state="resolved"]') &&
+    sent.querySelector('span').dataset.dslensExpression === field.value, 'plugin real e código executado');
+  find('[data-file="catalog.xml"]').click();
+  await runUrl();
+  check(output() === 'Ana' && !yamlFetched(), 'XML real');
+  find('[data-file="users.yaml"]').click();
+  await runUrl();
+  check(output() === 'Bruno' && yamlFetched(), 'YAML real ' + find('#status').textContent);
+  const url = location.origin + '/consulta';
+  edit('$' + '{"' + url + '"}.items[0].download.url');
+  await runUrl();
+  check(output() === '<b>arquivo</b>' && !find('#output b') && find('#source').href === url, 'expressão completa');
+  for (const [suffix, selector, value] of [['.xml', '.file.text()', 'texto'], ['.yaml', '.file', 'arquivo']]) {
+    edit(url + suffix);
+    check(!find('#path').disabled, 'URL sem expressão');
+    find('#path').value = selector;
+    await runUrl();
+    check(output() === value, 'fonte alternativa ' + suffix);
+  }
+  for (const address of ['javascript:alert(1)', 'https://user:secret@example.test/data',
+    '$' + '{"' + url + '";{"method":"POST"}}.name']) {
+    edit(address);
+    await runUrl();
+    check(!output() && find('#source').hidden && find('#status').textContent.includes('GET'), 'entrada recusada');
+  }
+  for (const [suffix, message] of [['/ausente', '404'], ['/duplicado.yaml', 'YAML'], ['/alias.yaml', 'YAML'],
+    ['/grande', '1 MiB'], ['/pagina', 'HTML']]) {
+    edit(url + suffix);
+    await runUrl();
+    check(!output() && find('#status').textContent.includes(message), 'diagnóstico ' + suffix);
+  }
+  edit(url + '/lento');
+  find('form').requestSubmit();
+  find('#cancel').click();
+  check(state('Consulta cancelada.') && !output(), 'cancelamento por URL');
+  edit(url + '.yaml');
+  await runUrl();
+  check(output() === 'arquivo', 'recuperação por URL');
+  for (const width of [320, 390, 1280]) {
+    frame.width = width;
+    await pause();
+    check(page().documentElement.scrollWidth === page().documentElement.clientWidth, 'URL ' + width);
+  }
   return 'HOME_BROWSER_OK';
 }
 
@@ -632,6 +695,19 @@ const server = createServer(async (req, res) => {
       '<img src="/pending"><iframe height="800"></iframe><script type="module">' +
       'const result=await (' + exercise.toString() + ')().catch(e=>e.message);' +
       'await fetch("/report",{method:"POST",body:result})</script>');
+  } else if (req.url.startsWith('/consulta') && req.method === 'GET') {
+    if (req.url === '/consulta/lento') return;
+    const fixture = new Map([
+      ['/consulta', ['application/json', JSON.stringify({ items: [{ download: { url: '<b>arquivo</b>' } }] })]],
+      ['/consulta.xml', ['text/plain', '<root><file>texto</file></root>']],
+      ['/consulta.yaml', ['text/plain', 'file: arquivo']],
+      ['/consulta/duplicado.yaml', ['application/yaml', 'file: a\nfile: b']],
+      ['/consulta/alias.yaml', ['application/yaml', 'x: &id item\nfile: *id']],
+      ['/consulta/grande', ['application/json', 'x'.repeat(1048577)]],
+      ['/consulta/pagina', ['text/html', '<html></html>']],
+    ]).get(req.url);
+    if (!fixture) res.writeHead(404).end();
+    else res.writeHead(200, { 'content-type': fixture[0] }).end(fixture[1]);
   } else if (req.url === '/pending' && !report) pending = res;
   else if (req.url === '/report' && req.method === 'POST') {
     req.setEncoding('utf8');
@@ -713,10 +789,10 @@ try {
   ], { timeout: 30000, windowsHide: true });
   assert.equal(report, 'HOME_BROWSER_OK');
   assert.equal(requests, 2);
-  assert.equal(reads, 12); // Dez consultas anteriores e duas consultas reais com a política fail.
+  assert.equal(reads, 13); // Inclui a fonte padrão da consulta por URL.
   assert.deepEqual(heads, [...Array(3).fill('/DSLens/fixtures/users.json'), '/DSLens/demo/offline/fixtures/users.json']);
   assert.equal(localReads, 15);
-  assert.equal(xmlReads, 6);
+  assert.equal(xmlReads, 7);
   assert.equal(offlineXmlReads, 2);
   console.log(report);
 } finally {

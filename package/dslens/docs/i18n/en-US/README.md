@@ -18,6 +18,109 @@ ${"https://api.example.com/data"}.items[0].download.url
 
 The project is under development. PowerShell, Python, TypeScript and JavaScript implement the shared contract. You can import TypeScript directly or use the JavaScript artifacts transpiled from it for clients and servers.
 
+## Usage by language
+
+The examples read `.name` and return `DSLens`. For local files, use the source from the same release and run from the repository root. Check hashes before loading binaries.
+
+### With npm
+
+Install from the registry or save the release tarball as `dslens.tgz` and use `npm install ./dslens.tgz`. Use an ES module.
+
+```sh
+npm install @jeancarloem/dslens
+```
+
+JavaScript
+
+```js
+import { resolveDslData } from "@jeancarloem/dslens";
+console.log(resolveDslData({ name: "DSLens" }, ".name"));
+```
+
+TypeScript
+
+```ts
+import { resolveDslData } from "@jeancarloem/dslens";
+const data: { name: string } = { name: "DSLens" };
+console.log(resolveDslData(data, ".name"));
+```
+
+### Without npm
+
+For browsers, place `dslens.browser.min.js` from the release next to your HTML page. In Node.js you can also import the local ES module directly.
+
+```html
+<script src="./dslens.browser.min.js"></script>
+<script>
+  console.log(DSLens.resolveDslData({ name: "DSLens" }, ".name"));
+</script>
+```
+
+```js
+import { resolveDslData } from "./package/dslens/dist/javascript/browser.js";
+console.log(resolveDslData({ name: "DSLens" }, ".name"));
+```
+
+PowerShell
+
+```powershell
+. ./src/ps/dsl.ps1
+resolveDslData @{ name = "DSLens" } ".name"
+```
+
+Python
+
+```python
+from src.py.dsl import resolveDslData
+print(resolveDslData({"name": "DSLens"}, ".name"))
+```
+
+Use the `dslens` crate from `src/rust` with `serde_json` 1. For C and C++, use the binding headers and link the dynamic library for the same platform and version.
+
+Rust
+
+```rust
+fn main() {
+    let data = serde_json::json!({"name": "DSLens"});
+    println!("{}", dslens::resolveDslData(&data, ".name", None).unwrap());
+}
+```
+
+C
+
+```c
+#include "dslens_client.h"
+#include <stdio.h>
+#define VIEW(s) dslens_view((s), sizeof(s) - 1)
+int main(void) {
+    DslensBuffer out = {NULL, 0};
+    DslensObserver quiet = {NULL, NULL};
+    int rc = resolveDslData(VIEW("{\"name\":\"DSLens\"}"), VIEW(".name"), quiet, &out);
+    if (rc == 0 && out.data) fwrite(out.data, 1, out.len, stdout);
+    dslens_free_v1(&out);
+    return rc;
+}
+```
+
+C++
+
+```cpp
+#include "dslens_client.hpp"
+#include <iostream>
+int main() {
+    auto name = dslens::resolveDslData(R"({"name":"DSLens"})", ".name");
+    if (name) std::cout << *name;
+}
+```
+
+### Query your URL
+
+Paste the expression in the [URL demo](https://dslens.jcem.pro/demos/url.html) or enter an HTTPS URL and a selector. Replace the sample address with a public source that allows CORS. The browser sends a GET request without credentials and reads up to 1 MiB. The page uses DSLens for JSON and XML and converts simple YAML to JSON data on demand. It does not expand aliases.
+
+```text
+${"https://api.example.com/data"}.items[0].download.url
+```
+
 ## What's available today
 
 - PowerShell 5.1 and 7.4+ support [src/ps/dsl.ps1](../../../src/ps/dsl.ps1), with detection, HTTP(S) GET and POST, HEAD metadata queries, conditional JSON/XML/YAML support, navigation, in-memory caching and fail-safe returns.

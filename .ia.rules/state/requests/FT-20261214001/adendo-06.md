@@ -1,0 +1,1 @@
+Por que o FormulaKit, sendo opcional, e o npm, que independe da release, continuam impedindo a conclusão do DSLens? Resolva as pendências conforme o RCF e publique a release final dentro do prazo, utilizando o localworker.

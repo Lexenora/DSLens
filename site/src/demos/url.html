@@ -1,0 +1,61 @@
+<!-- Origem: https://github.com/Lexenora/DSLens | Autor: JeanCarloEM | MPL-2.0 https://mozilla.org/MPL/2.0/ -->
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <meta name="referrer" content="no-referrer" />
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; connect-src 'self' https:; base-uri 'none'; form-action 'none'" />
+  <title>Consultar uma URL · DSLens</title>
+  <link rel="stylesheet" href="../assets/plugin/dslens-plugin.css" />
+  <link rel="stylesheet" href="../assets/query.css" />
+  <script defer src="../assets/plugin/dslens.browser.min.js"></script>
+  <script type="module" src="../assets/url.js"></script>
+</head>
+<body>
+  <a class="skip" href="#expression">Ir para a consulta</a>
+  <header><strong>DSLens</strong><nav aria-label="Principal">
+    <a href="../index.html#demo">Demos</a>
+    <a href="../uso.html">Uso por linguagem</a>
+    <a href="../docs/index.html">Documentação</a>
+  </nav></header>
+  <main>
+    <section>
+      <h1>Consultar uma URL</h1>
+      <p>Cole uma expressão completa ou uma URL pública em HTTPS. A consulta é feita no navegador, sem cookies. O servidor precisa permitir a leitura por CORS. Evite dados privados e chaves de acesso.</p>
+      <form>
+        <label for="expression">Expressão DSLens ou URL</label>
+        <input id="expression" required maxlength="4096" autocomplete="off" spellcheck="false" aria-describedby="hint" />
+        <p id="hint">Exemplo de sintaxe <code>${"https://api.example.com/data"}.items[0].download.url</code></p>
+        <div id="pathRow" hidden>
+          <label for="path">Seletor</label>
+          <input id="path" required maxlength="1024" value=".items[0].download.url" spellcheck="false" />
+        </div>
+        <label for="format">Formato da resposta</label>
+        <select id="format">
+          <option value="">Detectar automaticamente</option>
+          <option>JSON</option><option>XML</option><option>YAML</option>
+        </select>
+        <p><button type="submit" disabled>Executar</button> <button type="button" id="cancel" disabled>Cancelar</button></p>
+      </form>
+      <nav aria-label="Carregar exemplo">
+        <span>Experimentar com</span>
+        <button data-file="users.json" data-path=".users[0].name">JSON</button>
+        <button data-file="catalog.xml" data-path=".book.title.text()">XML</button>
+        <button data-file="users.yaml" data-path=".users[1].name">YAML</button>
+      </nav>
+    </section>
+    <section>
+      <h2>Resultado</h2>
+      <p id="status" role="status">Ative o JavaScript para executar consultas.</p>
+      <pre id="output" aria-live="polite"></pre>
+      <details><summary>Diagnóstico, fonte e HTML enviado ao plugin</summary>
+        <pre><code id="markup"></code></pre>
+        <pre id="trace"></pre>
+        <a id="source" hidden target="_blank" rel="noreferrer noopener">Abrir a fonte consultada</a>
+      </details>
+    </section>
+  </main>
+  <footer>DSLens · <a href="https://jeancarloem.com">JeanCarloEM</a> · MPL-2.0</footer>
+</body>
+</html>

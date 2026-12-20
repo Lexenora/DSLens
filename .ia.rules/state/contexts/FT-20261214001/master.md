@@ -78,3 +78,9 @@ Prazo solicitado até 13h54 de Brasília. O merge 7cac8fc integrou eafcde1 em de
 O [adendo 04](../../requests/FT-20261214001/adendo-04.md) reafirma a aplicação direta dos cenários e gatilhos existentes. A atualização de conteúdo segue o comando publish. A preparação da versão de software permanece vinculada à correção do montador descrita na [FT 009](FT-20261214009.md).
 
 O [adendo 05](../../requests/FT-20261214001/adendo-05.md) autoriza a [correção local do montador](FT-20261220004.md) sem alteração do RCF ou da Norma. Retomar no ponto de integração de c83d8ce com as evidências de 153d8ba.
+
+## Fechamento de 20/12/2026
+
+A v0.0.7 entregou o escopo da issue 2. A [FT 009](FT-20261214009.md) registra o aceite e a rota da v0.1.0. Concluir pelo gatilho de release, confirmar os artefatos e a issue e atualizar Pages. Acompanhar o registro npm após a publicação. A ausência de procedência do provedor opcional restringe a transformação positiva à FT-20260810-002 e preserva o uso independente do DSLens.
+
+Complementos do usuário no chat do DSLens em 20/12/2026, incorporados nas FTs 20261214005 e 20261214009 conforme distribuição e validação do portal. O [adendo 06](../../requests/FT-20261214001/adendo-06.md) (SHA-256 97d4c5dec2530c415e98bce897532068cd22907bd1f1b3877b541bd72a7e8aba) separa os canais. O [adendo 07](../../requests/FT-20261214001/adendo-07.md) (SHA-256 485cb6de0a29c845a0b742a171f46b8323a0f1172c260075674925facf3379c3) acrescenta o guia por linguagem e a consulta por URL. Entregar o recurso com a v0.0.8 e conferir Pages antes de concluir pela v0.1.0.

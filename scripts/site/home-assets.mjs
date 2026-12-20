@@ -1,7 +1,8 @@
 /* Origem: https://github.com/Lexenora/DSLens | Autor: JeanCarloEM | MPL-2.0 https://mozilla.org/MPL/2.0/ */
 import { readAsset } from './asset-file.mjs';
 import { compileStyles } from '../../site/styles.mjs';
-import { transform } from 'esbuild';
+import { build, transform } from 'esbuild';
+import markdown from '../../.ia.rules/core/runtime/scripts/document-markdown.js';
 import { resolveEcmascriptPolicy } from '../build/ecmascript-target.mjs';
 
 // Só os arquivos textuais da Home e das consultas passam pela transformação. Preservar o produto e as fixtures.
@@ -11,6 +12,8 @@ const client = new Map([
   ['site/src/assets/suite.ts', 'ts'],
   ['site/src/assets/suite.scss', 'css'],
   ['site/src/assets/query.ts', 'ts'],
+  ['site/src/assets/url.ts', 'ts'],
+  ['site/src/assets/browser.ts', 'ts'],
   ['site/src/assets/query.scss', 'css'],
   ['site/src/assets/home.ts', 'ts'],
   ['site/src/assets/site.tsx', 'tsx'],
@@ -40,6 +43,21 @@ export function compactHtml(html) {
 /** Mantém os módulos separados e o código de exemplo dentro dos blocos pre. */
 export async function sourceBytes(source) {
   const data = await readAsset(source);
+  if (source === 'site/src/uso.html') {
+    const guide = (await readAsset('README.md')).toString('utf8').replaceAll('\r\n', '\n')
+      .split('\n## Uso por linguagem\n')[1]?.split('\n## ')[0];
+    if (!guide || !data.includes('<!-- exemplos-do-readme -->')) throw Error('SITE_EXEMPLOS');
+    const { html } = markdown.documentPage(guide);
+    return Buffer.from(data.toString('utf8').replaceAll('\r\n', '\n').replace('<!-- exemplos-do-readme -->', () => html));
+  }
+  if (source === 'site/src/assets/yaml.ts') {
+    const { target } = resolveEcmascriptPolicy(new Date().getUTCFullYear());
+    const result = await build({
+      entryPoints: [source], format: 'esm', platform: 'browser', bundle: true, write: false,
+      minify: true, target: target.toLowerCase(), legalComments: 'inline',
+    });
+    return Buffer.from(result.outputFiles[0].contents);
+  }
   if (source === 'site/src/assets/signal.svg')
     return Buffer.from(data.toString('utf8').replaceAll('\r\n', '\n'));
   if (['site/src/index.html', 'site/src/suite.html', 'site/src/ci.html', 'site/src/demos/json.html', 'site/src/demos/github.html',

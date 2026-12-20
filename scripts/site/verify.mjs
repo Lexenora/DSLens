@@ -10,15 +10,21 @@ export { sourceBytes };
 
 // O núcleo global tem nome parecido com o módulo ESM distribuído, mas bytes e contrato distintos.
 const plugin = [
+  ['plugin-esm', 'javascript/plugin.js'],
   ['plugin-global-core-min', 'javascript/dslens.browser.min.js'],
   ['plugin-global-plugin-min', 'javascript/dslens-plugin.browser.min.js'],
   ['plugin-css', 'css/dslens-plugin.css'],
 ].map(([id, path]) => ({
-  id, source: 'package/dslens/dist/' + path, name: 'assets/plugin/' + path.split('/')[1],
+  id, source: 'package/dslens/dist/' + path, name: (id === 'plugin-esm' ? 'assets/' : 'assets/plugin/') + path.split('/')[1],
 }));
 
 // Lista fechada para impedir a cópia de configurações, caches e arquivos temporários.
 export const sources = [
+  ['site/src/uso.html', 'uso.html'],
+  ['site/src/demos/url.html', 'demos/url.html'],
+  ['site/src/assets/url.ts', 'assets/url.js'],
+  ['site/src/assets/browser.ts', 'assets/browser.js'],
+  ['site/src/assets/yaml.ts', 'assets/yaml.js'],
   ['site/src/ci.html', 'ci.html'],
   ['site/src/assets/ci.ts', 'assets/ci.js'],
   ['site/src/suite.html', 'suite.html'],
