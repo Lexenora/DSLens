@@ -1,0 +1,11 @@
+DSLens v0.1.0
+
+DSLens reúne consultas HEAD, seleção e projeção de resultados, plugin de navegador e distribuição Rust para seis plataformas.
+
+O portal reúne os guias, o histórico de documentação, as demonstrações interativas e o painel de testes. Cada demonstração executa a consulta e mostra o resultado obtido.
+
+Use o tarball desta release para instalar o pacote. As consultas diretas funcionam sem FormulaKit. Transformações opcionais permanecem indisponíveis sem procedência validada.
+
+Revisão do produto 62c4f9e4501d23021ab100c8dcab2962ba9a9b2c
+
+Documentação e demonstrações em https://dslens.jcem.pro/
