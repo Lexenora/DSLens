@@ -461,6 +461,30 @@ async function exercise() {
   read();
   check(message().includes('Preencha'), 'identificador inválido');
   check(!external().length, 'sem acesso real na simulação');
+  const pin = 'ci.html?run=12345&attempt=2&revision=' + sampleRun.head_sha;
+  await navigate(pin);
+  check(!external().length && find('#run').value === '12345' && find('#attempt').value === '2' &&
+    find('#context').textContent.includes(sampleRun.head_sha) && !find('li'), 'link sob demanda');
+  const calls = [];
+  frame.contentWindow.fetch = async url => {
+    calls.push(url);
+    return Response.json({ ...sampleRun, head_sha: 'b'.repeat(40) });
+  };
+  read();
+  await wait(() => message().includes('inválida'), 'revisão divergente na primeira leitura');
+  check(calls.length === 1 && calls[0].endsWith('/runs/12345/attempts/2?exclude_pull_requests=true') &&
+    !find('li') && find('#compare').hidden, 'sem etapas de outra revisão');
+  mock();
+  read();
+  await wait(() => message().includes('1 de 10'), 'recuperação com a revisão esperada');
+  find('#latest').click();
+  check(!page().location.search && !find('#run').value, 'remover vínculo');
+  for (const invalid of [pin + '&run=3', pin.replace('12345', '9007199254740992'), pin.slice(0, -1)]) {
+    await navigate(invalid);
+    check(find('#read').disabled && message().includes('inválido') && !external().length, 'link recusado');
+    find('#latest').click();
+    check(!find('#read').disabled && !page().location.search, 'recuperar seleção');
+  }
   await navigate('demo/offline/index.html');
   await wait(() => find('#panel [data-dslens-result]')?.textContent === '["Ana","Carla"]', 'demo local');
   check(!external().length && find('#panel a').pathname === '/DSLens/demo/offline/fixtures/users.json' &&
@@ -640,6 +664,8 @@ const server = createServer(async (req, res) => {
     const data = count === (online ? 3 : 2) ? variable
       : online && count === 4 ? '<!DOCTYPE catalog><catalog/>' : files.get(req.url);
     res.writeHead(200, { 'content-type': 'application/xml; charset=utf-8', 'cache-control': 'no-store' }).end(data);
+  } else if (req.method === 'GET' && req.url.startsWith('/DSLens/ci.html?')) {
+    res.writeHead(200, { 'content-type': types['.html'], 'cache-control': 'no-store' }).end(files.get('/DSLens/ci.html'));
   } else if (req.method === 'GET' && /^\/DSLens\/suite\.html\?revision=[a-f0-9]{40}$/u.test(req.url)) {
     res.writeHead(200, { 'content-type': types['.html'], 'cache-control': 'no-store' }).end(files.get('/DSLens/suite.html'));
   } else if (files.has(req.url)) res.writeHead(200, {

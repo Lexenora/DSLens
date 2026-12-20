@@ -130,6 +130,11 @@ export async function assemble(version, build) {
       'A descoberta rejeita nomes JSON duplicados, Unicode incompleto, números não finitos e propriedades herdadas ou com getters. As transformações opcionais permanecem indisponíveis sem histórico verificável e âncora de confiança independente.',
       'A página inicial oferece o download da release e preserva a área de toque mesmo com fontes compactas (FT-20261214009).',
     ].join('\n\n'),
+    '0.0.6': [
+      'Acompanhamento da suíte no painel público (FT-20261214009).',
+      'O operador local oferece um link para a tentativa confirmada. Ao consultar o GitHub, o painel compara a revisão com a do recibo antes de exibir resultados. A sessão privada permanece no operador.',
+      'Os guias em português, inglês e espanhol explicam como instalar o pacote da release e conferir sua integridade.',
+    ].join('\n\n'),
   };
   const notes = ['DSLens v' + version, changes[version], describeFronts(fronts), 'Revisão do produto ' + release.commit,
     'Documentação e demonstrações em https://dslens.jcem.pro/'].filter(Boolean).join('\n\n') + '\n';

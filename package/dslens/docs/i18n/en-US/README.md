@@ -503,6 +503,8 @@ To follow a specific run, enter the number after `/runs/` in the GitHub URL and 
 
 **Local Tests operator.** From the repository root, with dependencies installed and GitHub CLI authenticated with write access, run `npm run test:operator`. Open the private address from the terminal within five minutes. Keep the link private. Check the remote SHA of `dev` and select **Executar suíte no GitHub**. Each session allows one dispatch. If the queue is busy, the revision changes or confirmation is missing, check the run history on GitHub before starting another session.
 
+Once confirmed, open the operator’s public link to follow the same attempt in `ci.html`. The panel receives only the run number, attempt and expected revision. Select **Consultar GitHub** to verify the revision and load the results. Use **Limpar seleção** to follow another run.
+
 Select **Atualizar progresso** to check the first attempt. Once all four Node profiles finish, select **Consultar etapas** to see durations, exit codes and failure causes for `npm test`. You can make up to three requests through GitHub CLI. For completed Rust profiles, check the Cargo test cases and the status of each integration step. An interrupted run may show partial results. SKIP means the step did not run. Open the profile on GitHub for the full log. The local server stops listening after 35 minutes. Stopping it with Ctrl+C leaves the tests running.
 
 The panel shows package installation separately. Check the Node, browser and worker results and the package identifier. When refreshing, check whether the panel still shows logs from the previous request.

@@ -45,10 +45,20 @@ async function exercise(scenario, adapter, missing) {
   };
   await import('./start.js');
   const start = find('#start');
+  const panelLink = find('#public');
+  check(panelLink.hidden && !panelLink.hasAttribute('href'), 'sem confirmação');
   check(!location.hash && !start.disabled && count === 0, 'abertura');
   start.click();
   start.click();
+  if (scenario === 'unverified') {
+    await wait(() => !find('#attempt').hidden);
+    check(panelLink.hidden && !panelLink.hasAttribute('href') && !count &&
+      find('#message').textContent.includes('não foi confirmada'), 'recibo sem revisão');
+    return 'OPERATOR_BROWSER_OK';
+  }
   await wait(() => find('li'));
+  check(!panelLink.hidden && panelLink.rel.includes('noreferrer') && panelLink.rel.includes('noopener') &&
+    panelLink.href === 'https://dslens.jcem.pro/ci.html?run=123&attempt=1&revision=' + revision, 'painel público');
   check(start.disabled && find('#attempt').href.endsWith('/runs/123/attempts/1'), 'tentativa');
   check(find('#status').textContent.includes('in_progress') && count === 2, 'progresso');
   check(find('li pre').textContent === '<b>Test</b> · failure' && !find('li b'), 'falha em texto');
@@ -147,7 +157,7 @@ async function exercise(scenario, adapter, missing) {
 
 const root = resolve('.runtime');
 assert.equal(await realpath(root), root);
-for (const variant of ['interrupted', 'node', 'rust', 'adapter', 'missing']) {
+for (const variant of ['interrupted', 'node', 'rust', 'adapter', 'missing', 'unverified']) {
   const missing = variant === 'missing';
   const adapter = variant === 'adapter';
   const scenario = adapter || missing ? 'interrupted' : variant;
@@ -157,7 +167,7 @@ for (const variant of ['interrupted', 'node', 'rust', 'adapter', 'missing']) {
   const revision = 'a'.repeat(40);
   const { server, url } = await startOperator({ revision, start() {
     starts++;
-    return { id: 123, attempt: 1, revision, verified: true };
+    return { id: 123, attempt: 1, revision: variant === 'unverified' ? 'b'.repeat(40) : revision, verified: true };
   }, cases() {
     reads++;
     if (reads === 3 && scenario === 'interrupted') throw Error('private');
@@ -242,7 +252,7 @@ for (const variant of ['interrupted', 'node', 'rust', 'adapter', 'missing']) {
     ], { timeout: 30000, windowsHide: true }).catch(() => { throw Error('OPERATOR_CHROME'); });
     assert.equal(report, 'OPERATOR_BROWSER_OK');
     assert.equal(starts, 1);
-    assert.equal(reads, 3);
+    assert.equal(reads, variant === 'unverified' ? 0 : 3);
     console.log(report, variant);
   } finally {
     server.closeAllConnections();

@@ -162,12 +162,29 @@ function mount() {
     button.textContent = selection ? 'Atualizar consulta' : 'Consultar GitHub';
   };
   const reset = () => {
+    if (location.search) history.replaceState(null, '', location.pathname);
+    button.disabled = false;
     selection = undefined;
     stop();
     discard();
     info.textContent = 'Consulta ainda não realizada.';
   };
-  window.addEventListener('pagehide', reset);
+  // O link só preenche a seleção. A primeira consulta já exige a revisão do recibo.
+  if (location.search) {
+    const pin = /^\?run=([1-9]\d{0,15})&attempt=([1-9]\d{0,5})&revision=([a-f0-9]{40})$/u.exec(location.search);
+    const [, id, attempt, sha] = pin ?? [];
+    if (id && attempt && sha && Number.isSafeInteger(Number(id))) {
+      runId.value = id;
+      attemptId.value = attempt;
+      selection = { id, attempt, sha };
+      info.textContent = 'Consulte o GitHub para confirmar a revisão.';
+      context.textContent = 'Revisão esperada ' + sha;
+    } else {
+      button.disabled = true;
+      info.textContent = 'Link inválido. Limpe a seleção para consultar outra execução.';
+    }
+  }
+  window.addEventListener('pagehide', stop);
   for (const field of [runId, attemptId]) field.addEventListener('input', reset);
   // Alterar a frequência ou cancelar uma leitura não altera a tentativa selecionada.
   follow.addEventListener('input', () => {

@@ -503,6 +503,8 @@ Para acompanhar uma execução específica, informe o número após `/runs/` na 
 
 **Operador local de Tests.** Na raiz do repositório, com as dependências instaladas e o GitHub CLI autenticado com permissão de escrita, rode `npm run test:operator`. Abra o endereço privado do terminal em até cinco minutos. Não compartilhe o link. Confira o SHA remoto de `dev` e escolha **Executar suíte no GitHub**. A sessão permite um disparo. Se a fila estiver ocupada, a revisão mudar ou faltar confirmação, confira o histórico no GitHub antes de abrir outra sessão.
 
+Após a confirmação, abra o link público do operador para acompanhar a mesma tentativa em `ci.html`. O painel recebe apenas o número da execução, a tentativa e a revisão esperada. Clique em **Consultar GitHub** para conferir a revisão e carregar os resultados. Use **Limpar seleção** para acompanhar outra execução.
+
 Use **Atualizar progresso** para conferir a primeira tentativa. Quando os quatro perfis Node terminarem, escolha **Consultar etapas** para ver a duração, o código de saída e a causa de falhas de `npm test`. São até três consultas pelo GitHub CLI. Nos perfis Rust concluídos, confira os casos Cargo e o estado das etapas de integração. Se a execução for interrompida, o resultado pode ser parcial. SKIP indica uma etapa não executada. Abra o perfil no GitHub para conferir o registro completo. O servidor local encerra a escuta após 35 minutos. Encerrar com Ctrl+C não cancela os testes.
 
 O painel mostra a instalação do pacote separadamente. Confira os resultados de Node, navegador e worker e a identificação do pacote. Ao atualizar, verifique se o painel ainda mostra registros da consulta anterior.

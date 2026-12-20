@@ -289,6 +289,9 @@ if (/^[a-f0-9]{64}$/u.test(key) && /^[a-f0-9]{40}$/u.test(revision)) {
         return;
       }
       message.textContent = 'Disparo confirmado para a revisão acima.';
+      const panelLink = document.querySelector<HTMLAnchorElement>('#public')!;
+      panelLink.href = 'https://dslens.jcem.pro/ci.html?run=' + id + '&attempt=1&revision=' + revision;
+      panelLink.hidden = false;
       document.querySelector('section')!.hidden = false;
       refresh.addEventListener('click', () => void progress(id));
       await progress(id);
