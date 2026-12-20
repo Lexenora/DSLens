@@ -1,8 +1,15 @@
 /* Origem: https://github.com/Lexenora/DSLens | Autor: JeanCarloEM | MPL-2.0 https://mozilla.org/MPL/2.0/ */
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
-import { checkReleaseInputs } from '../../scripts/release/preflight.mjs';
+import { checkReleaseInputs, isReleaseDryRun } from '../../scripts/release/preflight.mjs';
 import { checkArchive, packageFilename } from '../../scripts/release/npm-archive.mjs';
+
+assert.equal(isReleaseDryRun(['dry-run']), true);
+for (const command of ['build', 'distribution-map', 'create', 'publish']) {
+  assert.equal(isReleaseDryRun([command, '--dry-run']), true);
+  assert.equal(isReleaseDryRun([command]), false);
+}
+assert.equal(isReleaseDryRun(['build', '--dry-run-extra']), false);
 
 // Metadados simulados. npm:verify exercita o pacote real em instalações descartáveis.
 const pkg = { name: '@jeancarloem/dslens', version: '0.2.3', private: false };

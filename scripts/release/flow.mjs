@@ -1,6 +1,6 @@
 /* Origem: https://github.com/jcempro/DSLens | Autor: JeanCarloEM | MPL-2.0 https://mozilla.org/MPL/2.0/ */
 import { gitSnapshot } from '../git-status.mjs';
-import { checkReleaseInputs } from './preflight.mjs';
+import { checkReleaseInputs, isReleaseDryRun } from './preflight.mjs';
 import assert from 'node:assert/strict';
 import { checkArchive, packageFilename } from './npm-archive.mjs';
 import { installedAssets, stageAssets } from './plugin-assets.mjs';
@@ -19,7 +19,7 @@ import boundaryApi from '../../.ia.rules/core/runtime/scripts/repository-boundar
 import process from 'node:process';
 
 const command = process.argv[2] ?? 'check';
-const dryRun = process.argv.includes('--dry-run');
+const dryRun = isReleaseDryRun(process.argv.slice(2));
 const confirm = process.argv.includes('--confirm-publish');
 
 const tasks = {
@@ -178,6 +178,10 @@ async function distributionMap() {
     destinations: ['npm-package', 'release-asset', 'offline-demo', 'github-pages'],
     files,
   };
+  if (dryRun) {
+    console.log(`distribution map ok files=${files.length} dry-run=true written=false`);
+    return;
+  }
   const path = `.ia.rules/distribution/distribution-map-${pkg.version}.json`;
   boundaryApi.assertRepositoryTarget(root, path);
   boundaryApi.replaceRepositoryFile(root, path, JSON.stringify(map, null, 2) + '\n');

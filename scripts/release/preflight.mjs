@@ -1,6 +1,11 @@
 /* Origem: https://github.com/Lexenora/DSLens | Autor: JeanCarloEM | MPL-2.0 https://mozilla.org/MPL/2.0/ */
 import { packageFilename } from './npm-archive.mjs';
 
+/** O script release:dry-run usa um subcomando. Outras entradas aceitam a opção. */
+export function isReleaseDryRun(args) {
+  return args[0] === 'dry-run' || args.includes('--dry-run');
+}
+
 /** Aceitar somente uma revisão identificada de dev, sem divulgar paths ou o conteúdo do status. */
 export function checkReleaseInputs(status, pkg, dist, lock) {
   const lines = (status ?? '').split(/\r?\n/u);
