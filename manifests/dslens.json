@@ -500,7 +500,7 @@
       "language": "TypeScript",
       "runtime": "browser",
       "status": "experimental",
-      "version": "0.0.8"
+      "version": "0.1.0"
     },
     {
       "capabilities": [
@@ -584,7 +584,7 @@
       "language": "Rust",
       "runtime": "Rust 2024",
       "status": "experimental",
-      "version": "0.0.8"
+      "version": "0.1.0"
     },
     {
       "capabilities": [

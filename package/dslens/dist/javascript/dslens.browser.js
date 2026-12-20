@@ -792,7 +792,7 @@
 
   // src/ts/dslens.entry.js
   if (typeof Window === "function" && globalThis instanceof Window) {
-    if (!publishCore("0.0.8", browser_exports)) console.warn("DSLENS_PLUGIN_DEPENDENCY_CORE_UNAVAILABLE");
+    if (!publishCore("0.1.0", browser_exports)) console.warn("DSLENS_PLUGIN_DEPENDENCY_CORE_UNAVAILABLE");
   }
 })();
 //# sourceMappingURL=dslens.browser.js.map

@@ -980,7 +980,7 @@
 
   // src/ts/dslens-plugin.entry.js
   if (typeof Window === "function" && globalThis instanceof Window) {
-    registerGlobal("0.0.8", createPlugin);
+    registerGlobal("0.1.0", createPlugin);
   }
 })();
 //# sourceMappingURL=dslens-plugin.browser.js.map
