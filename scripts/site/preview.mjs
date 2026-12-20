@@ -6,13 +6,13 @@ import { verifyBrowserMap } from './browser-map.mjs';
 import { readAsset, siteTarget } from './asset-file.mjs';
 
 const entry = '/demo/offline/index.html';
-const offlineFiles = [
+export const offlineFiles = Object.freeze([
   entry, '/demo/offline/main.js', '/demo/offline/style.css', '/demo/shared/demo-core.js',
   '/demo/offline/fixtures/users.json', '/demo/offline/fixtures/catalog.xml', '/demo/offline/fixtures/users.yaml',
   '/package/dslens/dist/javascript/browser.js', '/package/dslens/dist/javascript/plugin.js',
   '/package/dslens/dist/javascript/browser.js.map', '/package/dslens/dist/javascript/plugin.js.map',
   '/package/dslens/dist/css/dslens-plugin.css',
-];
+]);
 const types = new Map([
   ['.html', 'text/html; charset=utf-8'],
   ['.js', 'text/javascript; charset=utf-8'],

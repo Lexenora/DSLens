@@ -28,10 +28,16 @@ export function checkArchive(pkg, preview, packed, bytes) {
   }
   const [archive] = packed;
   assert.deepEqual(archive.files, preview[0].files);
+  checkPackagePaths(archive.files);
+  return archive;
+}
+
+/** Usar a mesma seleção no mapa de distribuição e na verificação do tarball. */
+export function checkPackagePaths(files) {
   const required = new Set(['package.json', 'LICENSE', 'README.md',
     'docs/i18n/en-US/README.md', 'docs/i18n/es/README.md']);
   const seen = new Set();
-  for (const { path } of archive.files) {
+  for (const { path } of files) {
     assert.equal(typeof path, 'string');
     assert.ok(!seen.has(path), 'caminho duplicado no pacote');
     seen.add(path);
@@ -39,5 +45,5 @@ export function checkArchive(pkg, preview, packed, bytes) {
     assert.doesNotMatch(path, /\\|\/\/|\/$|(?:^|\/)(?:\.{1,2}|\.git|\.ia\.rules|node_modules)(?:\/|$)/u);
   }
   assert.deepEqual([...required], []);
-  return archive;
+  return seen;
 }

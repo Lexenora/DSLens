@@ -10,13 +10,10 @@ import {
   copyFile,
   mkdir,
   mkdtemp,
-  readdir,
   readFile,
   rm,
-  stat,
   writeFile,
 } from 'node:fs/promises';
-import { createHash } from 'node:crypto';
 import { join, relative, resolve } from 'node:path';
 import boundaryApi from '../../.ia.rules/core/runtime/scripts/repository-boundary.js';
 import process from 'node:process';
@@ -166,17 +163,14 @@ async function npmVerify() {
 }
 
 async function distributionMap() {
-  await mkdir('.ia.rules/distribution', { recursive: true });
-  const pkg = JSON.parse(await readFile('package.json', 'utf8'));
-  const files = [];
-  for (const root of ['package/dslens', 'site/dist', 'manifests', 'docs/components', 'demo/offline']) {
-    try {
-      await collect(root, files);
-    } catch {
-      if (root !== 'site/dist') throw new Error(`raiz ausente: ${root}`);
-    }
-  }
-  files.sort((a, b) => a.path.localeCompare(b.path));
+  const { distributionFiles } = await import('./distribution.mjs');
+  const root = boundaryApi.resolveRepositoryBoundary(process.cwd());
+  const pkg = JSON.parse(await readFile(boundaryApi.assertRepositoryTarget(root, 'package.json'), 'utf8'));
+  boundaryApi.assertRepositoryTarget(root, 'package/dslens');
+  const preview = JSON.parse(runNpmRaw(
+    ['pack', './package/dslens', '--offline', '--ignore-scripts', '--json', '--dry-run'], true,
+  ).stdout);
+  const files = await distributionFiles(pkg, preview);
   const map = {
     schemaVersion: 1,
     version: pkg.version,
@@ -184,29 +178,10 @@ async function distributionMap() {
     destinations: ['npm-package', 'release-asset', 'offline-demo', 'github-pages'],
     files,
   };
-  await writeFile(
-    `.ia.rules/distribution/distribution-map-${pkg.version}.json`,
-    `${JSON.stringify(map, null, 2)}\n`,
-    'utf8',
-  );
+  const path = `.ia.rules/distribution/distribution-map-${pkg.version}.json`;
+  boundaryApi.assertRepositoryTarget(root, path);
+  boundaryApi.replaceRepositoryFile(root, path, JSON.stringify(map, null, 2) + '\n');
   console.log(`distribution map ok files=${files.length}`);
-}
-
-async function collect(root, files) {
-  for (const name of await readdir(root)) {
-    const path = join(root, name).replaceAll('\\', '/');
-    const info = await stat(path);
-    if (info.isDirectory()) await collect(path, files);
-    else {
-      const content = await readFile(path);
-      files.push({
-        path,
-        size: content.length,
-        sha256: createHash('sha256').update(content).digest('hex'),
-        policy: 'replace-generated',
-      });
-    }
-  }
 }
 
 async function runNpm(script) {

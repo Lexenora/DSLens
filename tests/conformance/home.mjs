@@ -10,7 +10,10 @@ import { compactHtml } from '../../scripts/site/home-assets.mjs';
 import { measureHome, measureQueries } from './home-assets.mjs';
 import { readFile } from 'node:fs/promises';
 import { resolveEcmascriptPolicy } from '../../scripts/build/ecmascript-target.mjs';
-import { sources } from '../../scripts/site/verify.mjs';
+import { createHash } from 'node:crypto';
+import { distributionFiles } from '../../scripts/release/distribution.mjs';
+import { packageFilename } from '../../scripts/release/npm-archive.mjs';
+import { siteInventory, sources } from '../../scripts/site/verify.mjs';
 
 assert.ok(!sources.some(([file]) => file.startsWith('site/operator/')));
 const benchmark = 'tests/conformance/query-performance.mjs';
@@ -218,6 +221,37 @@ for (const offline of [false, true]) {
   }
 }
 
+// Conferir a seleção do produto pelos arquivos do build, sem escrever o manifesto.
+const pkg = JSON.parse(await readFile('package.json', 'utf8'));
+const packageFiles = [...await siteInventory('package/dslens')].map(path => ({ path }));
+const preview = (files = packageFiles) => [{ name: pkg.name, version: pkg.version,
+  filename: packageFilename(pkg), entryCount: files.length, files }];
+const entries = await distributionFiles(pkg, preview());
+assert.deepEqual(entries.map(item => item.path), [...new Set(entries.map(item => item.path))].sort());
+const offline = entries.filter(item => item.path.startsWith('demo/'));
+assert.deepEqual(offline.map(item => item.path), [
+  'demo/offline/fixtures/catalog.xml', 'demo/offline/fixtures/users.json', 'demo/offline/fixtures/users.yaml',
+  'demo/offline/index.html', 'demo/offline/main.js', 'demo/offline/style.css', 'demo/shared/demo-core.js',
+]);
+for (const item of offline) {
+  const bytes = await readFile(item.path);
+  assert.equal(item.size, bytes.length);
+  assert.equal(item.sha256, createHash('sha256').update(bytes).digest('hex'));
+}
+for (const path of ['dist/javascript/plugin.js', 'dist/javascript/browser.js.map', 'dist/css/dslens-plugin.css'])
+  await assert.rejects(distributionFiles(pkg, preview(packageFiles.filter(file => file.path !== path))), /MAPA_DEMO/u);
+await assert.rejects(distributionFiles(pkg, []), /MAPA_PACOTE/u);
+
+// Testes negativos de divergência de campos no mapa do pacote
+const preview0 = preview()[0];
+await assert.rejects(distributionFiles(pkg, [{ ...preview0, name: 'outro-nome' }]), /MAPA_PACOTE/u);
+await assert.rejects(distributionFiles(pkg, [{ ...preview0, version: pkg.version + '-invalid' }]), /MAPA_PACOTE/u);
+await assert.rejects(distributionFiles(pkg, [{ ...preview0, filename: 'outro-filename.tar.gz' }]), /MAPA_PACOTE/u);
+await assert.rejects(distributionFiles(pkg, [{ ...preview0, entryCount: preview0.entryCount + 1 }]), /MAPA_PACOTE/u);
+await assert.rejects(distributionFiles(pkg, preview(packageFiles.filter(file =>
+  file.path !== 'dist/javascript/browser.min.js'))), /MAPA_INVENTARIO/u);
+await assert.rejects(distributionFiles(pkg, preview([...packageFiles, { path: 'dist/inexistente.js' }])),
+  /MAPA_INVENTARIO/u);
 const original = await readFile('demo/shared/demo-core.js');
 const catalog = await import('data:text/javascript;base64,' + original.toString('base64'));
 assert.deepEqual(examples, catalog.DSLENS_DEMO_EXAMPLES);
