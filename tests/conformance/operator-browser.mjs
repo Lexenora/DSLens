@@ -102,6 +102,15 @@ async function exercise(scenario) {
   } else {
     const expected = scenario === 'node' ? 'Pacote idêntico nos quatro perfis Node.' : 'Pacotes divergentes entre os perfis Node.';
     check(find('#report').textContent.includes(expected) && !find('#report').textContent.includes(partial), 'comparação atual');
+    const detail = find('#results details:last-child');
+    check(detail.querySelector('summary').textContent.includes(scenario === 'node'
+      ? 'Instalação Rust v1.2.3 · 5 arquivos' : 'Relatório de instalação indisponível'), 'distribuição Rust');
+    detail.open = true;
+    if (scenario === 'node') {
+      for (const field of ['x86_64-unknown-linux-gnu', '177 processos', '708 chamadas', 'C11 · 100 ciclos',
+        'C++17 · 400 ciclos', 'Python · 6 POST', 'Node · 6 POST', 'Adaptador · 3 POST', 'Guia · 2 exemplos'])
+        check(detail.textContent.includes(field), field);
+    } else check(!detail.textContent.includes('708 chamadas'), 'sem totais inventados');
     check(document.documentElement.scrollWidth <= document.documentElement.clientWidth, 'comparação estreita');
   }
   check(find('#report').textContent.includes('Consultas restantes · 1'), 'limite parcial');
@@ -143,7 +152,16 @@ for (const scenario of ['interrupted', 'node', 'rust']) {
       return names.map((name, i) => ({ name, id: 1234 + i, execution: 'example', exit: 0,
           stages: [{ name: 'build', result: 'PASS', exit: 0, duration: 1, cause: 'none', profile: 'node' }],
           installation: { result: 'PASS', version: '1.2.3', files: 183,
-            comparison: scenario === 'node' ? 'IDENTICAL' : 'DIFFERENT' } }));
+            comparison: scenario === 'node' ? 'IDENTICAL' : 'DIFFERENT' } })).concat([{
+        name: 'Rust / ubuntu-latest', id: 1238,
+        integrations: ['CLI e biblioteca', 'Python', 'Node', 'C e C++', 'Processo', 'Distribuição instalada']
+          .map(title => ({ title, result: 'PASS', duration: 1000 })),
+        ...(scenario === 'node' && { distribution: {
+          version: '1.2.3', files: 5, target: 'x86_64-unknown-linux-gnu', processes: 177, calls: 708,
+          c11: 100, cpp17: 400, pythonPosts: 6, pythonTimeouts: 2, nodePosts: 6, nodeTimeouts: 2,
+          processPosts: 3, examples: 2,
+        } }),
+      }]);
     }
     return names.map((name, i) => reads === 2 ? { name, id: 1234 + i } : i === 3 ? {
       name, id: 1234 + i, execution: 'example', installation: { result: 'INCOMPLETE' },

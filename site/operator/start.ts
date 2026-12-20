@@ -24,6 +24,11 @@ type Report = {
   interruption?: 'CANCEL' | 'TIMEOUT'; recordedExit?: number;
   installation?: { result: 'PASS'; version: string; files: number; comparison: 'IDENTICAL' | 'DIFFERENT' | 'INCOMPLETE' } |
     { result: 'FAIL' | 'TIMEOUT' | 'CANCEL' | 'SKIP' | 'INCOMPLETE' };
+  distribution?: {
+    version: string; target: string; files: number; processes: number; calls: number;
+    c11: number; cpp17: number; pythonPosts: number; pythonTimeouts: number;
+    nodePosts: number; nodeTimeouts: number; processPosts: number; examples: number;
+  };
   integrations?: { title: string; result: string; duration?: number }[];
   cargoInterruption?: { profile: string; result: 'CANCEL' | 'TIMEOUT' };
   cargo?: { profile: string; name: string; result: 'PASS' | 'FAIL' }[];
@@ -120,6 +125,19 @@ cases.addEventListener('click', async () => {
         } else {
           lines.push('Integrações indisponíveis.');
         }
+        if (item.distribution) {
+          const d = item.distribution;
+          if (!integrations?.every(step => step.result === 'PASS') || cargoInterruption) throw Error('DISTRIBUTION');
+          label += ' · Instalação Rust v' + d.version + ' · ' + d.files + ' arquivos';
+          lines.push('Distribuição instalada · ' + d.target + ' · ABI 1',
+            'CLI · ' + d.processes + ' processos · Biblioteca · ' + d.calls + ' chamadas',
+            'C11 · ' + d.c11 + ' ciclos · C++17 · ' + d.cpp17 + ' ciclos',
+            'Python · ' + d.pythonPosts + ' POST · ' + d.pythonTimeouts + ' testes de timeout',
+            'Node · ' + d.nodePosts + ' POST · ' + d.nodeTimeouts + ' testes de timeout',
+            'Adaptador · ' + d.processPosts + ' POST · Guia · ' + d.examples + ' exemplos');
+        } else if (integrations?.[5]?.result === 'PASS') {
+          label += ' · Relatório de instalação indisponível';
+        }
         if (cargo || integrations) available++;
         title.textContent = item.name + ' · ' + label;
         const body = document.createElement('pre');
@@ -128,7 +146,7 @@ cases.addEventListener('click', async () => {
         fragment.append(details);
         continue;
       }
-      if (item.cargo || item.cargoInterruption || item.integrations) throw Error('CASES');
+      if (item.distribution || item.cargo || item.cargoInterruption || item.integrations) throw Error('CASES');
       const installed = item.installation;
       let tests = item.stages ? 'npm test · saída ' + item.exit : 'registro indisponível';
       if (item.interruption) {

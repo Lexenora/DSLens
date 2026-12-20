@@ -1,4 +1,6 @@
 /* Origem: https://github.com/Lexenora/DSLens | Autor: JeanCarloEM | MPL-2.0 https://mozilla.org/MPL/2.0/ */
+import { createHash } from 'node:crypto';
+import { distributionCases } from '../../scripts/test/distribution-cases.mjs';
 import assert from 'node:assert/strict';
 import { cargoCases, cargoReport, integrationCases } from '../../scripts/test/cargo-cases.mjs';
 import { readCases } from '../../scripts/test/cases.mjs';
@@ -130,4 +132,60 @@ const cut = { ...all[5], steps: [steps[0], { ...steps[1], conclusion: 'cancelled
 const partial = await readCases({ total_count: 5, jobs: [...jobs, cut] }, 19, revision, () => beforeAdapter);
 assert.deepEqual(partial[4].cargo, output.slice(0, 4));
 assert.deepEqual(partial[4].cargoInterruption, { profile: steps[1].name, result: 'CANCEL' });
+
+// O diagnóstico fora do grupo da instalação e os hashes nunca são enviados ao navegador.
+const target = 'x86_64-unknown-linux-gnu';
+const version = '1.2.3';
+const profile = 'Rust / ubuntu-latest';
+const binaries = ['dslens-cli', 'libdslens.so'].map((name, i) => ({
+  name, arch: 'x86_64', size: 99, sha256: String(i).repeat(64),
+}));
+const metadata = { abi: 1, artifacts: ['cli', 'library', 'process', 'header', 'bindings'].map((role, i) => ({
+  install: binaries[i]?.name ?? role, role, sha256: String(i).repeat(64), size: 99,
+})), features: ['http'], profile: 'release', target, version };
+const hash = createHash('sha256').update(JSON.stringify(metadata, null, 2) + '\n').digest('hex');
+const client = { version, abi: 1, modes: ['library', 'cli'], posts: 6, timeouts: 2 };
+const rows = [
+  { stage: 'rust-host', target },
+  { stage: 'rust-native', version, abi: 1, os: 'linux', processes: 177, calls: 708, artifacts: binaries },
+  { stage: 'rust-python', ...client }, { stage: 'rust-node', ...client },
+  { stage: 'rust-clients', library: binaries[1], abi: 1, c11: 100, cpp17: 400 },
+  { stage: 'rust-process', consumers: ['c11', 'cpp17'], cli: binaries[0], posts: 3 },
+  { stage: 'rust-guide', examples: 2 },
+  { stage: 'rust-distribution', runner: 'linux', metadata, sha256: hash },
+].map((value, i) => {
+  const line = JSON.stringify(value);
+  return i === 3 ? line : line.replaceAll('":', '": ').replaceAll(',', ', ');
+});
+const distributionMarker = '##[group]Run python -I -B tests/conformance/rust_distribution.py';
+const stageLog = lines => [distributionMarker, 'private', ...lines, 'Post job cleanup.'].map(line => stamp + line).join('\n');
+const evidence = stageLog(rows);
+const totals = { target, version, files: 5, processes: 177, calls: 708, c11: 100, cpp17: 400,
+  pythonPosts: 6, pythonTimeouts: 2, nodePosts: 6, nodeTimeouts: 2, processPosts: 3, examples: 2 };
+assert.deepEqual(distributionCases(evidence, profile), totals);
+assert.throws(() => distributionCases(evidence, 'Rust / ubuntu-24.04-arm'));
+for (const [i, row] of rows.entries()) {
+  assert.throws(() => distributionCases(stageLog(rows.toSpliced(i, 1)), profile));
+  assert.throws(() => distributionCases(stageLog(rows.toSpliced(i, 0, row)), profile));
+}
+for (const bad of [rows.toReversed(), [distributionMarker, ...rows], ['Post job cleanup.', ...rows],
+  ['##[group]Run other', ...rows], rows.with(2, '{'), rows.with(3, rows[2])])
+  assert.throws(() => distributionCases(stageLog(bad), profile));
+for (const [match, replacement] of [[hash, '0'.repeat(64)], ['"posts": 6', '"posts": 1, "posts": 6'],
+  ['"calls": 708', '"calls": 0'], ['"abi": 1', '"abi": true'], ['"examples": 2', '"examples": "private"'],
+  ['"version": "1.2.3"', '"version": "1.2.4"'], ['"c11": 100', '"c11": 1.5'],
+  [binaries[1].sha256, 'b'.repeat(64)], ['"cli": {"name": "dslens-cli"', '"cli": {"name": "private"']]) {
+  assert.ok(evidence.includes(match));
+  assert.throws(() => distributionCases(evidence.replace(match, replacement), profile));
+}
+async function nativeSummary(body, conclusion = 'success') {
+  const job = { ...all[4], status: 'completed', conclusion };
+  const response = await readCases({ total_count: 5, jobs: [...jobs, job] }, 19, revision, () => log + '\n' + body);
+  assert.ok(!JSON.stringify(response).includes('private') && !JSON.stringify(response).includes(hash));
+  assert.deepEqual(response[4].cargo, output);
+  return response[4].distribution;
+}
+assert.deepEqual(await nativeSummary(evidence), totals);
+assert.equal(await nativeSummary(evidence, 'cancelled'), undefined);
+assert.equal(await nativeSummary(stageLog(rows.slice(1))), undefined);
 console.log('CARGO_CASES_OK');

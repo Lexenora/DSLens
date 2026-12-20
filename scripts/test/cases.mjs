@@ -2,9 +2,8 @@
 import { sourceBytes } from '../site/home-assets.mjs';
 
 import { cargoReport, integrationCases } from './cargo-cases.mjs';
+import { distributionCases, nativeProfiles as rust } from './distribution-cases.mjs';
 
-const rust = ['ubuntu-latest', 'ubuntu-24.04-arm', 'windows-latest', 'windows-11-arm', 'macos-latest', 'macos-26-intel']
-  .map(os => 'Rust / ' + os);
 const profiles = ['20.19.0', '22'].flatMap(node => ['3.11', '3.14'].map(py => 'Node ' + node + ' / Python ' + py));
 let parser;
 
@@ -126,10 +125,20 @@ export async function readCases(page, id, revision, read) {
       } catch {
         // A ausência de tempos válidos não invalida a saída do libtest.
       }
+      let stdout;
       try {
-        Object.assign(report, cargoReport(await read(job.id), job.steps));
+        stdout = await read(job.id);
+        Object.assign(report, cargoReport(stdout, job.steps));
       } catch {
         // Manter as etapas verificadas mesmo sem acesso ao registro.
+      }
+      if (job.conclusion === 'success' && report.integrations?.every(step => step.result === 'PASS') &&
+        !report.cargoInterruption && !report.cargo?.some(test => test.result === 'FAIL')) {
+        try {
+          report.distribution = distributionCases(stdout, name);
+        } catch {
+          // Um log incompleto não apaga os casos Cargo nem comprova a distribuição.
+        }
       }
       return report;
     })));
