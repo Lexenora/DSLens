@@ -50,8 +50,13 @@ function vectors(config) {
   const { xml, cases: [first] } = JSON.parse(readFileSync('tests/conformance/selectors-v4-xml.json'));
   assert.equal(lens.resolveDslData(xml, first.path, null, 'xml'), first.expected);
   assert.equal(lens.resolveParserExpression('ação \u{1F30D}'), 'ação \u{1F30D}');
-  const payload = '\0' + 'a'.repeat(80000);
-  assert.equal(lens.resolveDslData({ a: payload }, '.a'), payload);
+  for (const payload of ['\0' + 'a'.repeat(80000), 'a🌍'.repeat(52429)]) {
+    const codes = [];
+    const value = lens.resolveDslData({ a: payload }, '.a', code => codes.push(code));
+    const mode = config.cli ? 'cli' : 'library';
+    assert.ok(value === payload,
+      `Large response mode=${mode} bytes=${Buffer.byteLength(payload)} received=${value?.length ?? 'null'} code=${codes[0] ?? 'none'}`);
+  }
   const events = [];
   assert.equal(lens.resolveDslData({}, '[x]', (...args) => {
     events.push(args);

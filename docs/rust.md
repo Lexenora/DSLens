@@ -119,9 +119,13 @@ A suíte padrão simula a API pública, inclusive limite de requisições, indis
 
 Cada modo faz um HEAD e um GET em `https://api.github.com`, sem credenciais, redirecionamento ou repetição. O teste confere o status 200 e o campo `current_user_url`. A saída registra modo, método e duração. Uma falha de transporte ou limitação da API pública afeta apenas o perfil real.
 
-## Matriz experimental em 19 de dezembro de 2026
+## Distribuição e matriz experimental
 
-Base `4866c47`, versão de trabalho 0.0.1, ABI 1. A [execução 50481748564](https://github.com/Lexenora/DSLens/actions/runs/50481748564) registra compilador, perfil, hashes dos lockfiles, tamanhos e SHA-256 dos ativos nas instalações concluídas. “Verificado” significa que a CLI, a biblioteca e os clientes rodaram naquele ambiente. A homologação por download de uma release de teste continua pendente.
+Na [release v0.0.2](https://github.com/Lexenora/DSLens/releases/tag/v0.0.2), escolha o relatório JSON da sua arquitetura e sistema. Baixe a CLI, a biblioteca e os demais ativos indicados em `artifacts`. Confira cada arquivo contra o tamanho e o SHA-256 do relatório autenticado antes de renomeá-lo conforme o campo `install`. No Linux e no macOS, conceda permissão de execução à CLI após a conferência.
+
+Em 20 de dezembro de 2026, os 28 arquivos nativos distintos baixados da v0.0.2 coincidiram com os arquivos testados nos seis alvos da [matriz de publicação](https://github.com/Lexenora/DSLens/actions/runs/50595842856). No Windows x64, os downloads também passaram nos exemplos do guia, em 177 execuções da CLI, em 708 chamadas à biblioteca e no cliente Python nos dois modos. Nos outros cinco alvos, os testes de execução ocorreram na CI antes da publicação.
+
+A tabela registra os ambientes da [qualificação inicial](https://github.com/Lexenora/DSLens/actions/runs/50481748564) na revisão `4866c47`, versão de trabalho 0.0.1, ABI 1. “Verificado” significa que a CLI, a biblioteca e os clientes rodaram naquele ambiente.
 
 | Alvo Rust | CLI e biblioteca instaladas | Evidência e limite |
 |---|---|---|
@@ -136,7 +140,7 @@ Base `4866c47`, versão de trabalho 0.0.1, ABI 1. A [execução 50481748564](htt
 
 A matriz associa cada [runner do GitHub](https://docs.github.com/en/actions/reference/runners/github-hosted-runners) ao alvo Rust esperado. A qualificação confere sistema, arquitetura, toolchain e clientes antes de aceitar os ativos. A inclusão de uma linha na CI permite testá-la. O resultado de cada execução determina seu estado.
 
-Na montagem temporária, o prefixo é `dslens-<versão>-<arquitetura>-<sistema>`. Normalize x64 e amd64 como `x86_64` e ARM64 como `aarch64`. Os sistemas são `windows`, `linux` e `macos`. A CLI Unix não recebe extensão. Exemplo de par Linux da versão de trabalho — `dslens-0.0.1-x86_64-linux` e `dslens-0.0.1-x86_64-linux.so`. O relatório JSON associa cada ativo ao nome de instalação. O sufixo `-process` identifica o adaptador estático. O cabeçalho e o ZIP de bindings são separados dos binários.
+O prefixo é `dslens-<versão>-<arquitetura>-<sistema>`. Normalize x64 e amd64 como `x86_64` e ARM64 como `aarch64`. Os sistemas são `windows`, `linux` e `macos`. A CLI Unix não recebe extensão. No Linux x64, por exemplo, use `dslens-0.0.2-x86_64-linux` e `dslens-0.0.2-x86_64-linux.so` com o relatório `dslens-0.0.2-x86_64-linux.json`. O sufixo `-process` identifica o adaptador estático. O cabeçalho e o ZIP de bindings são separados dos binários.
 
 Para reproduzir a instalação temporária no checkout, use os builds com HTTP acima, Python 3.14, Node 22.21.0, compiladores C11 e C++17 e o mesmo diretório de cache npm nas duas etapas. A primeira instala as dependências fixadas. A segunda reinstala offline em pasta temporária e usa loopback para testar falhas e prazos.
 
