@@ -25,7 +25,7 @@ const confirm = process.argv.includes('--confirm-publish');
 const tasks = {
   check: releaseCheck,
   prepare: releasePrepare,
-  build: releaseBuild,
+  build: releaseAssembly,
   pack: releasePack,
   test: releaseTest,
   'dry-run': releaseDryRun,
@@ -62,8 +62,16 @@ async function releaseBuild() {
   await runNpm('build:dslens');
   await runNpm('manifests:generate');
   await runNpm('site:build');
-  await distributionMap();
+  const map = await distributionMap(false);
   console.log('release build ok');
+  return map;
+}
+
+async function releaseAssembly() {
+  const { assemble, json } = await import('./assembly.mjs');
+  const { version } = json('package.json');
+  const result = await assemble(version, releaseBuild);
+  console.log('DSLENS_ASSEMBLY_OK', result.version, result.commit, result.folder, result.files.size);
 }
 
 /** Guarda o tarball e os arquivos para navegador da mesma instalação limpa. */
@@ -87,10 +95,8 @@ async function releaseTest() {
 }
 
 async function releaseDryRun() {
-  await releasePrepare();
-  await releaseBuild();
   await runNpm('test');
-  await releasePack();
+  await releaseAssembly();
   console.log('release dry-run ok published=false');
 }
 
@@ -162,7 +168,7 @@ async function npmVerify() {
   }
 }
 
-async function distributionMap() {
+async function distributionMap(write = !dryRun) {
   const { distributionFiles } = await import('./distribution.mjs');
   const root = boundaryApi.resolveRepositoryBoundary(process.cwd());
   const pkg = JSON.parse(await readFile(boundaryApi.assertRepositoryTarget(root, 'package.json'), 'utf8'));
@@ -178,9 +184,9 @@ async function distributionMap() {
     destinations: ['npm-package', 'release-asset', 'offline-demo', 'github-pages'],
     files,
   };
-  if (dryRun) {
+  if (!write) {
     console.log(`distribution map ok files=${files.length} dry-run=true written=false`);
-    return;
+    return map;
   }
   const path = `.ia.rules/distribution/distribution-map-${pkg.version}.json`;
   boundaryApi.assertRepositoryTarget(root, path);

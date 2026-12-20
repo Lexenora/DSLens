@@ -198,6 +198,7 @@ try {
       throw new Error('namespaces publish/release divergentes');
     run('pages-hook', process.execPath, ['tests/conformance/pages-hook.mjs']);
     run('release-hook', process.execPath, ['tests/conformance/release-hook.mjs']);
+    run('release-assembly', process.execPath, ['tests/conformance/release-assembly.mjs']);
     const publishFlow = await readFile(
       'scripts/publish/flow.mjs',
       'utf8',
