@@ -2,9 +2,9 @@
 
 [Português (Brasil)](../../../README.md) · [English (US)](../en-US/README.md) · **Español**
 
-[![Lenguajes](https://img.shields.io/badge/linguagens-PowerShell%20%7C%20Python%20%7C%20TypeScript%20%7C%20JavaScript-3178c6)](RCF.md)
+[![Lenguajes](https://img.shields.io/badge/linguagens-PowerShell%20%7C%20Python%20%7C%20TypeScript%20%7C%20JavaScript%20%7C%20Rust-3178c6)](RCF.md)
 [![Runtimes](https://img.shields.io/badge/runtimes-PowerShell%205.1%2B%20%7C%20Python%203.11%2B%20%7C%20Node.js%2020.19%2B-43853d)](RCF.md)
-[![Entornos](https://img.shields.io/badge/ambientes-Windows%20%7C%20Linux%20%7C%20Browser%20%7C%20Worker-blue)](rcf/typescript-javascript.md)
+[![Entornos](https://img.shields.io/badge/ambientes-Windows%20%7C%20Linux%20%7C%20macOS%20%7C%20Browser%20%7C%20Worker-blue)](rcf/typescript-javascript.md)
 [![Licencia](https://img.shields.io/badge/licen%C3%A7a-MPL--2.0-brightgreen)](../../../LICENSE)
 [![Pruebas en dev](https://github.com/Lexenora/DSLens/actions/workflows/tests.yml/badge.svg?branch=dev)](https://github.com/Lexenora/DSLens/actions/workflows/tests.yml?query=branch%3Adev)
 
@@ -30,6 +30,12 @@ El paquete npm `@jeancarloem/dslens` se genera en `package/dslens` a partir del 
 La configuración versionada de TypeScript mantiene `target`, `module` y la biblioteca base en `ES2020`. En cada compilación, `target` y la biblioteca ECMAScript se calculan automáticamente como `ES(max(2020, ano UTC atual - 5))`, mientras que `module` permanece en `ES2020`. En 2026 el destino efectivo es `ES2021`. La subruta `@jeancarloem/dslens/build-target` proporciona los metadatos resueltos.
 
 ## Instalación e importaciones
+
+Descarga el archivo `.tgz` de la [última versión](https://github.com/Lexenora/DSLens/releases/latest) para usar la versión de GitHub. Verifica el SHA-256 con el `index.json` de esa versión, guarda el paquete como `dslens.tgz` en la carpeta de la aplicación y ejecuta `npm install ./dslens.tgz`.
+
+Para la CLI y la biblioteca experimentales de Rust, selecciona el informe JSON del sistema y de la arquitectura en la misma versión. Consulta la [guía de instalación y clientes](https://github.com/Lexenora/DSLens/blob/main/docs/rust.md).
+
+El siguiente comando instala la versión del registro npm, que puede ser anterior a la de GitHub.
 
 ```bash
 npm install @jeancarloem/dslens
@@ -76,7 +82,9 @@ console.log(cidade);
 
 ### Mostrar resultados en HTML o Markdown
 
-El plugin es experimental en la compilación de `dev`. La versión publicada en npm aún no incluye estas entradas. Para probar el paquete local, ejecuta `npm ci --ignore-scripts` y `npm run build:dslens` en la raíz de DSLens. En la aplicación de prueba, ejecuta `npm install /caminho/para/DSLens/package/dslens`.
+El paquete `.tgz` incluye el plugin experimental. Las consultas directas funcionan sin FormulaKit. Las transformaciones opcionales conservan el texto de reserva hasta que se pueda verificar la procedencia.
+
+Para probar el código local, ejecuta `npm ci --ignore-scripts` y `npm run build:dslens` en la raíz de DSLens. En la aplicación de prueba, ejecuta `npm install /caminho/para/DSLens/package/dslens`.
 
 El ejemplo requiere un servidor que devuelva `{"cidade":"Recife"}` en `/dados.json`. Sustituye la URL por la dirección real y habilita CORS si el origen es distinto. El mismo fragmento funciona en Markdown que conserve HTML y los atributos `data-*`.
 
@@ -384,7 +392,7 @@ El contrato síncrono seguirá siendo canónico para analizar y recorrer datos y
 
 La sintaxis y la semántica son canónicas. Ningún lenguaje de programación tiene prioridad. TypeScript será una implementación de importación opcional y la fuente para transpilar los artefactos JavaScript de esta familia. La importación del núcleo del navegador no dependerá de Node.js, DOM, empaquetadores ni servicios externos. El paquete ofrecerá JavaScript ejecutable, tipos y código TypeScript por subruta explícita.
 
-## Distribución prevista
+## Distribución
 
 Los canales implementados incluyen Git, submódulos Git, un paquete npm compilable, importación ESM, TypeScript explícito y un archivo JavaScript para cliente/CDN. El submódulo se puede clonar en cualquier ruta. Las implementaciones son independientes del nombre de carpeta y del directorio actual.
 

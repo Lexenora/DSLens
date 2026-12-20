@@ -61,10 +61,10 @@ dependencias=FT-20260810-001 concluída e validada; FT-20260809-002 e FT-2026081
 riscos=Demo simulada; código exibido divergente; fixture distinta da consumida; navegação quebrada em subpath; Pages não publicado; highlighting interferir no exemplo.
 arquivos_previstos=site/*; demo/*; examples/*; .github/workflows/pages.yml; scripts/build/*; scripts/publish/*; scripts/test/*; tests/*; README.md; docs/rcf/distribution.md; .ia.rules/continue.ia; handoff.md.
 aceite=Home aponta para Demos; múltiplas páginas/categorias navegam em Pages; exemplos usam somente o plugin/parser distribuído; código exibido deriva do executado; resultados são reais; fontes JSON/YAML/XML usadas são acessíveis; integração FormulaKit e degradação aparecem sem contornar procedência; publicação e navegação reais são verificadas.
-1/3 Arquitetura e conteúdo [em andamento]
+1/3 Arquitetura e conteúdo [concluído]
   1/3 Inventariar cenários e definir taxonomia mínima [concluído]
   2/3 Criar páginas e navegação compartilhada [concluído]
-  3/3 Vincular código executado, highlight e fontes [em andamento]
+  3/3 Vincular código executado, highlight e fontes [concluído]
 2/3 Integração real [em andamento]
   1/3 Usar artefato distribuído do plugin/parser [concluído]
   2/3 Demonstrar JSON/YAML/XML e FormulaKit opcional [em andamento]
@@ -549,4 +549,5 @@ ENTREGA_20261220_V003=FT-20261214007 publicada em v0.0.3, tag 334f295. Release 4
 ENTREGA_20261220_V004=FT-20261214008 publicada em v0.0.4, tag 786df62. Release 489833985 verificada com 45 downloads, seis alvos nativos e clientes reais. Convergência em eec9590.
 ENTREGA_20261220_SITE004=Issue 1 encerrada pelo módulo oficial com agents:fixed após o aceite de 004 e 008. Página de instalação publicada em f30567e. Pages 50602257846 confirmou 153 arquivos. Home em HTTP 200 com um link de download. Histórico público com v0.0.4, v0.0.3 e v0.0.2.
 ENSAIO_20261220=LocalWorker e33dd368-c9ef-4958-87db-1bf5ccc20c4b em 551df34 passou nas 70 etapas sem Chrome e na instalação offline dos 183 arquivos em Node, browser e worker com TypeScript. SHA-512 reproduzido. Em 0d7fdbe, Chrome local passou nas cinco rotas e no teste de toque com fonte compacta.
-PROXIMO=Qualificar a distribuição 0.0.5 com a triagem de procedência e atualizar o portal. Preservar o bloqueio de execução de transformações sem material verificável. A FT-20261220003 registrou E404 OIDC_TROCA_RECUSADA em v0.0.3 e E401 local. Verificar o vínculo npm antes de novo envio. Concluir a procedência do plugin, as Demos e a FT-20261214009 antes da release final.
+ENTREGA_20261220_V005=Triagem de procedência distribuída na release 489857884 em e4c3764. Conferidos 45 anexos, seis alvos, consumidores Windows x64 e pacote offline. Convergência aff5be9. Pages 50605452791 confirmou 153 arquivos. FT-20261214005 vinculada sem encerrar a issue 2.
+PROXIMO=Validar as instruções atualizadas e os artefatos documentais do próximo estado do portal. Preservar o bloqueio de execução de transformações sem material verificável. A FT-20261220003 registrou E404 OIDC_TROCA_RECUSADA em v0.0.3 e E401 local. Verificar o vínculo npm antes de novo envio. Concluir a procedência do plugin, as Demos e a FT-20261214009 antes da release final.

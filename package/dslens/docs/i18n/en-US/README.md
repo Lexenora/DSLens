@@ -2,9 +2,9 @@
 
 [Português (Brasil)](../../../README.md) · **English (US)** · [Español](../es/README.md)
 
-[![Languages](https://img.shields.io/badge/linguagens-PowerShell%20%7C%20Python%20%7C%20TypeScript%20%7C%20JavaScript-3178c6)](RCF.md)
+[![Languages](https://img.shields.io/badge/linguagens-PowerShell%20%7C%20Python%20%7C%20TypeScript%20%7C%20JavaScript%20%7C%20Rust-3178c6)](RCF.md)
 [![Runtimes](https://img.shields.io/badge/runtimes-PowerShell%205.1%2B%20%7C%20Python%203.11%2B%20%7C%20Node.js%2020.19%2B-43853d)](RCF.md)
-[![Environments](https://img.shields.io/badge/ambientes-Windows%20%7C%20Linux%20%7C%20Browser%20%7C%20Worker-blue)](rcf/typescript-javascript.md)
+[![Environments](https://img.shields.io/badge/ambientes-Windows%20%7C%20Linux%20%7C%20macOS%20%7C%20Browser%20%7C%20Worker-blue)](rcf/typescript-javascript.md)
 [![License](https://img.shields.io/badge/licen%C3%A7a-MPL--2.0-brightgreen)](../../../LICENSE)
 [![Tests on dev](https://github.com/Lexenora/DSLens/actions/workflows/tests.yml/badge.svg?branch=dev)](https://github.com/Lexenora/DSLens/actions/workflows/tests.yml?query=branch%3Adev)
 
@@ -30,6 +30,12 @@ The npm package `@jeancarloem/dslens` is built in `package/dslens` from the root
 The versioned TypeScript configuration keeps `target`, `module` and the base library at `ES2020`. Each build automatically derives `target` and the ECMAScript library as `ES(max(2020, ano UTC atual - 5))` while `module` remains `ES2020`. In 2026 the effective target is `ES2021`. The `@jeancarloem/dslens/build-target` subpath provides the resolved metadata.
 
 ## Installation and imports
+
+Download the `.tgz` file from the [latest release](https://github.com/Lexenora/DSLens/releases/latest) to use the GitHub version. Verify its SHA-256 against the release’s `index.json`, save the package as `dslens.tgz` in your application directory and run `npm install ./dslens.tgz`.
+
+For the experimental Rust CLI and library, select the JSON report for your operating system and architecture in the same release. See the [installation and client guide](https://github.com/Lexenora/DSLens/blob/main/docs/rust.md).
+
+The command below installs the version in the npm registry, which may be older than the GitHub version.
 
 ```bash
 npm install @jeancarloem/dslens
@@ -76,7 +82,9 @@ console.log(cidade);
 
 ### Display results in HTML or Markdown
 
-The plugin is experimental in the `dev` build. The version on npm does not yet include these entry points. To try the local package, run `npm ci --ignore-scripts` and `npm run build:dslens` in the DSLens root. In the test application, run `npm install /caminho/para/DSLens/package/dslens`.
+The `.tgz` package includes the experimental plugin. Direct queries work without FormulaKit. Optional transformations retain the fallback text until provenance can be verified.
+
+To test local code, run `npm ci --ignore-scripts` and `npm run build:dslens` in the DSLens root. In the test application, run `npm install /caminho/para/DSLens/package/dslens`.
 
 This example expects a server that returns `{"cidade":"Recife"}` at `/dados.json`. Replace the URL with the actual address and enable CORS if the origin differs. The same snippet works in Markdown that preserves HTML and `data-*` attributes.
 
@@ -384,7 +392,7 @@ The synchronous contract will remain canonical for parsing and navigating availa
 
 Syntax and semantics are canonical. No programming language takes priority. TypeScript will provide an optionally importable implementation and the source for transpiling JavaScript artifacts in this family. Importing the browser core will require no Node.js, DOM, bundler or external service. The package will offer executable JavaScript, types and TypeScript source through an explicit subpath.
 
-## Planned distribution
+## Distribution
 
 Implemented channels include Git, Git submodules, a buildable npm package, ESM imports, explicit TypeScript and a JavaScript file for clients/CDNs. The submodule checkout can use any path. Implementations are independent of the folder name and current directory.
 
