@@ -26,3 +26,9 @@ Node 22.21.0 local passou em agent:verify, nos testes dos hooks e da montagem, n
 Após a aprovação, o ensaio oficial de update:agents ainda selecionou a v0.1.23 com os mesmos 21 arquivos. O lock local ignorado pelo Git registra a última atualização v0.1.23. A versão instalada e validada é a v0.1.22. O atualizador normal inclui commit e push.
 
 Na v0.1.23, shared-lifecycle exige delegação integral e comprovação da cadeia no YAML. A rota comum em release-publish prepara e envia apenas os manifestos npm da raiz antes de validar a montagem. O DSLens precisa projetar também Rust, bindings e plugin. Em repo-tools, releaseLocal chama buildDist e syncActiveRuntime, que exigem a fonte da Norma. release-trigger-policy exige o ZIP da Norma. Os hooks prepare e verify não substituem essa montagem. Aguardar suporte oficial ao consumidor na origem, revalidar o plano antes do primeiro envio e repetir o aceite da etapa 3 sem alterar as proteções.
+
+### Revisão do diagnóstico em 20/12/2026
+
+O LocalWorker f7d273f9 recebeu somente a análise da rota. Leu consumer.mjs e release-publish.js. Após 706,749 s, o passo 29 bloqueou context_recall por quatro ações consecutivas sem progresso. O resultado WORKER_INCOMPLETE não trouxe parecer nem demonstrou falha de infraestrutura. A revisão Q8S 1 registrou 2/10 pelo trabalho pertinente sem comparação ou proposta entregue. A árvore limpa em dev no recibo coincidiu com a conferência em 6a1878f. O job foi preservado sem reinício.
+
+A reprodução em 367e38b e os logs da CI permanecem como evidências independentes. O novo ensaio ainda selecionou a v0.1.23. Retomar com uma versão que resolva a lacuna 23. Primeiro conferir o preparo e a retomada do consumidor sem envio. Depois validar o YAML e os anexos, aplicar a atualização oficial em dev e conferir a matriz completa. A compactação nativa N7C não está disponível neste cliente.
