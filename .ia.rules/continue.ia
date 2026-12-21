@@ -562,3 +562,5 @@ FT-20261220005|criado_em=2026-12-20T14:31:25-03:00|nome=Qualificação e publica
 PROXIMO_011=Release 490262355 e Pages 50659679167 preservados. Jobs encerrados sem parecer, com diagnóstico e Q8S na FT-20261220006. Revalidação técnica concluída em 2d9451d, pendente de validação humana. Registro npm condicionado à FT-20261220003.
 
 FT-20261220006|criado_em=2026-12-20T15:22:24-03:00|nome=Revisão do Localworker e revalidação após a v0.1.1|classe=implementacao_codigo|status=concluído|fim=2026-12-20T17:29:23-03:00|base=cba2748|contexto=.ia.rules/state/contexts/FT-20261220005/FT-20261220006.md
+
+FT-20261220007|criado_em=2026-12-20T21:28:10-03:00|nome=Compatibilidade da CI com a governança|classe=implementacao_codigo|status=em andamento|base=367e38b|contexto=.ia.rules/state/contexts/FT-20261220007/master.md
