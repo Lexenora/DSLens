@@ -18,6 +18,8 @@ O papel Final DEVE:
 4. manter configuração, estado, cache e artefato local fora do núcleo gerenciado;
 5. validar integração, atualização futura, remoção e ausência de regressão.
 
+Preservar um script do produto na atualização NÃO DEVE autorizar seu uso para substituir a governança. Para a mesma finalidade, a entrada local DEVE delegar a operação inteira ao mecanismo oficial conforme `../core/authority.md` §§3–4. Chamar o oficial só para validar e executar o efeito por conta própria constitui Fluxo Paralelo. Um homônimo de finalidade distinta permanece sob autoridade do produto.
+
 O papel Final não autoriza atravessar a raiz Git associada à solicitação. Dependência, upstream, submódulo, worktree, nested repo ou projeto irmão PODE ser inspecionado somente quando necessário, mas permanece fora de toda mutação e operação Git até receber prompt próprio sob sua própria governança.
 
 Particularidade do produto pertence ao RCF/cenário do consumidor; particularidade operacional pertence à extensão local. Nenhuma delas reescreve contrato global.

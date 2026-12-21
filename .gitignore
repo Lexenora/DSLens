@@ -229,6 +229,7 @@ __pycache__/
 !/.ia.rules/scenarios/release/scripts/release-publish.ts
 !/.ia.rules/scenarios/release/scripts/release-workflow.js
 !/.ia.rules/scenarios/release/scripts/release-workflow.ts
+!/.ia.rules/scenarios/visual/interface.md
 !/.ia.rules/scenarios/visual/precision.md
 !/.ia.rules/scenarios/web/institutional-site/scenario.md
 !/.ia.rules/scenarios/web/page-like/capabilities/browser.md

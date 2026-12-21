@@ -20,6 +20,7 @@ const { resolveExistingReleaseTrigger } = require("./release-trigger-policy");
 const { filterOutput } = require("./to-ia");
 const { runPackageRegistryLifecycle } = require("../../../scenarios/release/scripts/package-registry");
 const { runReleaseHook } = require("../../../scenarios/release/scripts/release-hooks");
+const { verifyLifecycle } = require("./shared-lifecycle");
 const { assertRepositoryGit, assertRepositoryTarget, replaceRepositoryFile, resolveRepositoryBoundary } = require("./repository-boundary");
 const { loadCatalog, sha256, validateDescriptor } = require("./unit-manager");
 
@@ -1061,6 +1062,7 @@ function readExistingReleaseMetadata() {
 /** Executa verify no fluxo deste módulo; centraliza contrato reutilizável e preserva validações do chamador. */
 function verify() {
   if (repositoryProfile() !== "canonical-constructor") return verifyInstalledGovernance();
+  verifyLifecycle(ROOT_DIR);
   const checks = [];
   let documentationDeclarations = 0;
   const manualJavaScript = listFiles(SOURCE_RULES_DIR).filter((filePath) => path.extname(filePath) === ".js" && isManagedScriptPath(filePath));
@@ -1147,6 +1149,8 @@ function verifyInstalledGovernance() {
     ? { script: governance.productVerifyScript.trim(), status: "declarado-nao-executado" }
     : { status: "nao-declarado" };
   return ok("VERIFY_CONSUMER_OK", {
+    lifecycle: verifyLifecycle(ROOT_DIR),
+    workflows: require("./workflow-manager").verifyInstalled(ROOT_DIR),
     installedFiles: installed.size,
     normativeNodes: normativeIndex.nodes.length,
     productGate,
@@ -1200,7 +1204,8 @@ function testAll() {
   runProcess(process.execPath, [path.join(ROOT_DIR, "test", "context-command-cache.test.js")]);
   runProcess(process.execPath, [path.join(ROOT_DIR, "test", "state-request.test.js")]);
   runProcess(process.execPath, [path.join(ROOT_DIR, "test", "documentation-consumer.test.js")]);
-  return ok("TEST_OK", { suites: 34 });
+  runProcess(process.execPath, [path.join(ROOT_DIR, "test", "release-trigger.test.js")]);
+  return ok("TEST_OK", { suites: 35 });
 }
 
 /** Executa validateIndex no fluxo deste módulo; centraliza contrato reutilizável e preserva validações do chamador. */
@@ -1778,9 +1783,56 @@ function gitReleaseNotes() {
   return ok("GIT_RELEASE_NOTES_OK", { commits: log });
 }
 
-/** Executa releaseLocal no fluxo deste módulo; centraliza contrato reutilizável e preserva validações do chamador. */
+/** Seleciona o perfil e comprova as entradas reais também no ensaio, sem construir nem gravar. */
+function releasePlan(version) {
+  const profile = repositoryProfile();
+  const pkg = JSON.parse(fs.readFileSync(PACKAGE_PATH, "utf8"));
+  if (pkg.agentsGovernance?.repositoryProfile && pkg.agentsGovernance.repositoryProfile !== profile) {
+    throw new Error("PERFIL_RELEASE_INVALIDO");
+  }
+  const plan = profile === "canonical-constructor" ? constructorPlan() :
+    require("./release-trigger-policy").productPlan(ROOT_DIR, version, pkg.agentsGovernance?.release);
+  const docs = require("../../../scenarios/content-publication/scripts/documentation-portal").snapshot(ROOT_DIR, "HEAD");
+  return { ...plan, documents: docs.files.size, documentationHash: docs.digest };
+}
+
+/** Exige as fontes e a matriz apenas para a distribuição da própria Norma. */
+function constructorPlan() {
+  assertBuildConfiguration();
+  validateRuntimeMatrix();
+  const manifest = readSourceDistributionManifest();
+  return { profile: "canonical-constructor", sources: manifest.entries.length };
+}
+
+/** Verifica o resultado mesmo em retomada. Nenhum hook de montagem é repetido depois da materialização. */
+function releaseProduct(release, plan) {
+  const { assembleProduct, verifyProduct } = require("./release-trigger-policy");
+  if (readPackageVersion() !== release.version) throw new Error("RELEASE_PRODUTO_VERSAO_DIVERGENTE");
+  let delivery = plan;
+  if (!plan.metadata) {
+    runReleaseHook("prepare", { ...release, plan });
+    const docs = require("../../../scenarios/release/scripts/release-workflow").documentationAsset(ROOT_DIR, release.version, release.commit);
+    const notes = buildReleaseNotes(release.version);
+    if (plan.assembly) {
+      runReleaseHook("assemble", { ...release, plan, notes, documentation: docs });
+      require("./release-trigger-policy").hashInputs(ROOT_DIR, plan);
+    }
+    delivery = assembleProduct(ROOT_DIR, plan, release.commit, notes, docs);
+  }
+  const { commit, assets } = delivery.metadata;
+  const payload = { ...release, commit, assets, directory: plan.directory, archive: plan.directory + "/" + assets[0].name };
+  runPackageRegistryLifecycle("release", { ...payload, packageRegistry: CONFIGURATION.packageRegistry || {} }, { rootDir: ROOT_DIR });
+  const verify = runReleaseHook("verify", payload);
+  verifyProduct(ROOT_DIR, plan);
+  return ok("RELEASE_OK", { ...payload, verify, reused: Boolean(plan.metadata) });
+}
+
+/** Encaminha a montagem ao perfil local antes de qualquer hook ou geração de arquivo. */
 function releaseLocal(args = []) {
-  const release = resolveRelease(args[0] || "");
+  verifyLifecycle(ROOT_DIR, "release");
+  const release = resolveRelease(args[0] || "", true);
+  const plan = releasePlan(release.version);
+  if (plan.profile === "consumer") return releaseProduct(release, plan);
   const prepare = runReleaseHook("prepare", release);
   const documentation = require("../../../scenarios/release/scripts/release-workflow").documentationAsset(ROOT_DIR, release.version, release.commit);
   const notes = buildReleaseNotes(release.version);
@@ -1792,6 +1844,7 @@ function releaseLocal(args = []) {
 
 /** Executa releaseTrigger no fluxo deste módulo; centraliza contrato reutilizável e preserva validações do chamador. */
 function releaseTrigger(args = []) {
+  verifyLifecycle(ROOT_DIR, "release");
   const requestedVersion = String(args[0] || "").trim();
   if (!requestedVersion) {
     console.error("PARAMETRO_NORMATIVO_AUSENTE:version");
@@ -1983,7 +2036,7 @@ function readPackageVersion() {
 }
 
 /** Executa resolveRelease no fluxo deste módulo; centraliza contrato reutilizável e preserva validações do chamador. */
-function resolveRelease(value) {
+function resolveRelease(value, localAssembly = false) {
   const raw = String(value || "").trim();
   const commit = runProcess("git", ["rev-parse", "HEAD"]).stdout.trim();
   const baseTag = findLatestReleaseTag();
@@ -2006,7 +2059,7 @@ function resolveRelease(value) {
     inference = "manifesto-inicial";
   }
 
-  assertReleaseTagAvailable(version);
+  assertReleaseTagAvailable(version, explicit && localAssembly ? commit : "");
   return { baseTag, commit, explicit, inference, version };
 }
 
@@ -2019,11 +2072,18 @@ function findLatestReleaseTag() {
   return tags.find((tag) => /^v?\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?$/u.test(tag)) || "";
 }
 
-/** Executa assertReleaseTagAvailable no fluxo deste módulo; centraliza contrato reutilizável e preserva validações do chamador. */
-function assertReleaseTagAvailable(version) {
+/** Só a remontagem verificada na CI pode reencontrar a tag do próprio gatilho. */
+function assertReleaseTagAvailable(version, trigger) {
   const tag = `v${version}`;
   const exists = runProcess("git", ["rev-parse", "--verify", `refs/tags/${tag}`], { optional: true });
   if (exists.status === 0) {
+    if (trigger && process.env.GITHUB_ACTIONS === "true" && process.env.GITHUB_SHA === trigger &&
+        runProcess("git", ["rev-parse", "refs/tags/" + tag + "^{commit}"]).stdout.trim() === trigger) {
+      const plan = releasePlan(version);
+      if (plan.publisher && plan.metadata && runProcess("git", ["show", "HEAD:release"]).stdout.trim() === version &&
+          runProcess("git", ["diff-tree", "--no-commit-id", "--name-only", "-r", "HEAD"]).stdout.trim() === "release" &&
+          !runProcess("git", ["diff", "--name-only", "HEAD"]).stdout.trim()) return;
+    }
     throw new Error(`VERSAO_JA_PUBLICADA:${tag}`);
   }
 }
@@ -2322,6 +2382,7 @@ module.exports = {
   main,
   resolveExistingReleaseTrigger,
   resolveRelease,
+  releasePlan,
   validateSourceDistributionManifest,
   validateDist,
   verify,

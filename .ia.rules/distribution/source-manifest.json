@@ -2083,6 +2083,23 @@
       ]
     },
     {
+      "path": ".ia.rules/scenarios/visual/interface.md",
+      "profile": "consumer-scenario",
+      "destination": ".ia.rules/scenarios/visual/interface.md",
+      "purpose": "Planejamento, prototipação e validação de UX/UI",
+      "roles": [
+        "final",
+        "constructor"
+      ],
+      "condition": "interface-design-or-implementation",
+      "ownership": "managed",
+      "validation": [
+        "source-exists",
+        "destination-unique",
+        "integrity-at-build"
+      ]
+    },
+    {
       "path": ".ia.rules/scenarios/visual/precision.md",
       "profile": "consumer-scenario",
       "destination": ".ia.rules/scenarios/visual/precision.md",

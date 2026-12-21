@@ -1141,6 +1141,8 @@ function mergePackageManifest(localContent, remoteContent) {
   merged["agentsGovernance"] = {
     ...policy,
     installedScripts,
+    // A declaração de entrega pertence ao produto, inclusive durante atualizações repetidas.
+    ...(Object.hasOwn(previousGovernance, "release") ? { release: previousGovernance.release } : {}),
     repositoryProfile: previousGovernance.repositoryProfile === "canonical-constructor" ? "canonical-constructor" : "consumer",
     ...(typeof previousGovernance.productVerifyScript === "string" && previousGovernance.productVerifyScript.trim()
       ? { productVerifyScript: previousGovernance.productVerifyScript.trim() }

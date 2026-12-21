@@ -118,8 +118,9 @@
   },
   "agentsUpstream": {
     "schema": 1,
-    "upstreamRepository": "Axiotrel/agents.md",
+    "upstreamRepository": "Axiotrel/governance",
     "predecessorRepositories": [
+      "Axiotrel/agents.md",
       "jcempro/agents.md",
       "JeanCarloEM/agents.md"
     ]
@@ -304,7 +305,6 @@
     "dependencies": [],
     "optionalDependencies": [],
     "installedScripts": {},
-    "repositoryProfile": "consumer",
     "release": {
       "versionFiles": [
         "manifests/dslens.json",
@@ -513,7 +513,8 @@
         }
       ],
       "publisher": "scripts/release/publisher.mjs"
-    }
+    },
+    "repositoryProfile": "consumer"
   },
   "devDependencies": {
     "esbuild": "^0.25.6",

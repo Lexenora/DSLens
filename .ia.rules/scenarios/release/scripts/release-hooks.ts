@@ -13,7 +13,7 @@ const { runHookChain } = require("../../../core/runtime/scripts/extension-contra
 const ROOT_DIR = path.resolve(__dirname, "..", "..", "..", "..");
 const HOOK_PATH = path.join(ROOT_DIR, ".ia.rules", "hooks", "release.js");
 const CORE_HOOK_PATH = path.join(ROOT_DIR, ".ia.rules", "hooks", "core.js");
-const EVENTS = new Set(["prepare", "verify", "published"]);
+const EVENTS = new Set(["prepare", "verify", "published", "projectVersion", "prepareVersion", "assemble"]);
 
 /** Representa entrada inválida do hook de release sem converter falha de uso em erro interno. */
 class UsageError extends Error {}
@@ -23,7 +23,10 @@ function runReleaseHook(event, payload = {}) {
   if (!EVENTS.has(event)) {
     throw new UsageError(`EVENTO_HOOK_INVALIDO:${event || "(vazio)"}`);
   }
-  const layers = [optionalHook("core", CORE_HOOK_PATH, event), optionalHook("release", HOOK_PATH, event)].filter(Boolean);
+  const local = optionalHook("release", HOOK_PATH, event);
+  const extension = ["projectVersion", "prepareVersion", "assemble"].includes(event);
+  if (extension && !local) throw new Error("RELEASE_HOOK_AUSENTE:" + event);
+  const layers = extension ? [local] : [optionalHook("core", CORE_HOOK_PATH, event), local].filter(Boolean);
   if (!layers.length) return { event, executed: false };
   const result = runHookChain(event, payload, layers);
   return { event, executed: true, result: result.observations };
@@ -44,7 +47,10 @@ if (require.main === module) {
       process.stdout.write("Uso: release-hooks <prepare|verify|published> [versao] [asset]\n");
       return;
     }
-    const result = runReleaseHook(event, { asset, version });
+    if (["assemble", "projectVersion", "prepareVersion"].includes(event)) throw new UsageError("EVENTO_INTERNO");
+    const result = event === "publisher"
+      ? require("../../../core/runtime/scripts/release-trigger-policy").publishProduct(ROOT_DIR, version)
+      : runReleaseHook(event, { asset, version });
     process.stdout.write(`${JSON.stringify(result)}\n`);
   } catch (error) {
     process.stderr.write(`${error.message}\n`);

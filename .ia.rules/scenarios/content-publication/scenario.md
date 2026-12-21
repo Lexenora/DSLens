@@ -4,7 +4,7 @@ Extensão de `../../agents.inc.md` §17; aplicar `MN-2119`, `MN-DENS`, `MN-PRES`
 
 ## 1. Escopo e independência
 
-`publish`/`publicar` representa somente a publicação de conteúdo de Negócio. Pode usar comando, manifesto temporário, sinalizador, gatilho ou arquitetura equivalente, conforme RCF. NÃO DEVE criar ou alterar versão, tag, asset, release, `latest`, nota de release ou commit `release:`; o cenário Release é independente e não é dependência implícita.
+`publish`/`publicar` representa somente a publicação de conteúdo de Negócio. Toda entrada DEVE delegar ao orquestrador oficial `publish` (`shared:lifecycle:publish`). Comando, manifesto temporário, sinalizador, gatilho ou arquitetura equivalente previstos no RCF só PODEM especializar o fluxo por hook formal. A publicação NÃO DEVE criar ou alterar versão, tag, asset, release, `latest`, nota de release ou commit `release:`. O cenário Release é independente e não é dependência implícita.
 
 ## 2. Integração e extensão
 

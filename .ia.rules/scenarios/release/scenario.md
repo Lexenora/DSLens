@@ -4,7 +4,7 @@ Extensão de `../../agents.inc.md` §17; aplicar `MN-2119`, `MN-DENS`, `MN-PRES`
 
 ## 1. Escopo e separação
 
-Release identifica versão de software/framework, commit, tag, asset e registro remoto. `publish`/`publicar` são exclusivos do cenário Publicação de Conteúdo e NUNCA DEVEM acionar, nomear ou especializar release. Contrato público, customização e extensão devem usar hooks formais; fork/edição direta do mecanismo comum só são admitidos quando hook não expressar a necessidade e a autoridade registrar a exceção.
+Release identifica versão de software/framework, commit, tag, asset e registro remoto. `publish`/`publicar` são exclusivos do cenário Publicação de Conteúdo e NUNCA DEVEM acionar, nomear ou especializar release. Toda entrada DEVE delegar ao orquestrador oficial `release` (`shared:lifecycle:release`) e preservar o gatilho e o workflow oficiais. Contrato público, customização e extensão DEVEM usar hooks formais. Hook insuficiente NÃO DEVE justificar fork, edição direta ou fluxo paralelo. A exceção exige autoridade e registro conforme `../governance/official-gap.md` §3.
 
 ## 2. Versão e geração
 
@@ -14,7 +14,27 @@ Quando houver `package.json`, o mantenedor DEVE reconciliar os campos públicos 
 
 Build DEVE ser determinístico, validar antes/depois, gerar manifestos e notas locais em PT-BR sem dependência externa obrigatória e produzir asset versionado. Manifesto DEVE vincular versão, tag, commit, release anterior, arquivos, hash de notas e asset. Mesmo input e commit DEVEM gerar conteúdo lógico idêntico; relógio, ordem não estável, estado residual e rede NÃO DEVEM alterar o artefato.
 
-O release DEVE materializar em `./.ia.rules/` versão atual explícita, manifesto completo de arquivos e hashes e projeção rastreável do `package.json`. Sua seleção nasce do manifesto positivo `CT-9` e mantém os perfis e destinos do cenário `scenario.constructor-operation`; path sob `src/`, extensão ou denylist não autorizam publicação. O pacote consumidor DEVE excluir automação interna, experimental ou de desenvolvimento e conservar somente metadados, dependências e scripts públicos normatizados necessários ao consumo. `builder-internal`, entrada não declarada e gerado sem autoridade são proibidos. Validação compara pacote, manifesto, dist, ZIP, update e estado real e rejeita arquivo gerenciado ausente, excedente ou divergente.
+O release da Norma DEVE materializar em `./.ia.rules/` versão atual explícita, manifesto completo de arquivos e hashes e projeção rastreável do `package.json`. Sua seleção nasce do manifesto positivo `CT-9` e mantém os perfis e destinos do cenário `scenario.constructor-operation`; path sob `src/`, extensão ou denylist não autorizam publicação. O pacote consumidor DEVE excluir automação interna, experimental ou de desenvolvimento e conservar somente metadados, dependências e scripts públicos normatizados necessários ao consumo. `builder-internal`, entrada não declarada e gerado sem autoridade são proibidos. Validação compara pacote, manifesto, dist, ZIP, update e estado real e rejeita arquivo gerenciado ausente, excedente ou divergente.
+
+### 2.1 Seleção antes da preparação
+
+O orquestrador DEVE resolver o perfil pelo manifesto local antes de alterar a versão. A montagem da Norma, sua matriz de runtimes e seu ZIP são exclusivos de `agentsGovernance.repositoryProfile=canonical-constructor`. No consumidor, `agentsGovernance.release.assets` DEVE listar primeiro o pacote do produto e depois os anexos adicionais. Cada item declara `source` relativo à raiz e `name` simples de publicação, com substituição opcional de `{version}`. Exemplo de item — `{"source":"out/app.zip","name":"app-v{version}.zip"}`. Use entradas prontas do build do produto. A montagem oficial acrescenta notas e documentação. A seleção NÃO DEVE incluir segredos, arquivos da Norma, nomes repetidos ou caminhos externos.
+
+O ensaio e a execução DEVEM conferir a mesma seleção e fontes documentais. O ensaio informa o perfil e as entradas sem executar hooks, escrever, alterar Git ou acessar a rede. Antes do primeiro envio, execute a montagem e os hooks de preparo e verificação. Ausência de contrato, arquivo vazio ou divergência DEVE bloquear. No consumidor, o workflow DEVE publicar os caminhos registrados no manifesto da entrega, preservando o gatilho e o hook de confirmação. A retomada DEVE conferir versão, revisão, seleção e hashes antes de reutilizar a montagem. A confirmação exige a tag no commit publicado e os anexos íntegros do perfil.
+
+### 2.2 Montagem diferida do consumidor
+
+O atualizador DEVE preservar `agentsGovernance.release` local. As opções abaixo estendem §2.1. Só a fase declarada PODE diferir a exigência dos bytes. O ensaio confere declarações, caminhos, colisões e delegação sem carregar código local. Falha de fase DEVE impedir a próxima.
+
+- `versionFiles` lista todos os caminhos alterados, inclusive package.json e locks npm existentes. Em `.ia.rules/hooks/release.js`, use exportações síncronas `exports.projectVersion` e `exports.prepareVersion` com contexto `{event,payload}`. A primeira recebe `payload.version` e DEVE retornar sem efeitos `{files:[{path,sha256}]}` dos bytes futuros. A segunda recebe também `payload.files` e DEVE criar somente o commit local `chore: prepara release v<versão>`. O orquestrador confere revisão, caminhos, hashes, versão e limpeza antes de avançar.
+- `assembly: true` exige `exports.assemble` no mesmo hook após o preparo da versão. Use `payload.version`, `payload.commit` e `payload.plan.files` para gerar as entradas de `assets`. A origem PODE usar `.ia.rules/cache/assembly/{commit}/` com a revisão completa. A montagem oficial conserva notas, documentação, manifesto e verificação. Só o orquestrador envia o gatilho.
+- `ciAssets` declara os arquivos exclusivos da CI no mesmo formato de `assets`. Exige `publisher`, caminho de script Node versionado. No mesmo job, após obter todos os arquivos, execute uma vez cada comando abaixo com VERSION do gatilho. Nenhum outro passo PODE publicar. A etapa intermediária confere a seleção e chama o script com o caminho de um JSON `{schema,version,commit,trigger,assets,proof}`. Cada anexo contém `name,path,size,sha256`. O script DEVE qualificar a entrega, reutilizar rascunho e uploads íntegros, incluir a linha `proof` no corpo da release, publicar no gatilho e falhar em divergência. A prova vincula a seleção completa à versão e às duas revisões. A CI e o acompanhamento DEVEM confrontar prova, tag e anexos com o provedor.
+
+```sh
+node .ia.rules/core/runtime/scripts/repo-tools.js agent:release "$VERSION"
+node .ia.rules/scenarios/release/scripts/release-hooks.js publisher "$VERSION"
+node .ia.rules/scenarios/release/scripts/release-hooks.js published "$VERSION"
+```
 
 ## 3. Fluxo, rastreabilidade e hooks
 

@@ -20,7 +20,7 @@ const CONFIGURATION = loadConfiguration(ROOT_DIR);
 class UsageError extends Error {}
 
 /** Executa main no fluxo deste módulo; centraliza contrato reutilizável e preserva validações do chamador. */
-function main(argv = process.argv.slice(2)) {
+function main(argv = process.argv.slice(2), resume = null) {
   const options = parseArgs(argv);
   if (options.help) {
     process.stdout.write(help());
@@ -34,16 +34,24 @@ function main(argv = process.argv.slice(2)) {
     return 0;
   }
 
-  assertPreflight(preflight);
-  prepareVersionCommit(version, options);
-  prepareArtifactCommit(version, options);
+  if (resume) resume.assertPreflight(preflight);
+  else assertPreflight(preflight);
+  if (resume && preflight.selection.versionFiles) {
+    const commit = preflight.selection.metadata?.commit || run("git", ["rev-parse", "HEAD"]).stdout.trim();
+    const pathName = assertRepositoryTarget(resolveRepositoryBoundary(ROOT_DIR), ".ia.rules/cache/version-" + version + ".json");
+    const projection = JSON.parse(fs.readFileSync(pathName, "utf8"));
+    verifyLinkedCommit(version, projection, commit);
+  }
+  if (!resume) prepareVersionCommit(version, preflight.selection);
+  const product = prepareArtifactCommit(version, preflight.selection, resume?.runTransient);
   const trigger = createAndPushTrigger(version, options);
-  const remote = options.noWatch || !preflight.gh ? null : waitForRemoteRelease(version, trigger.commit, options);
+  const remote = options.noWatch || !preflight.gh ? null : waitForRemoteRelease(version, trigger.commit, options, product);
 
   printJson({
     code: remote ? "RELEASE_PUBLISH_OK" : "RELEASE_TRIGGER_ENVIADO",
     configuration: publicOptions(options),
     githubCli: preflight.gh,
+    resumed: Boolean(resume),
     triggerCommit: trigger.commit,
     version,
     ...(remote ? remote : {}),
@@ -105,13 +113,15 @@ function publicOptions(options) {
 
 /** Executa inspectPreflight no fluxo deste módulo; centraliza contrato reutilizável e preserva validações do chamador. */
 function inspectPreflight(version, options = { branch: "dev", workflow: "release.yml" }) {
+  require("../../../core/runtime/scripts/shared-lifecycle").verifyLifecycle(ROOT_DIR, "release", options.workflow);
   const branch = run("git", ["branch", "--show-current"]).stdout.trim();
-  const dirty = run("git", ["status", "--porcelain"], { optional: true }).stdout.trim().split(/\r?\n/u).filter(Boolean);
+  const dirty = run("git", ["--no-optional-locks", "status", "--porcelain"], { optional: true }).stdout.trim().split(/\r?\n/u).filter(Boolean);
   const tag = `v${version}`;
   const localTag = run("git", ["rev-parse", "--verify", `refs/tags/${tag}`], { optional: true }).status === 0;
-  const workflow = path.join(ROOT_DIR, ".github", "workflows", options.workflow);
+  const workflow = assertRepositoryTarget(resolveRepositoryBoundary(ROOT_DIR), path.join(".github", "workflows", options.workflow));
   const gh = run("gh", ["--version"], { optional: true }).status === 0;
-  return { branch, dirty, expectedBranch: options.branch, gh, localTag, tag, workflow: fs.existsSync(workflow) };
+  const selection = require("../../../core/runtime/scripts/repo-tools").releasePlan(version);
+  return { selection, branch, dirty, expectedBranch: options.branch, gh, localTag, tag, workflow: fs.existsSync(workflow) };
 }
 
 /** Executa assertPreflight no fluxo deste módulo; centraliza contrato reutilizável e preserva validações do chamador. */
@@ -130,8 +140,58 @@ function assertPreflight(preflight) {
   }
 }
 
-/** Executa prepareVersionCommit no fluxo deste módulo; centraliza contrato reutilizável e preserva validações do chamador. */
-function prepareVersionCommit(version, options) {
+/** Lê a saída Git da raiz com os mesmos limites e tratamento de erros da publicação. */
+function readGit(...args) {
+  return run("git", args).stdout.trim();
+}
+
+/** Confere a projeção antes de permitir o preparo e compara os blobs do único commit resultante. */
+function prepareLinkedVersion(version, versionFiles) {
+  const { runReleaseHook } = require("./release-hooks");
+  const before = readGit("rev-parse", "HEAD");
+  const branch = readGit("branch", "--show-current");
+  const files = runReleaseHook("projectVersion", { version }).result[0].result?.files;
+  if (!Array.isArray(files) || files.length !== versionFiles.length || versionFiles.some(name =>
+    !files.some(file => file?.path === name && /^[a-f0-9]{64}$/u.test(file.sha256))) ||
+    before !== readGit("rev-parse", "HEAD") || branch !== readGit("branch", "--show-current") || readGit("status", "--porcelain")) {
+    throw new Error("RELEASE_PROJECAO_INVALIDA");
+  }
+  const projection = { before, branch, files };
+  replaceRepositoryFile(resolveRepositoryBoundary(ROOT_DIR), ".ia.rules/cache/version-" + version + ".json", JSON.stringify(projection));
+  runReleaseHook("prepareVersion", { version, files });
+  verifyLinkedCommit(version, projection, readGit("rev-parse", "HEAD"));
+}
+
+/** Também rejeita a retomada de um commit que falhou na conferência da projeção. */
+function verifyLinkedCommit(version, { before, branch, files }, commit) {
+  if (!/^[a-f0-9]{40,64}$/u.test(before)) throw new Error("RELEASE_BASE_INVALIDA");
+  const changed = readGit("diff", "--name-only", "--no-renames", before, commit).split("\n");
+  const previous = JSON.parse(readGit("show", before + ":package.json"));
+  const current = JSON.parse(readGit("show", commit + ":package.json"));
+  previous.version = version;
+  if (JSON.stringify(previous) !== JSON.stringify(current) ||
+      readGit("log", "-1", "--format=%P", commit) !== before || readGit("log", "-1", "--format=%s", commit) !== "chore: prepara release v" + version ||
+      branch !== readGit("branch", "--show-current") || readGit("status", "--porcelain") || changed.length !== files.length) {
+    throw new Error("RELEASE_COMMIT_INVALIDO");
+  }
+  for (const file of files) {
+    const bytes = childProcess.execFileSync("git", ["show", commit + ":" + file.path],
+      { cwd: ROOT_DIR, windowsHide: true, timeout: 30000, maxBuffer: 64 * 1024 * 1024 });
+    if (!changed.includes(file.path) || require("crypto").createHash("sha256").update(bytes).digest("hex") !== file.sha256) {
+      throw new Error("RELEASE_PROJECAO_DIVERGENTE:" + file.path);
+    }
+    if (["package.json", "package-lock.json", "npm-shrinkwrap.json"].includes(file.path)) {
+      const pkg = JSON.parse(bytes.toString("utf8"));
+      if (pkg.version !== version || pkg.packages?.[""] && pkg.packages[""].version !== version) {
+        throw new Error("RELEASE_VERSAO_DIVERGENTE:" + file.path);
+      }
+    }
+  }
+}
+
+/** Usa a projeção contratada somente no consumidor que declarou versões vinculadas. */
+function prepareVersionCommit(version, selection) {
+  if (selection.versionFiles) return prepareLinkedVersion(version, selection.versionFiles);
   const boundary = resolveRepositoryBoundary(ROOT_DIR);
   const locks = ["package-lock.json", "npm-shrinkwrap.json"].filter((name) => fs.existsSync(path.join(ROOT_DIR, name)));
   const files = ["package.json", ...locks];
@@ -146,24 +206,28 @@ function prepareVersionCommit(version, options) {
   run("git", ["add", "--", ...files]);
   assertStagedPaths(files);
   run("git", ["commit", "-m", `chore: prepara release v${version}`]);
-  run("git", ["push", options.remote, options.branch], { timeout: 120000 });
 }
 
-/** Executa prepareArtifactCommit no fluxo deste módulo; centraliza contrato reutilizável e preserva validações do chamador. */
-function prepareArtifactCommit(version, options) {
-  run(process.execPath, [path.join(ROOT_DIR, ".ia.rules", "core", "runtime", "scripts", "repo-tools.js"), "agent:release", version], { timeout: 900000 });
-  run(process.execPath, [path.join(ROOT_DIR, ".ia.rules", "core", "runtime", "scripts", "repo-tools.js"), "agent:verify"], { timeout: 900000 });
-  run("git", ["add", "--", "dist", "index.json"]);
-  const stagedArtifact = run("git", ["diff", "--cached", "--name-status", "--", "dist", "index.json"]).stdout.trim();
-  if (!stagedArtifact) {
-    const commit = run("git", ["log", "-1", "--format=%H", "--", "dist", "index.json"]).stdout.trim();
-    if (!commit) throw new Error(`COMMIT_ARTEFATO_RELEASE_AUSENTE:v${version}`);
-    run("git", ["push", options.remote, options.branch], { timeout: 120000 });
-    return;
+/** Verifica a entrega inteira localmente. Só o gatilho envia os três commits em sequência. */
+function prepareArtifactCommit(version, selection, retry) {
+  const repoTools = path.join(ROOT_DIR, ".ia.rules", "core", "runtime", "scripts", "repo-tools.js");
+  const product = selection.profile === "consumer";
+  for (const args of [["agent:release", version], ["agent:verify"]]) {
+    if (!product && retry) retry(process.execPath, [repoTools, ...args]);
+    else run(process.execPath, [repoTools, ...args], { timeout: 900000 });
   }
-  assertStagedPaths(["dist/", "index.json"], { prefixes: true });
-  run("git", ["commit", "-m", `chore: gera artefato v${version}`]);
-  run("git", ["push", options.remote, options.branch], { timeout: 120000 });
+  const plan = product && require("../../../core/runtime/scripts/repo-tools").releasePlan(version);
+  if (product && !plan.metadata) throw new Error("RELEASE_PRODUTO_NAO_MATERIALIZADA");
+  const files = product ? ["release.json", ...plan.metadata.assets.map(asset => asset.name)].map(name => plan.directory + "/" + name) : ["dist", "index.json"];
+  run("git", ["add", ...(product ? ["-f"] : []), "--", ...files]);
+  if (run("git", ["diff", "--cached", "--name-only"]).stdout.trim()) {
+    assertStagedPaths(product ? files : ["dist/", "index.json"], { prefixes: !product });
+    run("git", ["commit", "-m", `chore: gera artefato v${version}`]);
+  } else if (!run("git", ["log", "-1", "--format=%H", "--", ...files]).stdout.trim()) {
+    throw new Error("COMMIT_ARTEFATO_RELEASE_AUSENTE:v" + version);
+  }
+  if (run("git", ["status", "--porcelain"]).stdout.trim()) throw new Error("ALTERACAO_FORA_DA_ENTREGA");
+  return plan;
 }
 
 /** Executa createAndPushTrigger no fluxo deste módulo; centraliza contrato reutilizável e preserva validações do chamador. */
@@ -199,7 +263,7 @@ function isExistingTriggerResult(result) {
 }
 
 /** Executa waitForRemoteRelease no fluxo deste módulo; centraliza contrato reutilizável e preserva validações do chamador. */
-function waitForRemoteRelease(version, triggerCommit, options) {
+function waitForRemoteRelease(version, triggerCommit, options, product) {
   const runId = findWorkflowRun(triggerCommit, options);
   run("gh", ["run", "watch", runId, "--exit-status"], { timeout: 900000 });
   const primary = resolvePrimaryBranch(options);
@@ -210,17 +274,27 @@ function waitForRemoteRelease(version, triggerCommit, options) {
   if (dev !== primaryCommit) {
     throw new Error(`CONVERGENCIA_REMOTA_PENDENTE:dev=${dev};${primary}=${primaryCommit}`);
   }
-  const release = JSON.parse(run("gh", ["release", "view", `v${version}`, "--json", "url,tagName,isDraft,isPrerelease,assets"], { timeout: 120000 }).stdout);
+  const release = JSON.parse(run("gh", ["release", "view", `v${version}`, "--json", "url,tagName,isDraft,isPrerelease,assets,body"], { timeout: 120000 }).stdout);
   if (release.tagName !== `v${version}` || release.isDraft || release.isPrerelease) {
     throw new Error(`RELEASE_REMOTO_INVALIDO:v${version}`);
   }
-  require("../../../core/runtime/scripts/release-trigger-policy").assertReleaseAssets(version, release.assets, "ASSETS_RELEASE_INCOMPLETOS");
+  const policy = require("../../../core/runtime/scripts/release-trigger-policy");
+  const tag = "refs/tags/v" + version;
+  run("git", ["fetch", options.remote, tag], { timeout: 120000 });
+  const revision = run("git", ["rev-parse", "FETCH_HEAD^{commit}"]).stdout.trim();
+  if (revision !== triggerCommit) throw new Error("RELEASE_TAG_DIVERGENTE:" + revision);
+  run("git", ["merge-base", "--is-ancestor", revision, dev]);
+  if (product) {
+    run("git", ["merge-base", "--is-ancestor", product.metadata.commit, revision]);
+    if (product.publisher) policy.assertProductProof(product.metadata, triggerCommit, release);
+    else policy.assertProductAssets(product.metadata, release.assets);
+  } else policy.assertReleaseAssets(version, release.assets);
   return { primary, releaseUrl: release.url, workflowRun: Number(runId) };
 }
 
 /** Executa findWorkflowRun no fluxo deste módulo; centraliza contrato reutilizável e preserva validações do chamador. */
 function findWorkflowRun(triggerCommit, options) {
-  for (const delay of [0, 1000, 3000]) {
+  for (const delay of [0, 1000, 3000, 7000, 15000, 30000]) {
     if (delay) {
       sleep(delay);
     }
