@@ -8,6 +8,7 @@ Solicitação do responsável pelo DSLens via Codex em 20/12/2026. Fontes em `..
 | tests-211.png | d858c98e1fd900f2a970de1017c9662e9126f11835d04bce73ae45a7320a14f8 |
 | adendo-01.md | bb288c459f46b60368a5e52a019f96180fbcf1163f1985236b01e8205d677ca1 |
 | adendo-02.md | 0ad53a4d9533a2c36ee66cc360e0442328ca3a5bc66bb7325f3931afd5f6cb57 |
+| adendo-03.md | e8098e837a6277e916d41eb50cb815d024fc8329cda2f67922cb297b03398651 |
 
 Em dev, os quatro jobs Node/Python de [Tests #211](https://github.com/Lexenora/DSLens/actions/runs/50684936849) falharam em agent:verify após 367e38b. Reprodução em Node 22.21.0. A troca isolada do alias em memória também revelou rejeição do workflow. A montagem do consumidor segue a FT-20261220004, docs/rcf/distribution.md §5 e a [lacuna 23](https://github.com/Axiotrel/agents.md/issues/23).
 
@@ -32,3 +33,9 @@ Na v0.1.23, shared-lifecycle exige delegação integral e comprovação da cadei
 O LocalWorker f7d273f9 recebeu somente a análise da rota. Leu consumer.mjs e release-publish.js. Após 706,749 s, o passo 29 bloqueou context_recall por quatro ações consecutivas sem progresso. O resultado WORKER_INCOMPLETE não trouxe parecer nem demonstrou falha de infraestrutura. A revisão Q8S 1 registrou 2/10 pelo trabalho pertinente sem comparação ou proposta entregue. A árvore limpa em dev no recibo coincidiu com a conferência em 6a1878f. O job foi preservado sem reinício.
 
 A reprodução em 367e38b e os logs da CI permanecem como evidências independentes. O novo ensaio ainda selecionou a v0.1.23. Retomar com uma versão que resolva a lacuna 23. Primeiro conferir o preparo e a retomada do consumidor sem envio. Depois validar o YAML e os anexos, aplicar a atualização oficial em dev e conferir a matriz completa. A compactação nativa N7C não está disponível neste cliente.
+
+### Retomada em 21/12/2026
+
+O adendo 03 autoriza atualizar o DSLens e verificar os dez jobs. A [issue 23](https://github.com/Axiotrel/governance/issues/23) foi encerrada na v0.1.24. O ensaio selecionou essa versão. A montagem local do perfil consumidor já dispensa o ZIP da Norma, mas a conferência remota exige que todos os anexos existam antes do gatilho. No DSLens, a matriz de seis alvos produz os anexos nativos para o SHA do próprio gatilho.
+
+O projeto de origem recebeu em conversa própria a verificação do contrato de versões vinculadas, montagem, qualificação remota e retomada. Somente uma mudança efetiva do produto na origem autoriza ali um incremento de patch, publicação e distribuição das solicitações de atualização. Aqui, preservar a FT-20261220004 até comprovar equivalência. Integrar a versão compatível pelo atualizador oficial, validar a rota sem publicação do DSLens e conferir o SHA da execução em dev.
