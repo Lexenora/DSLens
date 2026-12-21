@@ -14,3 +14,15 @@ Em dev, os quatro jobs Node/Python de [Tests #211](https://github.com/Lexenora/D
 1. Reverter exclusivamente 367e38b conforme adendo 01. Conferir a projeção com c65bea3, validar localmente e acompanhar os dez jobs em dev.
 2. Reaplicar a atualização conforme adendo 02 e compatibilizar as rotas de release. Preservar o gatilho, o pacote, os hooks, os ativos nativos, a retomada e as verificações. Sem publicar versão ou alterar main.
 3. Validar o verificador, os testes, o pacote instalado e a matriz no GitHub. Registrar a revisão de cada etapa e riscos restantes.
+
+## 1/3 — Reversão validada em 20/12/2026
+
+O commit e4478e2 reverteu os 21 arquivos de 367e38b. A comparação com c65bea3 mostra somente o registro desta FT e as exceções de versionamento. A [execução #212](https://github.com/Lexenora/DSLens/actions/runs/50701470897) aprovou os dez jobs. Cada combinação Node/Python passou em 73 etapas. O pacote de 183 arquivos apresentou o mesmo SHA-512 nos quatro jobs e na máquina JEAN-DESKTOP.
+
+Node 22.21.0 local passou em agent:verify, nos testes dos hooks e da montagem, no ensaio sem publicação de 0.1.2, nas 70 etapas de npm test e em npm run npm:verify. O sandbox impediu tests-operator com EACCES. A execução autorizada fora dele passou sem alteração do teste.
+
+## 2/3 — Compatibilidade pendente
+
+Após a aprovação, o ensaio oficial de update:agents ainda selecionou a v0.1.23 com os mesmos 21 arquivos. O lock local ignorado pelo Git registra a última atualização v0.1.23. A versão instalada e validada é a v0.1.22. O atualizador normal inclui commit e push.
+
+Na v0.1.23, shared-lifecycle exige delegação integral e comprovação da cadeia no YAML. A rota comum em release-publish prepara e envia apenas os manifestos npm da raiz antes de validar a montagem. O DSLens precisa projetar também Rust, bindings e plugin. Em repo-tools, releaseLocal chama buildDist e syncActiveRuntime, que exigem a fonte da Norma. release-trigger-policy exige o ZIP da Norma. Os hooks prepare e verify não substituem essa montagem. Aguardar suporte oficial ao consumidor na origem, revalidar o plano antes do primeiro envio e repetir o aceite da etapa 3 sem alterar as proteções.
