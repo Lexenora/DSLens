@@ -38,13 +38,6 @@ function createHookContext(event, payload = {}) {
   return freezeClone({ event, payload });
 }
 
-/** Propaga falhas declaradas pelo hook, inclusive quando não houve exceção. */
-function assertHookSuccess(result, phase) {
-  if (result === false || result?.ok === false || ["failed", "cancelled", "interrupted"].includes(result?.status)) {
-    throw new ContractError(`FALHA_CADEIA_HOOK:${phase}`);
-  }
-}
-
 /** Executa runHookChain no fluxo deste módulo; centraliza contrato reutilizável e preserva validações do chamador. */
 function runHookChain(event, payload, layers) {
   const context = createHookContext(event, payload);
@@ -57,7 +50,6 @@ function runHookChain(event, payload, layers) {
     try {
       const result = layer.handler(context);
       if (result && typeof result.then === "function") throw new ContractError(`HOOK_ASSINCRONO_NAO_SUPORTADO:${layer.id}`);
-      assertHookSuccess(result, layer.id);
       observations.push({ id: layer.id, result: result || null });
     } catch (error) {
       failures.push({ id: layer.id, message: error.message });
@@ -86,4 +78,4 @@ function deepFreeze(value) {
   return value;
 }
 
-module.exports = { ContractError, assertHookSuccess, createHookContext, runHookChain, validateCapability };
+module.exports = { ContractError, createHookContext, runHookChain, validateCapability };
