@@ -160,7 +160,7 @@ export async function assemble(version, build) {
   const files = collect(release, documentation, pkg, notes, map);
   assert.equal(git('rev-parse', 'HEAD'), release.commit);
   assert.equal(git('status', '--porcelain'), '', 'O build alterou a revisão');
-  const folder = '.ia.rules/cache/assembly/' + release.commit;
+  const folder = '.ia.rules/cache/assembly-preview/' + release.commit;
   stage(folder, files);
   return { ...release, folder, files };
 }

@@ -8,7 +8,7 @@ import { assertRepositoryTarget, resolveRepositoryBoundary } from '../core/runti
 
 interface Context {
   readonly event: string;
-  readonly payload: { readonly version: string; readonly commit: string };
+  readonly payload: { readonly version: string; readonly commit: string; readonly directory?: string };
 }
 
 /** Vincula o pacote à revisão do evento. Uma exceção interrompe a cadeia oficial. */
@@ -37,6 +37,30 @@ function run({ event, payload }: Context, phase: 'prepare' | 'verify') {
 }
 
 function prepare(context: Context) { return run(context, 'prepare'); }
-function verify(context: Context) { return run(context, 'verify'); }
+/** O orquestrador entrega o manifesto já montado, inclusive ao retomar no runner. */
+function verify(context: Context) {
+  if (!context.payload.directory) return run(context, 'verify');
+  return invoke(context, 'github', 'verify');
+}
 
-export = { prepare, verify };
+/** Só os programas fixos do produto recebem o payload, sem interpolação em shell. */
+function invoke({ event, payload }: Context, script: 'consumer' | 'flow' | 'github', phase: string) {
+  const root = resolve(__dirname, '../..');
+  if (process.cwd() !== root || event !== phase) throw new Error('DSLENS_RELEASE_CONTEXTO');
+  const entry = assertRepositoryTarget(resolveRepositoryBoundary(root), 'scripts/release/' + script + '.mjs');
+  const project = phase === 'projectVersion';
+  const result = spawnSync(process.execPath, [entry, phase], {
+    input: JSON.stringify(payload), cwd: root, encoding: 'utf8', windowsHide: true,
+    timeout: phase === 'assemble' ? 840000 : 300000,
+    stdio: ['pipe', project ? 'pipe' : 'ignore', 'ignore'],
+  });
+  if (result.error || result.signal || result.status !== 0)
+    throw new Error('DSLENS_RELEASE_FALHOU_' + phase);
+  return project ? JSON.parse(result.stdout) : { task: phase, version: payload.version };
+}
+
+exports.prepare = prepare;
+exports.verify = verify;
+exports.projectVersion = (context: Context) => invoke(context, 'consumer', 'projectVersion');
+exports.prepareVersion = (context: Context) => invoke(context, 'consumer', 'prepareVersion');
+exports.assemble = (context: Context) => invoke(context, 'flow', 'assemble');

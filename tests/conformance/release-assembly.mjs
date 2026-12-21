@@ -2,10 +2,12 @@
 import assert from 'node:assert/strict';
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { assemble, collect, describeFronts, file, hash, json, releaseFronts, stage, verifyFolder } from '../../scripts/release/assembly.mjs';
-import { completeIssues, confirmRead, createDraft, missingAssets, validateRun, verifyBundle } from '../../scripts/release/github.mjs';
+import { assemble, collect, describeFronts, file, hash, json, read, releaseFronts, stage, verifyFolder } from '../../scripts/release/assembly.mjs';
+import { checkPublication, completeIssues, confirmRead, createDraft, missingAssets, validateRun, verifyBundle } from '../../scripts/release/github.mjs';
 import { projectVersion } from '../../scripts/release/version.mjs';
 import { packageFilename } from '../../scripts/release/npm-archive.mjs';
+import { banner, versionedGlobals } from '../../scripts/build/browser-globals.mjs';
+import hook from '../../.ia.rules/hooks/release.js';
 
 const pkg = json('package.json');
 const { version } = pkg;
@@ -19,6 +21,16 @@ await assert.rejects(assemble('invalida', assert.fail), /Versão do produto dive
 const [major, minor, patch] = version.split('.').map(Number);
 const next = [major, minor, patch + 1].join('.');
 const edits = projectVersion(next);
+const declaration = pkg.agentsGovernance.release;
+const projected = hook.projectVersion({ event: 'projectVersion', payload: { version: next } }).files;
+assert.deepEqual(projected.map(x => x.path).sort(), [...declaration.versionFiles].sort());
+for (const [path, content] of edits)
+  assert.equal(projected.find(x => x.path === path)?.sha256, hash(content.replaceAll('\r\n', '\n')));
+// A previsão dos bundles deve reproduzir os bytes reais sem gravar arquivos.
+const globals = await versionedGlobals({ version, banner, write: false,
+  target: json('package/dslens/dist/build-target.json').target.toLowerCase() });
+assert.equal(globals.size, 12);
+for (const [path, content] of globals) assert.ok(read(path).equals(content));
 assert.equal(edits.size, 11);
 assert.equal(JSON.parse(edits.get('package-lock.json')).packages[''].version, next);
 assert.ok(edits.get('src/rust/Cargo.toml').includes('version = "' + next + '"'));
@@ -78,6 +90,12 @@ const bytes = name => Buffer.from(name === 'release-note.txt' ? name + '\n\n' + 
 const assets = names.map(name => ({ name, size: bytes(name).length, sha256: hash(bytes(name)) }));
 const index = { schemaVersion: 1, commit, version, tag: 'v' + version, name: pkg.name, assets, fronts };
 verifyBundle(index, pkg, commit, bytes);
+assert.equal(declaration.assembly, true);
+assert.equal(declaration.assets[0].name.replace('{version}', version), packageFilename(pkg));
+assert.deepEqual(declaration.assets.map(x => x.name.replace('{version}', version)).sort(),
+  ['index.json', ...names.filter(name => !name.startsWith('documentation-') && name !== 'release-note.txt')].sort());
+for (const asset of declaration.assets)
+  assert.equal(asset.source, '.ia.rules/cache/assembly/{commit}/' + asset.name);
 if (fronts.length) {
   const stale = Buffer.from('Notas sem identificação das frentes');
   const changed = assets.map(item => item.name === 'release-note.txt'
@@ -104,12 +122,12 @@ for (const invalid of [{ state: 'pending' }, { digest: null }, { name: 'extra' }
   assert.throws(() => missingAssets([{ ...uploaded[0], ...invalid }], expected));
 assert.throws(() => missingAssets([...uploaded, uploaded[0]], expected));
 const draft = { id: 123, draft: true, prerelease: false, tag_name: index.tag, target_commitish: commit };
-const notes = 'dist/' + index.tag + '/release-note.txt';
+const notes = 'Notas da versão\n\n<!-- agents-release-v1:' + 'a'.repeat(64) + ' -->';
 let sends = 0;
 assert.deepEqual(createDraft(index.tag, commit, notes, (...args) => {
   sends++;
   assert.deepEqual(args.slice(0, 4), ['api', '--method', 'POST', 'repos/Lexenora/DSLens/releases']);
-  assert.ok(args.includes('draft=true') && args.includes('body=@' + notes));
+  assert.ok(args.includes('draft=true') && args.includes('body=' + notes));
   return JSON.stringify(draft);
 }), draft);
 assert.equal(sends, 1);

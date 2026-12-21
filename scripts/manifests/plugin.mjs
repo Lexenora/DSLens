@@ -62,11 +62,13 @@ const limits = {
 async function artifact(
   [id, file, format, externalDependencies],
   target,
+  projected,
 ) {
   const css = format === 'CSS';
   const entryPoint = base + (css ? 'css/' : 'javascript/') + file;
-  const bytes = await readFile(entryPoint);
-  const sourceMap = css ? null : await readFile(entryPoint + '.map');
+  const load = path => projected?.get(path) ?? readFile(path);
+  const bytes = await load(entryPoint);
+  const sourceMap = css ? null : await load(entryPoint + '.map');
   const types =
     format === 'ESM' ?
       base + 'typescript/' + file.slice(0, -3) + '.d.ts'
@@ -144,8 +146,8 @@ async function declarations(entry) {
   }
   return result;
 }
-export async function measurePlugin(contract) {
-  const pkg = await json('package.json');
+export async function measurePlugin(contract, { version, projected } = {}) {
+  const pkg = version ? { version } : await json('package.json');
   const api = await import(
     '../../package/dslens/dist/javascript/plugin.js'
   );
@@ -171,7 +173,7 @@ export async function measurePlugin(contract) {
   );
   const { target } = await json(base + 'build-target.json');
   const artifacts = (
-    await Promise.all(files.map((row) => artifact(row, target)))
+    await Promise.all(files.map((row) => artifact(row, target, projected)))
   ).sort(byId);
   return canonical({
     schemaVersion: 1,

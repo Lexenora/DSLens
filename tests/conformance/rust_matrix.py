@@ -44,6 +44,15 @@ class MatrixTests(unittest.TestCase):
         files = self.check()
         self.assertEqual(len(files), 28)
         self.assertEqual(set(files), {p.name for p in self.folder.glob("*/*")})
+        # Os caminhos declarados precisam selecionar exatamente a matriz qualificada.
+        package = json.loads((ROOT / "package.json").read_text(encoding="utf-8"))
+        declared = package["agentsGovernance"]["release"]["ciAssets"]
+        self.assertEqual(len(declared), len(files))
+        self.assertEqual(
+            {item["name"].replace("{version}", self.version):
+             item["source"].replace("{version}", self.version) for item in declared},
+            {name: ".runtime/qualified/" + path.relative_to(self.folder).as_posix()
+             for name, path in files.items()})
         self.assertEqual([p.parent.name for p in files.values() if p.suffix == ".json"], TARGETS)
         for suffix in (".h", "-bindings.zip"):
             name = f"dslens-{self.version}{suffix}"

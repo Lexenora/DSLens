@@ -6,6 +6,7 @@ import { checkArchive, packageFilename } from './npm-archive.mjs';
 import { installedAssets, stageAssets } from './plugin-assets.mjs';
 import { validatePluginManifest } from '../manifests/plugin.mjs';
 import { spawnSync } from 'node:child_process';
+import { readFileSync } from 'node:fs';
 import {
   copyFile,
   mkdir,
@@ -26,6 +27,7 @@ const tasks = {
   check: releaseCheck,
   prepare: releasePrepare,
   build: releaseAssembly,
+  assemble: assembleInputs,
   pack: releasePack,
   test: releaseTest,
   'dry-run': releaseDryRun,
@@ -72,6 +74,26 @@ async function releaseAssembly() {
   const { version } = json('package.json');
   const result = await assemble(version, releaseBuild);
   console.log('DSLENS_ASSEMBLY_OK', result.version, result.commit, result.folder, result.files.size);
+}
+
+/** Usa as notas e a documentação oficiais no índice do produto antes de fixar os hashes. */
+async function assembleInputs() {
+  const { collect, git, json, stage } = await import('./assembly.mjs');
+  const release = JSON.parse(readFileSync(0, 'utf8'));
+  const { commit, version, plan, notes, documentation } = release;
+  assert.equal(commit, git('rev-parse', 'HEAD'));
+  assert.equal(version, json('package.json').version);
+  const folder = '.ia.rules/cache/assembly/' + commit;
+  const map = await releaseBuild();
+  await releasePack();
+  const files = collect(release, documentation, json('package.json'), notes, map);
+  files.delete('release-note.txt');
+  files.delete('documentation-v' + version + '.pkzip');
+  assert.deepEqual([...files.keys()].sort(), plan.files.map(item => item.name).sort());
+  for (const item of plan.files) assert.equal(item.source, folder + '/' + item.name);
+  assert.equal(git('rev-parse', 'HEAD'), commit);
+  assert.equal(git('status', '--porcelain'), '', 'O build alterou a revisão');
+  stage(folder, files);
 }
 
 /** Guarda o tarball e os arquivos para navegador da mesma instalação limpa. */

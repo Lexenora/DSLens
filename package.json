@@ -130,7 +130,7 @@
     "check": "npm run agent:verify",
     "lint": "npm run agent:lint",
     "prepare": "npm run agent:setup",
-    "release": "node scripts/release/consumer.mjs",
+    "release": "npm run shared:lifecycle:release --",
     "release:check": "node scripts/release/flow.mjs check",
     "release:prepare": "node scripts/release/flow.mjs prepare",
     "release:build": "node scripts/release/flow.mjs build",
@@ -304,7 +304,216 @@
     "dependencies": [],
     "optionalDependencies": [],
     "installedScripts": {},
-    "repositoryProfile": "consumer"
+    "repositoryProfile": "consumer",
+    "release": {
+      "versionFiles": [
+        "manifests/dslens.json",
+        "manifests/plugin.json",
+        "package-lock.json",
+        "package.json",
+        "package/dslens/dist/javascript/dslens-all.browser.js",
+        "package/dslens/dist/javascript/dslens-all.browser.js.map",
+        "package/dslens/dist/javascript/dslens-all.browser.min.js",
+        "package/dslens/dist/javascript/dslens-all.browser.min.js.map",
+        "package/dslens/dist/javascript/dslens-plugin.browser.js",
+        "package/dslens/dist/javascript/dslens-plugin.browser.js.map",
+        "package/dslens/dist/javascript/dslens-plugin.browser.min.js",
+        "package/dslens/dist/javascript/dslens-plugin.browser.min.js.map",
+        "package/dslens/dist/javascript/dslens.browser.js",
+        "package/dslens/dist/javascript/dslens.browser.js.map",
+        "package/dslens/dist/javascript/dslens.browser.min.js",
+        "package/dslens/dist/javascript/dslens.browser.min.js.map",
+        "package/dslens/dist/manifest.json",
+        "package/dslens/dist/manifests/plugin.json",
+        "package/dslens/package.json",
+        "src/rust/Cargo.lock",
+        "src/rust/Cargo.toml",
+        "src/rust/bindings/node/package-lock.json",
+        "src/rust/bindings/node/package.json",
+        "src/rust/bindings/node/protocol.mjs",
+        "src/rust/bindings/process/Cargo.lock",
+        "src/rust/bindings/process/Cargo.toml",
+        "src/rust/bindings/python/dslens_rust.py"
+      ],
+      "assembly": true,
+      "assets": [
+        {
+          "source": ".ia.rules/cache/assembly/{commit}/jeancarloem-dslens-{version}.tgz",
+          "name": "jeancarloem-dslens-{version}.tgz"
+        },
+        {
+          "source": ".ia.rules/cache/assembly/{commit}/dslens-all.browser.js",
+          "name": "dslens-all.browser.js"
+        },
+        {
+          "source": ".ia.rules/cache/assembly/{commit}/dslens-all.browser.js.map",
+          "name": "dslens-all.browser.js.map"
+        },
+        {
+          "source": ".ia.rules/cache/assembly/{commit}/dslens-all.browser.min.js",
+          "name": "dslens-all.browser.min.js"
+        },
+        {
+          "source": ".ia.rules/cache/assembly/{commit}/dslens-all.browser.min.js.map",
+          "name": "dslens-all.browser.min.js.map"
+        },
+        {
+          "source": ".ia.rules/cache/assembly/{commit}/dslens-plugin.browser.js",
+          "name": "dslens-plugin.browser.js"
+        },
+        {
+          "source": ".ia.rules/cache/assembly/{commit}/dslens-plugin.browser.js.map",
+          "name": "dslens-plugin.browser.js.map"
+        },
+        {
+          "source": ".ia.rules/cache/assembly/{commit}/dslens-plugin.browser.min.js",
+          "name": "dslens-plugin.browser.min.js"
+        },
+        {
+          "source": ".ia.rules/cache/assembly/{commit}/dslens-plugin.browser.min.js.map",
+          "name": "dslens-plugin.browser.min.js.map"
+        },
+        {
+          "source": ".ia.rules/cache/assembly/{commit}/dslens-plugin.css",
+          "name": "dslens-plugin.css"
+        },
+        {
+          "source": ".ia.rules/cache/assembly/{commit}/dslens.browser.js",
+          "name": "dslens.browser.js"
+        },
+        {
+          "source": ".ia.rules/cache/assembly/{commit}/dslens.browser.js.map",
+          "name": "dslens.browser.js.map"
+        },
+        {
+          "source": ".ia.rules/cache/assembly/{commit}/dslens.browser.min.js",
+          "name": "dslens.browser.min.js"
+        },
+        {
+          "source": ".ia.rules/cache/assembly/{commit}/dslens.browser.min.js.map",
+          "name": "dslens.browser.min.js.map"
+        },
+        {
+          "source": ".ia.rules/cache/assembly/{commit}/index.json",
+          "name": "index.json"
+        }
+      ],
+      "ciAssets": [
+        {
+          "source": ".runtime/qualified/aarch64-apple-darwin/dslens-{version}-aarch64-macos",
+          "name": "dslens-{version}-aarch64-macos"
+        },
+        {
+          "source": ".runtime/qualified/aarch64-apple-darwin/dslens-{version}-aarch64-macos.dylib",
+          "name": "dslens-{version}-aarch64-macos.dylib"
+        },
+        {
+          "source": ".runtime/qualified/aarch64-apple-darwin/dslens-{version}-aarch64-macos-process.a",
+          "name": "dslens-{version}-aarch64-macos-process.a"
+        },
+        {
+          "source": ".runtime/qualified/aarch64-apple-darwin/dslens-{version}-aarch64-macos.json",
+          "name": "dslens-{version}-aarch64-macos.json"
+        },
+        {
+          "source": ".runtime/qualified/aarch64-apple-darwin/dslens-{version}.h",
+          "name": "dslens-{version}.h"
+        },
+        {
+          "source": ".runtime/qualified/aarch64-apple-darwin/dslens-{version}-bindings.zip",
+          "name": "dslens-{version}-bindings.zip"
+        },
+        {
+          "source": ".runtime/qualified/aarch64-pc-windows-msvc/dslens-{version}-aarch64-windows.exe",
+          "name": "dslens-{version}-aarch64-windows.exe"
+        },
+        {
+          "source": ".runtime/qualified/aarch64-pc-windows-msvc/dslens-{version}-aarch64-windows.dll",
+          "name": "dslens-{version}-aarch64-windows.dll"
+        },
+        {
+          "source": ".runtime/qualified/aarch64-pc-windows-msvc/dslens-{version}-aarch64-windows.dll.lib",
+          "name": "dslens-{version}-aarch64-windows.dll.lib"
+        },
+        {
+          "source": ".runtime/qualified/aarch64-pc-windows-msvc/dslens-{version}-aarch64-windows-process.lib",
+          "name": "dslens-{version}-aarch64-windows-process.lib"
+        },
+        {
+          "source": ".runtime/qualified/aarch64-pc-windows-msvc/dslens-{version}-aarch64-windows.json",
+          "name": "dslens-{version}-aarch64-windows.json"
+        },
+        {
+          "source": ".runtime/qualified/aarch64-unknown-linux-gnu/dslens-{version}-aarch64-linux",
+          "name": "dslens-{version}-aarch64-linux"
+        },
+        {
+          "source": ".runtime/qualified/aarch64-unknown-linux-gnu/dslens-{version}-aarch64-linux.so",
+          "name": "dslens-{version}-aarch64-linux.so"
+        },
+        {
+          "source": ".runtime/qualified/aarch64-unknown-linux-gnu/dslens-{version}-aarch64-linux-process.a",
+          "name": "dslens-{version}-aarch64-linux-process.a"
+        },
+        {
+          "source": ".runtime/qualified/aarch64-unknown-linux-gnu/dslens-{version}-aarch64-linux.json",
+          "name": "dslens-{version}-aarch64-linux.json"
+        },
+        {
+          "source": ".runtime/qualified/x86_64-apple-darwin/dslens-{version}-x86_64-macos",
+          "name": "dslens-{version}-x86_64-macos"
+        },
+        {
+          "source": ".runtime/qualified/x86_64-apple-darwin/dslens-{version}-x86_64-macos.dylib",
+          "name": "dslens-{version}-x86_64-macos.dylib"
+        },
+        {
+          "source": ".runtime/qualified/x86_64-apple-darwin/dslens-{version}-x86_64-macos-process.a",
+          "name": "dslens-{version}-x86_64-macos-process.a"
+        },
+        {
+          "source": ".runtime/qualified/x86_64-apple-darwin/dslens-{version}-x86_64-macos.json",
+          "name": "dslens-{version}-x86_64-macos.json"
+        },
+        {
+          "source": ".runtime/qualified/x86_64-pc-windows-msvc/dslens-{version}-x86_64-windows.exe",
+          "name": "dslens-{version}-x86_64-windows.exe"
+        },
+        {
+          "source": ".runtime/qualified/x86_64-pc-windows-msvc/dslens-{version}-x86_64-windows.dll",
+          "name": "dslens-{version}-x86_64-windows.dll"
+        },
+        {
+          "source": ".runtime/qualified/x86_64-pc-windows-msvc/dslens-{version}-x86_64-windows.dll.lib",
+          "name": "dslens-{version}-x86_64-windows.dll.lib"
+        },
+        {
+          "source": ".runtime/qualified/x86_64-pc-windows-msvc/dslens-{version}-x86_64-windows-process.lib",
+          "name": "dslens-{version}-x86_64-windows-process.lib"
+        },
+        {
+          "source": ".runtime/qualified/x86_64-pc-windows-msvc/dslens-{version}-x86_64-windows.json",
+          "name": "dslens-{version}-x86_64-windows.json"
+        },
+        {
+          "source": ".runtime/qualified/x86_64-unknown-linux-gnu/dslens-{version}-x86_64-linux",
+          "name": "dslens-{version}-x86_64-linux"
+        },
+        {
+          "source": ".runtime/qualified/x86_64-unknown-linux-gnu/dslens-{version}-x86_64-linux.so",
+          "name": "dslens-{version}-x86_64-linux.so"
+        },
+        {
+          "source": ".runtime/qualified/x86_64-unknown-linux-gnu/dslens-{version}-x86_64-linux-process.a",
+          "name": "dslens-{version}-x86_64-linux-process.a"
+        },
+        {
+          "source": ".runtime/qualified/x86_64-unknown-linux-gnu/dslens-{version}-x86_64-linux.json",
+          "name": "dslens-{version}-x86_64-linux.json"
+        }
+      ],
+      "publisher": "scripts/release/publisher.mjs"
+    }
   },
   "devDependencies": {
     "esbuild": "^0.25.6",

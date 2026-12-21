@@ -11,14 +11,12 @@ import { execFileSync } from 'node:child_process';
 import { build } from 'esbuild';
 import { edition, languages } from '../site/languages.mjs';
 import { measurePlugin, validatePluginManifest } from '../manifests/plugin.mjs';
-import { buildBrowserGlobals } from './browser-globals.mjs';
+import { banner, buildBrowserGlobals } from './browser-globals.mjs';
 import {
   GENERATED_TSCONFIG,
   prepareEcmascriptBuild,
 } from './ecmascript-target.mjs';
 
-const banner =
-  '/* DSLens | https://github.com/jcempro/DSLens | JeanCarloEM | MPL-2.0 https://mozilla.org/MPL/2.0/ */';
 await rm('package/dslens/dist', { recursive: true, force: true });
 await mkdir('package/dslens/dist/javascript', { recursive: true });
 await mkdir('package/dslens/dist/commonjs', { recursive: true });

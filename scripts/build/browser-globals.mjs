@@ -1,14 +1,12 @@
 /* Origem: https://github.com/jcempro/DSLens | Autor: JeanCarloEM | MPL-2.0 https://mozilla.org/MPL/2.0/ */
 import { build } from 'esbuild';
-import { resolve } from 'node:path';
+import { relative, resolve, sep } from 'node:path';
 
-// Os entry points estão restritos aos três scripts autorizados no RCF.
-export async function buildBrowserGlobals({
-  version,
-  target,
-  banner,
-}) {
-  const base = {
+export const banner =
+  '/* DSLens | https://github.com/jcempro/DSLens | JeanCarloEM | MPL-2.0 https://mozilla.org/MPL/2.0/ */';
+
+function browserOptions(target, banner) {
+  return {
     target,
     platform: 'browser',
     bundle: true,
@@ -17,6 +15,11 @@ export async function buildBrowserGlobals({
     metafile: true,
     loader: { '.css': 'text' },
   };
+}
+
+// Os entry points estão restritos aos três scripts autorizados no RCF.
+export async function buildBrowserGlobals({ version, target, banner }) {
+  const base = browserOptions(target, banner);
   const esm = await build({
     ...base,
     entryPoints: ['src/ts/all-in-one.ts'],
@@ -44,6 +47,12 @@ export async function buildBrowserGlobals({
     format: 'esm',
     outfile: 'package/dslens/dist/typescript/all-in-one.js',
   });
+  await versionedGlobals({ version, target, banner });
+}
+
+/** O ensaio e o build usam as mesmas entradas, banner e opções do esbuild. */
+export async function versionedGlobals({ version, target, banner, write = true }) {
+  const outputs = new Map();
   const ver = JSON.stringify(version);
   const core = "import * as browser from './browser.ts';\n";
   const plugin = "import {createPlugin} from './plugin/public.ts';\n";
@@ -81,7 +90,8 @@ export async function buildBrowserGlobals({
         (minify ? '.min' : '') +
         '.js';
       const result = await build({
-        ...base,
+        ...browserOptions(target, banner),
+        write,
         stdin: {
           contents:
             init +
@@ -112,5 +122,8 @@ export async function buildBrowserGlobals({
         )
       )
         throw Error('Composição inválida de ' + name);
+      for (const file of result.outputFiles ?? [])
+        outputs.set(relative(process.cwd(), file.path).split(sep).join('/'), file.contents);
     }
+  return outputs;
 }

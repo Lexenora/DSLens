@@ -1,12 +1,12 @@
 /* Origem: https://github.com/Lexenora/DSLens | Autor: JeanCarloEM | MPL-2.0 https://mozilla.org/MPL/2.0/ */
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
-import { mkdirSync, readdirSync } from 'node:fs';
+import { appendFileSync, mkdirSync, readdirSync, readFileSync } from 'node:fs';
 import { basename } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { setTimeout as wait } from 'node:timers/promises';
 import workflow from '../../.ia.rules/scenarios/release/scripts/release-workflow.js';
-import hooks from '../../.ia.rules/scenarios/release/scripts/release-hooks.js';
+import policy from '../../.ia.rules/core/runtime/scripts/release-trigger-policy.js';
 import { describeFronts, file, git, hash, json, read, releaseFronts } from './assembly.mjs';
 import { packageFilename } from './npm-archive.mjs';
 
@@ -35,9 +35,13 @@ export function verifyBundle(index, pkg, commit, load) {
   for (const item of index.assets) {
     assert.ok(names.delete(item.name), 'Nome de ativo inválido ou duplicado');
     const bytes = load(item.name);
-    if (item.name === 'release-note.txt' && fronts.length)
-      assert.ok(bytes.toString('utf8').split('\n\n').includes(describeFronts(fronts)),
-        'Vínculos divergentes nas notas');
+    if (item.name === 'release-note.txt' && fronts.length) {
+      const notes = bytes.toString('utf8');
+      const lines = notes.split(/\r?\n/u);
+      assert.ok(notes.split('\n\n').includes(describeFronts(fronts)) ||
+        fronts.every(({ ft, issueId }) => lines.includes('- ' + ft + ': ' + issueId)),
+      'Vínculos divergentes nas notas');
+    }
     assert.ok(bytes.length > 0 && bytes.length === item.size && hash(bytes) === item.sha256,
       'Conteúdo divergente ' + item.name);
   }
@@ -72,6 +76,10 @@ async function native(sha, version) {
       gh('run', 'download', String(run.id), '--name', name, '--dir', file(base + '/' + target));
     }
   }
+  return verifiedNative(version);
+}
+
+function verifiedNative(version) {
   return JSON.parse(execFileSync('python', ['-I', '-B', 'scripts/release/qualified.py', version],
     { encoding: 'utf8', timeout: 60000 }));
 }
@@ -88,10 +96,10 @@ export function missingAssets(remote, expected) {
 }
 
 /** O POST identifica o rascunho mesmo quando o inventário ainda está desatualizado. */
-export function createDraft(tag, sha, notes, send = gh) {
+export function createDraft(tag, sha, body, send = gh) {
   const result = JSON.parse(send('api', '--method', 'POST', 'repos/' + repo + '/releases',
     '-f', 'tag_name=' + tag, '-f', 'target_commitish=' + sha, '-f', 'name=DSLens ' + tag,
-    '-F', 'draft=true', '-F', 'prerelease=false', '-F', 'body=@' + notes));
+    '-F', 'draft=true', '-F', 'prerelease=false', '-f', 'body=' + body));
   assert.ok(Number.isSafeInteger(result.id) && result.id > 0 && result.draft === true &&
     result.prerelease === false && result.tag_name === tag && result.target_commitish === sha,
     'Recibo de criação divergente');
@@ -134,7 +142,8 @@ export function completeIssues({ version, fronts }, run = issueLifecycle, stage 
 }
 
 /** O gatilho é o único arquivo do commit. A revisão de produto precede o commit de artefatos. */
-async function main(env) {
+function delivery(env) {
+  assert.equal(env.GITHUB_ACTIONS, 'true');
   assert.equal(env.GITHUB_REPOSITORY, repo);
   assert.equal(env.GITHUB_EVENT_NAME, 'push');
   assert.equal(env.GITHUB_REF, 'refs/heads/dev');
@@ -144,20 +153,48 @@ async function main(env) {
   assert.equal(trigger?.file, 'release');
   const version = trigger.version;
   const tag = 'v' + version;
-  const base = 'dist/' + tag + '/';
+  const base = 'dist/releases/' + tag + '/';
   const index = json(base + 'index.json');
   const source = git('rev-parse', 'HEAD~2');
   assert.equal(git('log', '-1', '--format=%s', 'HEAD^'), 'chore: gera artefato ' + tag);
   assert.equal(git('log', '-1', '--format=%s', source), 'chore: prepara release ' + tag);
   assert.ok(git('diff', '--name-only', source, 'HEAD^').split('\n').every(p => p.startsWith(base)));
   verifyBundle(index, json('package.json'), source, name => read(base + name));
-  assert.equal(readdirSync(file(base)).length, index.assets.length + 1);
-  const files = [base + 'index.json', ...index.assets.map(a => base + a.name), ...await native(sha, version)];
-  const assets = new Map(files.map(path => {
-    const content = read(path);
-    return [basename(path), { path, size: content.length, sha256: hash(content) }];
-  }));
-  assert.equal(assets.size, files.length);
+  assert.equal(readdirSync(file(base)).length, index.assets.length + 2);
+  const metadata = json(base + 'release.json');
+  assert.equal(metadata.commit, source);
+  assert.equal(metadata.version, version);
+  return { sha, version, tag, base, index, metadata };
+}
+
+/** Confere cada byte do recibo oficial contra os caminhos qualificados pelo produto. */
+export function checkPublication(manifest, { sha, version, base, index, metadata }, nativePaths, load = read) {
+  assert.equal(manifest.schema, 'agents-release-ci/v1');
+  assert.equal(manifest.trigger, sha);
+  assert.equal(manifest.version, version);
+  assert.equal(manifest.commit, index.commit);
+  const paths = [base + 'index.json', ...index.assets.map(a => base + a.name), ...nativePaths];
+  const assets = new Map(manifest.assets.map(item => [item.name, item]));
+  assert.equal(assets.size, manifest.assets.length);
+  assert.equal(assets.size, paths.length);
+  assert.equal(new Set(paths.map(name => basename(name))).size, paths.length);
+  for (const path of paths) {
+    const name = basename(path);
+    const content = load(path);
+    assert.deepEqual(assets.get(name), { name, path, size: content.length, sha256: hash(content) });
+  }
+  assert.equal(manifest.proof, policy.productProof(metadata, sha, manifest.assets));
+  return assets;
+}
+
+/** O script delegado só pode publicar o conjunto já qualificado no mesmo checkout. */
+export async function publish(env, path) {
+  const context = delivery(env);
+  const { sha, version, tag, base } = context;
+  assert.equal(path, '.ia.rules/cache/release-' + sha + '.json');
+  const manifest = json(path);
+  const assets = checkPublication(manifest, context, verifiedNative(version));
+  const body = read(base + 'release-note.txt').toString('utf8').trimEnd() + '\n\n' + manifest.proof;
   git('fetch', 'origin', 'dev', 'main');
   assert.equal(git('rev-parse', 'origin/dev'), sha);
   git('merge-base', '--is-ancestor', 'origin/main', sha);
@@ -166,9 +203,10 @@ async function main(env) {
   let release = api('releases?per_page=100').find(r => r.tag_name === tag);
   if (!release) {
     if (!ref) git('push', 'origin', sha + ':refs/tags/' + tag);
-    release = createDraft(tag, sha, base + 'release-note.txt');
+    release = createDraft(tag, sha, body);
   }
   assert.ok(!release.prerelease && release.target_commitish === sha && release.tag_name === tag);
+  assert.equal(release.body.replaceAll('\r\n', '\n'), body, 'Corpo ou prova divergente');
   const endpoint = 'releases/' + release.id;
   const missing = missingAssets(release.assets, assets);
   if (missing.length) {
@@ -184,13 +222,36 @@ async function main(env) {
   assert.equal(published.tag_name, tag);
   assert.equal(api('git/ref/tags/' + tag).object.sha, sha);
   assert.deepEqual(missingAssets(published.assets, assets), []);
-  hooks.runReleaseHook('published', { version, commit: sha, url: published.html_url });
+  console.log('DSLENS_RELEASE_OK', sha, published.html_url, assets.size);
+}
+
+/** O encerramento só ocorre após o evento published e uma nova conferência remota. */
+function finalize(env) {
+  const { sha, tag, version, index, metadata } = delivery(env);
+  const published = api('releases/latest');
+  assert.equal(api('git/ref/tags/' + tag).object.sha, sha);
+  policy.assertProductProof(metadata, sha, { ...published, tagName: published.tag_name,
+    isDraft: published.draft, isPrerelease: published.prerelease });
   completeIssues(index);
   git('config', '--local', 'user.name', 'github-actions[bot]');
   git('config', '--local', 'user.email', '41898282+github-actions[bot]@users.noreply.github.com');
   workflow.finalizeRelease([version, 'release']);
   git('push', '--atomic', 'origin', 'HEAD:refs/heads/dev', 'HEAD:refs/heads/main');
-  console.log('DSLENS_RELEASE_OK', sha, published.html_url, assets.size);
+  console.log('DSLENS_RELEASE_FINALIZED', sha, published.html_url);
 }
 
-if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) await main(process.env);
+if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
+  const phase = process.argv[2];
+  if (phase === 'verify') {
+    const { directory, commit, version } = JSON.parse(readFileSync(0, 'utf8'));
+    assert.equal(directory, 'dist/releases/v' + version);
+    const base = directory + '/';
+    verifyBundle(json(base + 'index.json'), json('package.json'), commit, name => read(base + name));
+  } else if (phase === 'qualify') {
+    const { sha, version, metadata } = delivery(process.env);
+    const paths = await native(sha, version);
+    assert.deepEqual(paths.sort(), metadata.ciAssets.map(asset => asset.source).sort());
+    appendFileSync(process.env.GITHUB_ENV, 'VERSION=' + version + '\n');
+  } else if (phase === 'finalize') finalize(process.env);
+  else throw Error('Fase de release inválida');
+}

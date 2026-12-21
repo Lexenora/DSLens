@@ -45,10 +45,21 @@ jobs:
       - uses: actions/setup-python@v6
         with:
           python-version: '3.14'
-      - name: Verify release trigger, matrix and assets
+      - name: Verify trigger and qualify native artifacts
         env:
           GH_TOKEN: ${{ github.token }}
-        run: node scripts/release/github.mjs
+        run: node scripts/release/github.mjs qualify
+      - name: Publish verified release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          node .ia.rules/core/runtime/scripts/repo-tools.js agent:release "$VERSION"
+          node .ia.rules/scenarios/release/scripts/release-hooks.js publisher "$VERSION"
+          node .ia.rules/scenarios/release/scripts/release-hooks.js published "$VERSION"
+      - name: Finalize published trigger
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: node scripts/release/github.mjs finalize
 
   verify:
     if: github.event_name == 'release' || github.event_name == 'workflow_dispatch'

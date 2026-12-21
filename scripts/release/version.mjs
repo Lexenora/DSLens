@@ -3,7 +3,9 @@ import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
 import boundaryApi from '../../.ia.rules/core/runtime/scripts/repository-boundary.js';
-import { git, json } from './assembly.mjs';
+import { git, hash, json } from './assembly.mjs';
+import { banner, versionedGlobals } from '../build/browser-globals.mjs';
+import { measurePlugin } from '../manifests/plugin.mjs';
 import { packageFilename } from './npm-archive.mjs';
 
 /** Atualiza apenas as declarações do produto, preservando dependências e versões históricas. */
@@ -52,7 +54,28 @@ export function projectVersion(next, load = source) {
   return edits;
 }
 
-export function prepareVersion(next) {
+/** Projeta também as saídas do build. Os hashes correspondem aos blobs Git em LF. */
+export async function versionFiles(next) {
+  const edits = projectVersion(next);
+  const pkg = json('package/dslens/package.json');
+  assert.equal(pkg.version, json('package.json').version);
+  edits.set('package/dslens/package.json', JSON.stringify({ ...pkg, version: next }, null, 2) + '\n');
+  const contract = edits.get('manifests/dslens.json');
+  edits.set('package/dslens/dist/manifest.json', contract);
+  const target = json('package/dslens/dist/build-target.json').target.toLowerCase();
+  const projected = await versionedGlobals({ version: next, target, banner, write: false });
+  const measured = await measurePlugin(JSON.parse(contract), { version: next, projected });
+  const plugin = JSON.stringify(measured, null, 2) + '\n';
+  edits.set('manifests/plugin.json', plugin);
+  edits.set('package/dslens/dist/manifests/plugin.json', plugin);
+  for (const [path, bytes] of projected) edits.set(path, bytes);
+  return [...edits].map(([path, bytes]) => ({
+    path, sha256: hash(typeof bytes === 'string' ? bytes.replaceAll('\r\n', '\n') : bytes),
+  }));
+}
+
+/** Confere cada saída antes de permitir que o preparo entre no histórico. */
+export function prepareVersion(next, files) {
   assert.equal(git('status', '--porcelain'), '');
   const edits = projectVersion(next);
   for (const [name, content] of edits) boundaryApi.replaceRepositoryFile(boundary, name, content);
@@ -61,7 +84,9 @@ export function prepareVersion(next) {
   execFileSync(process.execPath, ['scripts/manifests/validate.mjs'], { stdio: 'inherit', timeout: 30000 });
   assert.equal(json('package/dslens/package.json').version, next);
   assert.equal(json('manifests/plugin.json').version, next);
-  const paths = [...edits.keys(), 'manifests/plugin.json', 'package/dslens'];
+  const paths = files.map(item => item.path);
+  for (const { path, sha256 } of files)
+    assert.equal(hash(source(path).replaceAll('\r\n', '\n')), sha256, 'Projeção divergente ' + path);
   git('add', '--', ...paths);
   git('diff', '--cached', '--check');
   git('commit', '-m', 'chore: prepara release v' + next, '--', ...paths);

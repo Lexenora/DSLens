@@ -104,9 +104,19 @@ assert.deepEqual(assemble.steps, [
   { uses: 'actions/checkout@v6', with: { ref: '${{ github.sha }}', 'fetch-depth': 0 } },
   { uses: 'actions/setup-node@v6', with: { 'node-version': '22.21.0' } },
   { uses: 'actions/setup-python@v6', with: { 'python-version': '3.14' } },
-  { name: 'Verify release trigger, matrix and assets', env: { GH_TOKEN: '${{ github.token }}' },
-    run: 'node scripts/release/github.mjs' },
+  { name: 'Verify trigger and qualify native artifacts', env: { GH_TOKEN: '${{ github.token }}' },
+    run: 'node scripts/release/github.mjs qualify' },
+  { name: 'Publish verified release', env: { GH_TOKEN: '${{ github.token }}' },
+    run: [
+      'node .ia.rules/core/runtime/scripts/repo-tools.js agent:release "$VERSION"',
+      'node .ia.rules/scenarios/release/scripts/release-hooks.js publisher "$VERSION"',
+      'node .ia.rules/scenarios/release/scripts/release-hooks.js published "$VERSION"', '',
+    ].join('\n') },
+  { name: 'Finalize published trigger', env: { GH_TOKEN: '${{ github.token }}' },
+    run: 'node scripts/release/github.mjs finalize' },
 ]);
+assert.equal(pkg.scripts.release, 'npm run shared:lifecycle:release --');
+assert.equal(pkg.agentsGovernance.release.publisher, 'scripts/release/publisher.mjs');
 assert.equal(verify.if, "github.event_name == 'release' || github.event_name == 'workflow_dispatch'");
 assert.equal(verify.permissions, undefined);
 assert.equal(publish.needs, 'verify');
