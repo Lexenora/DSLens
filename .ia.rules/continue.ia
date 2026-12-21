@@ -563,4 +563,5 @@ PROXIMO_011=Release 490262355 e Pages 50659679167 preservados. Jobs encerrados s
 
 FT-20261220006|criado_em=2026-12-20T15:22:24-03:00|nome=Revisão do Localworker e revalidação após a v0.1.1|classe=implementacao_codigo|status=concluído|fim=2026-12-20T17:29:23-03:00|base=cba2748|contexto=.ia.rules/state/contexts/FT-20261220005/FT-20261220006.md
 
-FT-20261220007|criado_em=2026-12-20T21:28:10-03:00|nome=Compatibilidade da CI com a governança|classe=implementacao_codigo|status=em andamento|base=367e38b|contexto=.ia.rules/state/contexts/FT-20261220007/master.md
+FT-20261220007|criado_em=2026-12-20T21:28:10-03:00|nome=Compatibilidade da CI com a governança|classe=implementacao_codigo|status=concluído|fim=2026-12-21T02:13:34-03:00|base=367e38b|contexto=.ia.rules/state/contexts/FT-20261220007/master.md
+ENTREGA_20261221_GOV=Governança v0.1.25 em b22a7bc. Tests 50732797760 aprovado nos dez jobs. Validação humana pendente. DSLens e npm sem publicação nesta frente.

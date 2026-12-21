@@ -43,3 +43,13 @@ O projeto de origem recebeu em conversa própria a verificação do contrato de 
 Após o marco 8b27d34 da origem, o responsável autorizou todas as fases restantes e o encaminhamento sem nova pausa. A autorização foi entregue na conversa da origem. A [matriz de referência](https://github.com/Lexenora/DSLens/actions/runs/50729052336) passou nos dez jobs em e246e8e com a v0.1.22. A conferência da v0.1.1 do DSLens encontrou 17 arquivos locais com hashes publicados idênticos e 28 anexos da CI.
 
 Integrar o contrato de montagem diferida em três partes. Projetar os 27 caminhos de versão em memória e conferir os hashes contra a geração real. Vincular a montagem local, os 28 artefatos nativos e o publicador retomável ao orquestrador. Verificar o ensaio sem efeitos, rejeições, instalação npm, atualização idempotente e a nova matriz em dev.
+
+## 3/3 — Integração e validação em 21/12/2026
+
+A origem corrigiu o produto em 36a6f8f e publicou a [v0.1.25](https://github.com/Axiotrel/governance/releases/tag/v0.1.25) em f90a9d6 após 35 suítes. Os dez projetos consumidores receberam despachos distintos. A segunda conversa do DSLens conferiu a instalação em leitura.
+
+Em c400f14, o comando de release passou a delegar ao orquestrador oficial. A extensão projeta as versões, monta os arquivos do produto e qualifica os anexos nativos do gatilho. O ensaio de montagem em cache produziu 15 arquivos. O atualizador aplicou a versão em b22a7bc preservando a declaração local. O verificador reconheceu o perfil consumidor. A consulta subsequente confirmou ausência de alterações normativas.
+
+O ensaio de 0.1.2 em árvore limpa reconheceu 27 caminhos versionados, 15 entradas locais e 28 anexos de CI. Notas e documentação completam os 45 anexos. O teste de regressão confere a preservação da declaração no próximo upgrade, a propagação de falha pelo hook e a rejeição de recibos com versão, revisão, conteúdo ou prova divergentes.
+
+A [execução #215](https://github.com/Lexenora/DSLens/actions/runs/50732797760) aprovou quatro combinações Node/Python com instalação npm e seis alvos Rust. Localmente passaram 70 etapas e a instalação offline de 183 arquivos com tipos, Node, navegador e worker. A validação humana permanece pendente. A publicação real de uma versão futura do DSLens e a troca OIDC no registro ficaram fora deste ensaio.

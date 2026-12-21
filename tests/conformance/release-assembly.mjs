@@ -7,7 +7,9 @@ import { checkPublication, completeIssues, confirmRead, createDraft, missingAsse
 import { projectVersion } from '../../scripts/release/version.mjs';
 import { packageFilename } from '../../scripts/release/npm-archive.mjs';
 import { banner, versionedGlobals } from '../../scripts/build/browser-globals.mjs';
-import hook from '../../.ia.rules/hooks/release.js';
+import hooks from '../../.ia.rules/scenarios/release/scripts/release-hooks.js';
+import policy from '../../.ia.rules/core/runtime/scripts/release-trigger-policy.js';
+import updater from '../../.ia.rules/core/runtime/scripts/update-agents.js';
 
 const pkg = json('package.json');
 const { version } = pkg;
@@ -22,7 +24,13 @@ const [major, minor, patch] = version.split('.').map(Number);
 const next = [major, minor, patch + 1].join('.');
 const edits = projectVersion(next);
 const declaration = pkg.agentsGovernance.release;
-const projected = hook.projectVersion({ event: 'projectVersion', payload: { version: next } }).files;
+const merged = updater.mergePackageManifest(read('package.json'), read('.ia.rules/package.release.json'));
+assert.deepEqual(JSON.parse(merged).agentsGovernance.release, declaration);
+const projection = hooks.runReleaseHook('projectVersion', { version: next });
+assert.equal(projection.executed, true);
+assert.equal(projection.result[0].id, 'release');
+const projected = projection.result[0].result.files;
+assert.throws(() => hooks.runReleaseHook('projectVersion', { version }));
 assert.deepEqual(projected.map(x => x.path).sort(), [...declaration.versionFiles].sort());
 for (const [path, content] of edits)
   assert.equal(projected.find(x => x.path === path)?.sha256, hash(content.replaceAll('\r\n', '\n')));
@@ -117,6 +125,33 @@ for (const invalid of [{ head_sha: 'other' }, { head_branch: 'main' }, { event: 
 const expected = new Map(assets.map(a => [a.name, { ...a, path: a.name }]));
 const uploaded = assets.map(a => ({ ...a, state: 'uploaded', digest: 'sha256:' + a.sha256 }));
 assert.deepEqual(missingAssets(uploaded, expected), []);
+// A prova cobre os arquivos locais e os seis alvos qualificados pelo mesmo gatilho.
+const sha = 'b'.repeat(40);
+// Usar a próxima versão evita depender do histórico Git de um pacote já entregue.
+const plan = policy.productPlan(process.cwd(), next, declaration);
+const base = plan.directory + '/';
+const nextIndex = { commit, assets: names.map(name => ({ name: name.replace(version, next) })) };
+const native = plan.ciAssets.map(item => item.source);
+const local = [...plan.files.map(item => base + item.name), base + 'release-note.txt',
+  base + 'documentation-v' + next + '.pkzip'];
+const inventory = [...local, ...native].map(path => ({
+  name: path.split('/').at(-1), path, size: bytes(path).length, sha256: hash(bytes(path)),
+}));
+assert.equal(inventory.length, 45);
+const metadata = { version: next, commit, assets: inventory.slice(0, local.length), ciAssets: plan.ciAssets };
+const receipt = { schema: 'agents-release-ci/v1', trigger: sha, version: next, commit, assets: inventory,
+  proof: policy.productProof(metadata, sha, inventory) };
+const publication = data => checkPublication(data, { sha, version: next, base, index: nextIndex, metadata }, native, bytes);
+assert.equal(publication(receipt).size, 45);
+for (const invalid of [{ trigger: commit }, { commit: sha }, { version }, { proof: 'inválida' },
+  { assets: inventory.slice(1) }, { assets: [...inventory, inventory[0]] },
+  { assets: inventory.map((asset, i) => i === 20 ? { ...asset, sha256: '0'.repeat(64) } : asset) }])
+  assert.throws(() => publication({ ...receipt, ...invalid }), assert.AssertionError);
+const remote = { tagName: 'v' + next, isDraft: false, isPrerelease: false, body: 'Notas\n\n' + receipt.proof,
+  assets: inventory.map(item => ({ ...item, state: 'uploaded', digest: 'sha256:' + item.sha256 })) };
+policy.assertProductProof(metadata, sha, remote);
+assert.throws(() => policy.assertProductProof(metadata, sha, { ...remote, body: '' }));
+assert.throws(() => policy.assertProductProof(metadata, sha, { ...remote, assets: remote.assets.slice(1) }));
 assert.deepEqual(missingAssets(uploaded.slice(1), expected), [names[0]]);
 for (const invalid of [{ state: 'pending' }, { digest: null }, { name: 'extra' }, { size: 0 }])
   assert.throws(() => missingAssets([{ ...uploaded[0], ...invalid }], expected));
