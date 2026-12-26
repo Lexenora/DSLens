@@ -1,6 +1,6 @@
 # Mapa normativo gerado
 
-Origem: `84a68a19a41ce0abb0ddef9eb5e84b6d12bcd4ec77139d68809c69526752e338`; revisão: `9bd9bdd`; tokenizer: `tiktoken 0.13.0` / `o200k_base` / `gpt-4o`.
+Origem: `6b80e924b617b520b26a7fc87e787f45d9ff3ba2aa7f671504a3fa9632eb77cf`; revisão: `0eba2ee`; tokenizer: `tiktoken 0.13.0` / `o200k_base` / `gpt-4o`.
 
 Custos são tokens acumulados do conteúdo efetivamente carregado. Aresta passiva lê o nó integral; imediata lê até seu marcador inclusivo; folha e híbrido terminal incluem conteúdo integral; rotas distintas permanecem separadas e um nó compartilhado não é contado duas vezes na mesma rota.
 
@@ -8,7 +8,7 @@ Custos são tokens acumulados do conteúdo efetivamente carregado. Aresta passiv
 flowchart TD
   core_agents["core.agents\nhybrid\n400 tokens"]
   core_agents_full["core.agents-full\nleaf\n8305 tokens"]
-  core_authority["core.authority\nleaf\n2139 tokens"]
+  core_authority["core.authority\nleaf\n2167 tokens"]
   core_microconcepts["core.microconcepts\nleaf\n3463 tokens"]
   core_contracts["core.contracts\nleaf\n2069 tokens"]
   core_routing["core.routing\nleaf\n1936 tokens"]
@@ -63,6 +63,7 @@ flowchart TD
   scenario_distributed["scenario.distributed\nleaf\n1084 tokens"]
   capability_webapp["capability.webapp\nleaf\n1197 tokens"]
   capability_web_components["capability.web-components\nleaf\n438 tokens"]
+  resource_optimization["resource.optimization\nleaf\n862 tokens"]
   core_agents -->|"passive: always"| core_authority
   core_agents -->|"passive: partial-context or discovery"| core_routing
   core_agents -->|"passive: MN-* reference or ambiguity"| core_microconcepts
@@ -119,6 +120,7 @@ flowchart TD
   core_agents -->|"passive: multi-device sessions or secondary display"| scenario_distributed
   core_agents -->|"passive: WebApp user interface lifecycle"| capability_webapp
   core_agents -->|"passive: Web UI prototyping or implementation"| capability_web_components
+  core_agents -->|"passive: plan, change or validate code, generation or distribution"| resource_optimization
 ```
 
 ## Resumo
@@ -127,7 +129,7 @@ O desvio padrão é populacional e considera uma observação por rota válida.
 
 | Terminal | Rotas | Mínimo | Média | Mediana | Desvio padrão | Máximo |
 |---|---:|---:|---:|---:|---:|---:|
-| Folha | 50 | 499 | 1531.52 | 1197.0 | 1300.69 | 8705 |
+| Folha | 51 | 499 | 1526.78 | 1208 | 1288.86 | 8705 |
 | Híbrido | 6 | 400 | 1483.67 | 1480.5 | 746.05 | 2770 |
 
 ## Caminhos
@@ -135,7 +137,7 @@ O desvio padrão é populacional e considera uma observação por rota válida.
 | ID | Rota | Terminal | Tokens |
 |---|---|---|---:|
 | path-001 | core.agents | hybrid | 400 |
-| path-002 | core.agents → core.authority | leaf | 2539 |
+| path-002 | core.agents → core.authority | leaf | 2567 |
 | path-003 | core.agents → core.routing | leaf | 2336 |
 | path-004 | core.agents → core.microconcepts | leaf | 3863 |
 | path-005 | core.agents → core.contracts | leaf | 2469 |
@@ -190,3 +192,4 @@ O desvio padrão é populacional e considera uma observação por rota válida.
 | path-054 | core.agents → scenario.distributed | leaf | 1484 |
 | path-055 | core.agents → capability.webapp | leaf | 1597 |
 | path-056 | core.agents → capability.web-components | leaf | 838 |
+| path-057 | core.agents → resource.optimization | leaf | 1262 |

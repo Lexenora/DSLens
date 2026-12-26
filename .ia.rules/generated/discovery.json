@@ -1,7 +1,7 @@
 {
 "schema":"agents-normative-discovery/v1",
 "source":"../normative-index.json",
-"indexSha256":"f22f24b1123b29b7448f101e389c16bad2aa9bb89b5c78ded03e38e572efd752",
+"indexSha256":"306d4261263be40aa7f6e25e2db9f2210d5c6e81f508780bfe0ee547ec7cb8eb",
 "authority":"AGENTS.md",
 "root":"core.agents",
 "nodes":[
@@ -61,7 +61,8 @@
 {"id":"scenario.interface-design","path":".ia.rules/scenarios/visual/interface.md","class":"scenario","type":"leaf","roles":["final","constructor"],"triggers":["UX/UI design","interface prototyping","interface implementation","interface usability evaluation"],"inputs":["product-requirements","user-tasks"],"outputs":["interactive-prototype","interface-evidence"]},
 {"id":"scenario.distributed","path":".ia.rules/scenarios/distributed/scenario.md","class":"scenario","type":"leaf","roles":["final","constructor"],"triggers":["multi-device communication","distributed synchronization","secondary display"],"inputs":["product-requirements","target-constraints"],"outputs":["session-and-display-contract"]},
 {"id":"capability.webapp","path":".ia.rules/scenarios/web/page-like/capabilities/webapp.md","class":"capability","type":"leaf","roles":["final","constructor"],"triggers":["WebApp UI design","WebApp prototyping","WebApp UI implementation","WebApp homologation"],"inputs":["product-requirements","target-constraints"],"outputs":["prototype-approval"]},
-{"id":"capability.web-components","path":".ia.rules/scenarios/web/page-like/capabilities/components.md","class":"capability","type":"leaf","roles":["final","constructor"],"triggers":["Web component selection","Web icon selection","Web UI prototyping","Web UI implementation"],"inputs":["product-requirements","target-constraints"],"outputs":["component-inventory"]}
+{"id":"capability.web-components","path":".ia.rules/scenarios/web/page-like/capabilities/components.md","class":"capability","type":"leaf","roles":["final","constructor"],"triggers":["Web component selection","Web icon selection","Web UI prototyping","Web UI implementation"],"inputs":["product-requirements","target-constraints"],"outputs":["component-inventory"]},
+{"id":"resource.optimization","path":".ia.rules/resources/optimization.md","class":"resource","type":"leaf","roles":["final","constructor"],"triggers":["source code","artifact generation","build optimization","artifact distribution"],"inputs":["source","production-output","approved-baseline"],"outputs":["optimization-evidence"]}
 ],
 "edges":[
 {"from":"core.agents","to":"core.authority","mode":"passive","condition":"always","order":1},
@@ -119,7 +120,8 @@
 {"from":"core.agents","to":"scenario.interface-design","mode":"passive","condition":"planning, prototyping, implementing or evaluating user interfaces","order":45},
 {"from":"core.agents","to":"scenario.distributed","mode":"passive","condition":"multi-device sessions or secondary display","order":46},
 {"from":"core.agents","to":"capability.webapp","mode":"passive","condition":"WebApp user interface lifecycle","order":47},
-{"from":"core.agents","to":"capability.web-components","mode":"passive","condition":"Web UI prototyping or implementation","order":48}
+{"from":"core.agents","to":"capability.web-components","mode":"passive","condition":"Web UI prototyping or implementation","order":48},
+{"from":"core.agents","to":"resource.optimization","mode":"passive","condition":"plan, change or validate code, generation or distribution","order":49}
 ],
 "fallback":{"on":["missing-route","conflict","low-confidence","fragmentation","invalid-cache","ambiguous-scope"],"action":"read-all-normative-nodes-by-precedence"}
 }

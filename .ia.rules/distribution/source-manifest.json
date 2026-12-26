@@ -2100,6 +2100,23 @@
       ]
     },
     {
+      "path": ".ia.rules/resources/optimization.md",
+      "profile": "consumer-scenario",
+      "destination": ".ia.rules/resources/optimization.md",
+      "purpose": "Eficiência da fonte à entrega",
+      "roles": [
+        "final",
+        "constructor"
+      ],
+      "condition": "optimization",
+      "ownership": "managed",
+      "validation": [
+        "source-exists",
+        "destination-unique",
+        "integrity-at-build"
+      ]
+    },
+    {
       "path": ".ia.rules/scenarios/distributed/scenario.md",
       "profile": "consumer-scenario",
       "destination": ".ia.rules/scenarios/distributed/scenario.md",
