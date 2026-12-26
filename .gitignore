@@ -45,6 +45,7 @@ __pycache__/
 !/.ia.rules/resources/execution-role/
 !/.ia.rules/scenarios/application-update/
 !/.ia.rules/scenarios/content-publication/
+!/.ia.rules/scenarios/distributed/
 !/.ia.rules/scenarios/governance/
 !/.ia.rules/scenarios/release/
 !/.ia.rules/scenarios/visual/
@@ -203,6 +204,7 @@ __pycache__/
 !/.ia.rules/scenarios/content-publication/scenario.md
 !/.ia.rules/scenarios/content-publication/scripts/documentation-portal.js
 !/.ia.rules/scenarios/content-publication/scripts/documentation-portal.ts
+!/.ia.rules/scenarios/distributed/scenario.md
 !/.ia.rules/scenarios/governance/constructor-operation.md
 !/.ia.rules/scenarios/governance/issue-lifecycle.md
 !/.ia.rules/scenarios/governance/multiple-targets/scenario.md
@@ -233,8 +235,10 @@ __pycache__/
 !/.ia.rules/scenarios/visual/precision.md
 !/.ia.rules/scenarios/web/institutional-site/scenario.md
 !/.ia.rules/scenarios/web/page-like/capabilities/browser.md
+!/.ia.rules/scenarios/web/page-like/capabilities/components.md
 !/.ia.rules/scenarios/web/page-like/capabilities/editorial.md
 !/.ia.rules/scenarios/web/page-like/capabilities/static-hosting.md
+!/.ia.rules/scenarios/web/page-like/capabilities/webapp.md
 !/.ia.rules/scenarios/web/page-like/scenario.md
 !/.ia.rules/skills/context-cost-audit/descriptor.json
 !/.ia.rules/skills/context-cost-audit/references/experiment-contract.md

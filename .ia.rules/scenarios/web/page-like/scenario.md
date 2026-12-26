@@ -17,3 +17,5 @@ Resolver na ordem da tabela. Evidência válida é declaração do RCF, configur
 Se a tarefa tratar de site institucional, aplique também a rota `../institutional-site/scenario.md` para apresentação, autoria e vínculos com repositório, release e portal. Outras entregas web dispensam esse procedimento.
 
 Módulo selecionado aplica integralmente após suas dependências. Regra comum permanece em AGENTS/microconceito/contrato; regra do produto permanece no RCF. Memória DEVE registrar ID, resultado, evidência e dispensa. Contradição usa o formato de `../../../agents.inc.md` §17.
+
+No trabalho de interface, aplique `../../visual/interface.md`. Para prototipação ou implementação Web carregue `./capabilities/components.md`. Para UI WebApp carregue também `./capabilities/webapp.md` desde o levantamento até a homologação e antes da publicação. Tarefa sem interface dispensa essas especializações.

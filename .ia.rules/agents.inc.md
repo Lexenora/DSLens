@@ -132,6 +132,8 @@ Entrega DEVE terminar com `COMMIT_SUGERIDO: <PT-BR; até 512 caracteres>` e `PEN
 
 ## 17. Cenários
 
+Para sessões entre dispositivos, sincronização distribuída ou segunda tela aplique `./.ia.rules/scenarios/distributed/scenario.md`. Para interfaces aplique `./.ia.rules/scenarios/visual/interface.md` e as especializações Web ali indicadas. A revisão de cada microetapa segue `./.ia.rules/core/authority.md` §5 em todas as rotas.
+
 Aplicar `MN-SCEN`, `MN-REF` e `./.ia.rules/core/contracts.md`. Regra específica só PODE restringir geral no próprio escopo, com justificativa e preservação. Interface pública e processo existente DEVEM permanecer; correção incidental limita-se à região alterada. Contradição registra `CONTRADIÇÃO DETECTADA: <origem> vs <regra> — Aplicando a regra de maior precedência.`
 
 | Cenário                 | Arquivo/seção                                                                                                 | Dependência                               | Aplicação                                                                     |

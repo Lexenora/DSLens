@@ -1,14 +1,14 @@
 # Mapa normativo gerado
 
-Origem: `6473a5da74df62e2fdc3572774037e0aa3e409590747464d95714629fe24bcf5`; revisão: `8b27d34`; tokenizer: `tiktoken 0.13.0` / `o200k_base` / `gpt-4o`.
+Origem: `84a68a19a41ce0abb0ddef9eb5e84b6d12bcd4ec77139d68809c69526752e338`; revisão: `9bd9bdd`; tokenizer: `tiktoken 0.13.0` / `o200k_base` / `gpt-4o`.
 
 Custos são tokens acumulados do conteúdo efetivamente carregado. Aresta passiva lê o nó integral; imediata lê até seu marcador inclusivo; folha e híbrido terminal incluem conteúdo integral; rotas distintas permanecem separadas e um nó compartilhado não é contado duas vezes na mesma rota.
 
 ```mermaid
 flowchart TD
   core_agents["core.agents\nhybrid\n400 tokens"]
-  core_agents_full["core.agents-full\nleaf\n8227 tokens"]
-  core_authority["core.authority\nleaf\n1616 tokens"]
+  core_agents_full["core.agents-full\nleaf\n8305 tokens"]
+  core_authority["core.authority\nleaf\n2139 tokens"]
   core_microconcepts["core.microconcepts\nleaf\n3463 tokens"]
   core_contracts["core.contracts\nleaf\n2069 tokens"]
   core_routing["core.routing\nleaf\n1936 tokens"]
@@ -21,7 +21,7 @@ flowchart TD
   resource_subagents["resource.subagents\nleaf\n516 tokens"]
   resource_long_running["resource.long-running\nleaf\n511 tokens"]
   resource_external_tools["resource.external-tools\nleaf\n425 tokens"]
-  resource_editorial_authoring["resource.editorial-authoring\nleaf\n719 tokens"]
+  resource_editorial_authoring["resource.editorial-authoring\nleaf\n1312 tokens"]
   resource_editorial_review["resource.editorial-review\nleaf\n852 tokens"]
   resource_spoken_normalization["resource.spoken-normalization\nleaf\n808 tokens"]
   resource_context_cost_audit["resource.context-cost-audit\nleaf\n828 tokens"]
@@ -37,7 +37,7 @@ flowchart TD
   capability_package_registry["capability.package-registry\nleaf\n457 tokens"]
   scenario_application_update["scenario.application-update\nleaf\n398 tokens"]
   scenario_content_publication["scenario.content-publication\nleaf\n510 tokens"]
-  scenario_web_page_like["scenario.web-page-like\nhybrid\n437 tokens"]
+  scenario_web_page_like["scenario.web-page-like\nhybrid\n504 tokens"]
   capability_web_browser["capability.web-browser\nleaf\n1402 tokens"]
   capability_web_static["capability.web-static\nleaf\n282 tokens"]
   capability_web_editorial["capability.web-editorial\nleaf\n1067 tokens"]
@@ -59,7 +59,10 @@ flowchart TD
   scenario_institutional_site["scenario.institutional-site\nleaf\n166 tokens"]
   scenario_documentation_portal["scenario.documentation-portal\nleaf\n409 tokens"]
   scenario_multiple_targets["scenario.multiple-targets\nleaf\n281 tokens"]
-  scenario_interface_design["scenario.interface-design\nleaf\n896 tokens"]
+  scenario_interface_design["scenario.interface-design\nleaf\n972 tokens"]
+  scenario_distributed["scenario.distributed\nleaf\n1084 tokens"]
+  capability_webapp["capability.webapp\nleaf\n1197 tokens"]
+  capability_web_components["capability.web-components\nleaf\n438 tokens"]
   core_agents -->|"passive: always"| core_authority
   core_agents -->|"passive: partial-context or discovery"| core_routing
   core_agents -->|"passive: MN-* reference or ambiguity"| core_microconcepts
@@ -113,6 +116,9 @@ flowchart TD
   core_agents -->|"passive: generating, publishing or validating a documentation portal and its history"| scenario_documentation_portal
   core_agents -->|"passive: working on multiple targets, languages or operating systems"| scenario_multiple_targets
   core_agents -->|"passive: planning, prototyping, implementing or evaluating user interfaces"| scenario_interface_design
+  core_agents -->|"passive: multi-device sessions or secondary display"| scenario_distributed
+  core_agents -->|"passive: WebApp user interface lifecycle"| capability_webapp
+  core_agents -->|"passive: Web UI prototyping or implementation"| capability_web_components
 ```
 
 ## Resumo
@@ -121,15 +127,15 @@ O desvio padrão é populacional e considera uma observação por rota válida.
 
 | Terminal | Rotas | Mínimo | Média | Mediana | Desvio padrão | Máximo |
 |---|---:|---:|---:|---:|---:|---:|
-| Folha | 47 | 499 | 1514.6 | 1119 | 1322.96 | 8627 |
-| Híbrido | 6 | 400 | 1472.5 | 1480.5 | 755.09 | 2770 |
+| Folha | 50 | 499 | 1531.52 | 1197.0 | 1300.69 | 8705 |
+| Híbrido | 6 | 400 | 1483.67 | 1480.5 | 746.05 | 2770 |
 
 ## Caminhos
 
 | ID | Rota | Terminal | Tokens |
 |---|---|---|---:|
 | path-001 | core.agents | hybrid | 400 |
-| path-002 | core.agents → core.authority | leaf | 2016 |
+| path-002 | core.agents → core.authority | leaf | 2539 |
 | path-003 | core.agents → core.routing | leaf | 2336 |
 | path-004 | core.agents → core.microconcepts | leaf | 3863 |
 | path-005 | core.agents → core.contracts | leaf | 2469 |
@@ -149,10 +155,10 @@ O desvio padrão é populacional e considera uma observação por rota válida.
 | path-019 | core.agents → scenario.release → capability.package-registry | leaf | 3227 |
 | path-020 | core.agents → scenario.application-update | leaf | 798 |
 | path-021 | core.agents → scenario.content-publication | leaf | 910 |
-| path-022 | core.agents → scenario.web-page-like | hybrid | 837 |
-| path-023 | core.agents → scenario.web-page-like → capability.web-browser | leaf | 2239 |
-| path-024 | core.agents → scenario.web-page-like → capability.web-static | leaf | 1119 |
-| path-025 | core.agents → scenario.web-page-like → capability.web-editorial | leaf | 1904 |
+| path-022 | core.agents → scenario.web-page-like | hybrid | 904 |
+| path-023 | core.agents → scenario.web-page-like → capability.web-browser | leaf | 2306 |
+| path-024 | core.agents → scenario.web-page-like → capability.web-static | leaf | 1186 |
+| path-025 | core.agents → scenario.web-page-like → capability.web-editorial | leaf | 1971 |
 | path-026 | core.agents → meta.build | leaf | 637 |
 | path-027 | core.agents → meta.ia | leaf | 507 |
 | path-028 | core.agents → meta.maintenance | leaf | 500 |
@@ -168,8 +174,8 @@ O desvio padrão é populacional e considera uma observação por rota válida.
 | path-038 | core.agents → resource.external-tools | leaf | 825 |
 | path-039 | core.agents → scenario.state-and-todo | leaf | 1698 |
 | path-040 | core.agents → scenario.visual-precision | leaf | 853 |
-| path-041 | core.agents → core.agents-full | leaf | 8627 |
-| path-042 | core.agents → resource.editorial-authoring | leaf | 1119 |
+| path-041 | core.agents → core.agents-full | leaf | 8705 |
+| path-042 | core.agents → resource.editorial-authoring | leaf | 1712 |
 | path-043 | core.agents → resource.spoken-normalization | leaf | 1208 |
 | path-044 | core.agents → resource.context-cost-audit | leaf | 1228 |
 | path-045 | core.agents → resource.editorial-review | leaf | 1252 |
@@ -180,4 +186,7 @@ O desvio padrão é populacional e considera uma observação por rota válida.
 | path-050 | core.agents → scenario.institutional-site | leaf | 566 |
 | path-051 | core.agents → scenario.documentation-portal | leaf | 809 |
 | path-052 | core.agents → scenario.multiple-targets | leaf | 681 |
-| path-053 | core.agents → scenario.interface-design | leaf | 1296 |
+| path-053 | core.agents → scenario.interface-design | leaf | 1372 |
+| path-054 | core.agents → scenario.distributed | leaf | 1484 |
+| path-055 | core.agents → capability.webapp | leaf | 1597 |
+| path-056 | core.agents → capability.web-components | leaf | 838 |

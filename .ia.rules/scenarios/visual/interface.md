@@ -23,3 +23,7 @@ Teste celular, tablet e desktop em ambos os temas. Cruze teclado, toque, ponteir
 Registre por fluxo o estado de partida, ação, resultado esperado e observado, viewport, tema, desvio, ajuste e novo teste. Compare protótipo e implementação. Uma simulação NÃO DEVE ser apresentada como evidência de produção ou teste com usuários. Entregue decisões, variantes, limites, evidências e pendências junto ao protótipo.
 
 Consulte também [WCAG 2.2](https://www.w3.org/TR/WCAG22/), [WAI-ARIA APG sobre dicas](https://www.w3.org/WAI/ARIA/apg/patterns/tooltip/) e [GOV.UK sobre protótipos](https://www.gov.uk/service-manual/design/making-prototypes).
+
+## 4. Especialização Web
+
+Para prototipar ou implementar interface Web aplique também `../web/page-like/capabilities/components.md`. Em todo o ciclo de UI WebApp aplique `../web/page-like/capabilities/webapp.md`, inclusive aprovação anterior à UI definitiva e homologação anterior à publicação. Não extrapole esses requisitos específicos para outras interfaces.

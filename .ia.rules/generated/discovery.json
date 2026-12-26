@@ -1,7 +1,7 @@
 {
 "schema":"agents-normative-discovery/v1",
 "source":"../normative-index.json",
-"indexSha256":"f7b682dea3cd2ecb6580c937c5b1ff67fed569e2328642242ab0466bd51b6028",
+"indexSha256":"f22f24b1123b29b7448f101e389c16bad2aa9bb89b5c78ded03e38e572efd752",
 "authority":"AGENTS.md",
 "root":"core.agents",
 "nodes":[
@@ -58,7 +58,10 @@
 {"id":"scenario.institutional-site","path":".ia.rules/scenarios/web/institutional-site/scenario.md","class":"scenario","type":"leaf","roles":["final","constructor"],"triggers":["institutional site creation","institutional site maintenance"],"inputs":["site-scope","web-capabilities"],"outputs":["verified-institutional-site"]},
 {"id":"scenario.documentation-portal","path":".ia.rules/scenarios/content-publication/documentation-portal/scenario.md","class":"scenario","type":"leaf","roles":["final","constructor"],"triggers":["documentation portal generation","documentation state history","documentation portal publication"],"inputs":["documentation-sources","RCF-sources","release-history"],"outputs":["published-documentation-states"]},
 {"id":"scenario.multiple-targets","path":".ia.rules/scenarios/governance/multiple-targets/scenario.md","class":"scenario","type":"leaf","roles":["final","constructor"],"triggers":["multiple build targets","cross-language product","cross-platform build matrix"],"inputs":["supported-targets","toolchains"],"outputs":["validated-target-matrix"]},
-{"id":"scenario.interface-design","path":".ia.rules/scenarios/visual/interface.md","class":"scenario","type":"leaf","roles":["final","constructor"],"triggers":["UX/UI design","interface prototyping","interface implementation","interface usability evaluation"],"inputs":["product-requirements","user-tasks"],"outputs":["interactive-prototype","interface-evidence"]}
+{"id":"scenario.interface-design","path":".ia.rules/scenarios/visual/interface.md","class":"scenario","type":"leaf","roles":["final","constructor"],"triggers":["UX/UI design","interface prototyping","interface implementation","interface usability evaluation"],"inputs":["product-requirements","user-tasks"],"outputs":["interactive-prototype","interface-evidence"]},
+{"id":"scenario.distributed","path":".ia.rules/scenarios/distributed/scenario.md","class":"scenario","type":"leaf","roles":["final","constructor"],"triggers":["multi-device communication","distributed synchronization","secondary display"],"inputs":["product-requirements","target-constraints"],"outputs":["session-and-display-contract"]},
+{"id":"capability.webapp","path":".ia.rules/scenarios/web/page-like/capabilities/webapp.md","class":"capability","type":"leaf","roles":["final","constructor"],"triggers":["WebApp UI design","WebApp prototyping","WebApp UI implementation","WebApp homologation"],"inputs":["product-requirements","target-constraints"],"outputs":["prototype-approval"]},
+{"id":"capability.web-components","path":".ia.rules/scenarios/web/page-like/capabilities/components.md","class":"capability","type":"leaf","roles":["final","constructor"],"triggers":["Web component selection","Web icon selection","Web UI prototyping","Web UI implementation"],"inputs":["product-requirements","target-constraints"],"outputs":["component-inventory"]}
 ],
 "edges":[
 {"from":"core.agents","to":"core.authority","mode":"passive","condition":"always","order":1},
@@ -113,7 +116,10 @@
 {"from":"core.agents","to":"scenario.institutional-site","mode":"passive","condition":"creating or changing an institutional site","order":42},
 {"from":"core.agents","to":"scenario.documentation-portal","mode":"passive","condition":"generating, publishing or validating a documentation portal and its history","order":43},
 {"from":"core.agents","to":"scenario.multiple-targets","mode":"passive","condition":"working on multiple targets, languages or operating systems","order":44},
-{"from":"core.agents","to":"scenario.interface-design","mode":"passive","condition":"planning, prototyping, implementing or evaluating user interfaces","order":45}
+{"from":"core.agents","to":"scenario.interface-design","mode":"passive","condition":"planning, prototyping, implementing or evaluating user interfaces","order":45},
+{"from":"core.agents","to":"scenario.distributed","mode":"passive","condition":"multi-device sessions or secondary display","order":46},
+{"from":"core.agents","to":"capability.webapp","mode":"passive","condition":"WebApp user interface lifecycle","order":47},
+{"from":"core.agents","to":"capability.web-components","mode":"passive","condition":"Web UI prototyping or implementation","order":48}
 ],
 "fallback":{"on":["missing-route","conflict","low-confidence","fragmentation","invalid-cache","ambiguous-scope"],"action":"read-all-normative-nodes-by-precedence"}
 }

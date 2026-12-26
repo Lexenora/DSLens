@@ -2100,6 +2100,57 @@
       ]
     },
     {
+      "path": ".ia.rules/scenarios/distributed/scenario.md",
+      "profile": "consumer-scenario",
+      "destination": ".ia.rules/scenarios/distributed/scenario.md",
+      "purpose": "Comunicação entre dispositivos e exibição secundária",
+      "roles": [
+        "final",
+        "constructor"
+      ],
+      "condition": "distributed",
+      "ownership": "managed",
+      "validation": [
+        "source-exists",
+        "destination-unique",
+        "integrity-at-build"
+      ]
+    },
+    {
+      "path": ".ia.rules/scenarios/web/page-like/capabilities/webapp.md",
+      "profile": "consumer-scenario",
+      "destination": ".ia.rules/scenarios/web/page-like/capabilities/webapp.md",
+      "purpose": "Ciclo e aprovação da interface WebApp",
+      "roles": [
+        "final",
+        "constructor"
+      ],
+      "condition": "webapp",
+      "ownership": "managed",
+      "validation": [
+        "source-exists",
+        "destination-unique",
+        "integrity-at-build"
+      ]
+    },
+    {
+      "path": ".ia.rules/scenarios/web/page-like/capabilities/components.md",
+      "profile": "consumer-scenario",
+      "destination": ".ia.rules/scenarios/web/page-like/capabilities/components.md",
+      "purpose": "Seleção e isolamento de componentes e ícones Web",
+      "roles": [
+        "final",
+        "constructor"
+      ],
+      "condition": "web-components",
+      "ownership": "managed",
+      "validation": [
+        "source-exists",
+        "destination-unique",
+        "integrity-at-build"
+      ]
+    },
+    {
       "path": ".ia.rules/scenarios/visual/precision.md",
       "profile": "consumer-scenario",
       "destination": ".ia.rules/scenarios/visual/precision.md",
