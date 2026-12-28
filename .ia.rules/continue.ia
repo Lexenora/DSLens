@@ -562,3 +562,6 @@ FT-20261220005|criado_em=2026-12-20T14:31:25-03:00|nome=Qualificação e publica
 PROXIMO_011=Release 490262355 e Pages 50659679167 preservados. Jobs encerrados sem parecer, com diagnóstico e Q8S na FT-20261220006. Revalidação técnica concluída em 2d9451d, pendente de validação humana. Registro npm condicionado à FT-20261220003.
 
 FT-20261220006|criado_em=2026-12-20T15:22:24-03:00|nome=Revisão do Localworker e revalidação após a v0.1.1|classe=implementacao_codigo|status=concluído|fim=2026-12-20T17:29:23-03:00|base=cba2748|contexto=.ia.rules/state/contexts/FT-20261220005/FT-20261220006.md
+
+FT-20261228001|nome=Contrato visual do DSLens|classe=normativa|status=em_andamento|contexto=.ia.rules/state/contexts/FT-20261228001/master.md
+FT-20261228002|nome=Identidade e SEO do site|classe=implementacao_codigo|status=planejada|dependencias=FT-20261228001|contexto=.ia.rules/state/contexts/FT-20261228001/FT-20261228002.md
