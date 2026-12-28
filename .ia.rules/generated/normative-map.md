@@ -1,13 +1,13 @@
 # Mapa normativo gerado
 
-Origem: `6b80e924b617b520b26a7fc87e787f45d9ff3ba2aa7f671504a3fa9632eb77cf`; revisão: `0eba2ee`; tokenizer: `tiktoken 0.13.0` / `o200k_base` / `gpt-4o`.
+Origem: `a3bf8397251811ca0d62aec28aa0ff5ef59f1b79e2fc9aeede2bb6481885a0c7`; revisão: `bd6dd3c`; tokenizer: `tiktoken 0.13.0` / `o200k_base` / `gpt-4o`.
 
 Custos são tokens acumulados do conteúdo efetivamente carregado. Aresta passiva lê o nó integral; imediata lê até seu marcador inclusivo; folha e híbrido terminal incluem conteúdo integral; rotas distintas permanecem separadas e um nó compartilhado não é contado duas vezes na mesma rota.
 
 ```mermaid
 flowchart TD
   core_agents["core.agents\nhybrid\n400 tokens"]
-  core_agents_full["core.agents-full\nleaf\n8305 tokens"]
+  core_agents_full["core.agents-full\nleaf\n8495 tokens"]
   core_authority["core.authority\nleaf\n2167 tokens"]
   core_microconcepts["core.microconcepts\nleaf\n3463 tokens"]
   core_contracts["core.contracts\nleaf\n2069 tokens"]
@@ -64,6 +64,33 @@ flowchart TD
   capability_webapp["capability.webapp\nleaf\n1197 tokens"]
   capability_web_components["capability.web-components\nleaf\n438 tokens"]
   resource_optimization["resource.optimization\nleaf\n862 tokens"]
+  resource_game_design["resource.game.design\nleaf\n234 tokens"]
+  resource_game_production["resource.game.production\nleaf\n242 tokens"]
+  resource_game_prototype["resource.game.prototype\nleaf\n215 tokens"]
+  resource_game_balance["resource.game.balance\nleaf\n220 tokens"]
+  resource_game_levels["resource.game.levels\nleaf\n193 tokens"]
+  resource_game_feel["resource.game.feel\nleaf\n207 tokens"]
+  resource_game_access["resource.game.access\nleaf\n217 tokens"]
+  resource_game_playtest["resource.game.playtest\nleaf\n201 tokens"]
+  resource_game_art["resource.game.art\nleaf\n222 tokens"]
+  resource_game_assets["resource.game.assets\nleaf\n231 tokens"]
+  resource_game_animation["resource.game.animation\nleaf\n226 tokens"]
+  resource_game_audio["resource.game.audio\nleaf\n207 tokens"]
+  resource_game_story["resource.game.story\nleaf\n223 tokens"]
+  resource_game_engine["resource.game.engine\nleaf\n196 tokens"]
+  resource_game_architecture["resource.game.architecture\nleaf\n217 tokens"]
+  resource_game_simulation["resource.game.simulation\nleaf\n208 tokens"]
+  resource_game_performance["resource.game.performance\nleaf\n207 tokens"]
+  resource_game_netcode["resource.game.netcode\nleaf\n216 tokens"]
+  resource_game_npc["resource.game.npc\nleaf\n204 tokens"]
+  resource_game_procedural["resource.game.procedural\nleaf\n203 tokens"]
+  resource_game_creation["resource.game.creation\nleaf\n226 tokens"]
+  resource_game_synthetic["resource.game.synthetic\nleaf\n216 tokens"]
+  resource_game_dialogue["resource.game.dialogue\nleaf\n213 tokens"]
+  resource_game_qa["resource.game.qa\nleaf\n202 tokens"]
+  resource_game_saves["resource.game.saves\nleaf\n202 tokens"]
+  resource_game_delivery["resource.game.delivery\nleaf\n200 tokens"]
+  resource_game_live["resource.game.live\nleaf\n230 tokens"]
   core_agents -->|"passive: always"| core_authority
   core_agents -->|"passive: partial-context or discovery"| core_routing
   core_agents -->|"passive: MN-* reference or ambiguity"| core_microconcepts
@@ -121,6 +148,33 @@ flowchart TD
   core_agents -->|"passive: WebApp user interface lifecycle"| capability_webapp
   core_agents -->|"passive: Web UI prototyping or implementation"| capability_web_components
   core_agents -->|"passive: plan, change or validate code, generation or distribution"| resource_optimization
+  core_agents -->|"passive: atividade atual, exceto pontuação meramente informativa"| resource_game_design
+  core_agents -->|"passive: atividade atual, exceto ajuste isolado de uma peça"| resource_game_production
+  core_agents -->|"passive: atividade atual, exceto prova apenas documental"| resource_game_prototype
+  core_agents -->|"passive: atividade atual, exceto preço comercial sem sistema de progressão"| resource_game_balance
+  core_agents -->|"passive: atividade atual, exceto mapa estático sem percurso"| resource_game_levels
+  core_agents -->|"passive: atividade atual, exceto animação passiva sem comando"| resource_game_feel
+  core_agents -->|"passive: atividade atual, exceto alteração sem interface ou sinal ao usuário"| resource_game_access
+  core_agents -->|"passive: atividade atual, exceto teste unitário sem participantes"| resource_game_playtest
+  core_agents -->|"passive: atividade atual, exceto mudança de texto sem direção visual"| resource_game_art
+  core_agents -->|"passive: atividade atual, exceto escolha de paleta sem produção de ativos"| resource_game_assets
+  core_agents -->|"passive: atividade atual, exceto reprodução de vídeo pronto"| resource_game_animation
+  core_agents -->|"passive: atividade atual, exceto transcrever material sonoro sem interação"| resource_game_audio
+  core_agents -->|"passive: atividade atual, exceto revisão ortográfica sem mudança narrativa"| resource_game_story
+  core_agents -->|"passive: atividade atual, exceto correção local sem troca de tecnologia"| resource_game_engine
+  core_agents -->|"passive: atividade atual, exceto refatoração genérica sem estado interativo"| resource_game_architecture
+  core_agents -->|"passive: atividade atual, exceto animação pré-renderizada"| resource_game_simulation
+  core_agents -->|"passive: atividade atual, exceto otimização sem prazo de quadro"| resource_game_performance
+  core_agents -->|"passive: atividade atual, exceto sincronização comum de documentos"| resource_game_netcode
+  core_agents -->|"passive: atividade atual, exceto orquestrar agentes de desenvolvimento"| resource_game_npc
+  core_agents -->|"passive: atividade atual, exceto variar texto sem restrições estruturais"| resource_game_procedural
+  core_agents -->|"passive: atividade atual, exceto programação sem assistência generativa específica"| resource_game_creation
+  core_agents -->|"passive: atividade atual, exceto arte autoral sem geração assistida"| resource_game_synthetic
+  core_agents -->|"passive: atividade atual, exceto diálogo estático sem geração"| resource_game_dialogue
+  core_agents -->|"passive: atividade atual, exceto teste sem estado de sessão"| resource_game_qa
+  core_agents -->|"passive: atividade atual, exceto preferência isolada sem progresso de sessão"| resource_game_saves
+  core_agents -->|"passive: atividade atual, exceto publicar artigo ou pacote sem interação"| resource_game_delivery
+  core_agents -->|"passive: atividade atual, exceto métrica de página sem intervenção interativa"| resource_game_live
 ```
 
 ## Resumo
@@ -129,7 +183,7 @@ O desvio padrão é populacional e considera uma observação por rota válida.
 
 | Terminal | Rotas | Mínimo | Média | Mediana | Desvio padrão | Máximo |
 |---|---:|---:|---:|---:|---:|---:|
-| Folha | 51 | 499 | 1526.78 | 1208 | 1288.86 | 8705 |
+| Folha | 78 | 499 | 1213.26 | 803.5 | 1145.31 | 8895 |
 | Híbrido | 6 | 400 | 1483.67 | 1480.5 | 746.05 | 2770 |
 
 ## Caminhos
@@ -176,7 +230,7 @@ O desvio padrão é populacional e considera uma observação por rota válida.
 | path-038 | core.agents → resource.external-tools | leaf | 825 |
 | path-039 | core.agents → scenario.state-and-todo | leaf | 1698 |
 | path-040 | core.agents → scenario.visual-precision | leaf | 853 |
-| path-041 | core.agents → core.agents-full | leaf | 8705 |
+| path-041 | core.agents → core.agents-full | leaf | 8895 |
 | path-042 | core.agents → resource.editorial-authoring | leaf | 1712 |
 | path-043 | core.agents → resource.spoken-normalization | leaf | 1208 |
 | path-044 | core.agents → resource.context-cost-audit | leaf | 1228 |
@@ -193,3 +247,30 @@ O desvio padrão é populacional e considera uma observação por rota válida.
 | path-055 | core.agents → capability.webapp | leaf | 1597 |
 | path-056 | core.agents → capability.web-components | leaf | 838 |
 | path-057 | core.agents → resource.optimization | leaf | 1262 |
+| path-058 | core.agents → resource.game.design | leaf | 634 |
+| path-059 | core.agents → resource.game.production | leaf | 642 |
+| path-060 | core.agents → resource.game.prototype | leaf | 615 |
+| path-061 | core.agents → resource.game.balance | leaf | 620 |
+| path-062 | core.agents → resource.game.levels | leaf | 593 |
+| path-063 | core.agents → resource.game.feel | leaf | 607 |
+| path-064 | core.agents → resource.game.access | leaf | 617 |
+| path-065 | core.agents → resource.game.playtest | leaf | 601 |
+| path-066 | core.agents → resource.game.art | leaf | 622 |
+| path-067 | core.agents → resource.game.assets | leaf | 631 |
+| path-068 | core.agents → resource.game.animation | leaf | 626 |
+| path-069 | core.agents → resource.game.audio | leaf | 607 |
+| path-070 | core.agents → resource.game.story | leaf | 623 |
+| path-071 | core.agents → resource.game.engine | leaf | 596 |
+| path-072 | core.agents → resource.game.architecture | leaf | 617 |
+| path-073 | core.agents → resource.game.simulation | leaf | 608 |
+| path-074 | core.agents → resource.game.performance | leaf | 607 |
+| path-075 | core.agents → resource.game.netcode | leaf | 616 |
+| path-076 | core.agents → resource.game.npc | leaf | 604 |
+| path-077 | core.agents → resource.game.procedural | leaf | 603 |
+| path-078 | core.agents → resource.game.creation | leaf | 626 |
+| path-079 | core.agents → resource.game.synthetic | leaf | 616 |
+| path-080 | core.agents → resource.game.dialogue | leaf | 613 |
+| path-081 | core.agents → resource.game.qa | leaf | 602 |
+| path-082 | core.agents → resource.game.saves | leaf | 602 |
+| path-083 | core.agents → resource.game.delivery | leaf | 600 |
+| path-084 | core.agents → resource.game.live | leaf | 630 |

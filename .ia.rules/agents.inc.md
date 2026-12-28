@@ -152,6 +152,12 @@ Aplicar `MN-SCEN`, `MN-REF` e `./.ia.rules/core/contracts.md`. Regra específica
 | Recusas locais          | `./.ia.rules/scenarios/governance/refused-decisions.md`                                                       | fonte da solicitação + estado local       | triagem prioritária de recusa expressa ainda não implementada                 |
 | Lacuna oficial          | `./.ia.rules/scenarios/governance/official-gap.md`                                                            | mecanismo oficial + papel Final           | validação, proposta upstream e exceção provisória extrema                     |
 
+### 17.1 Jogos e interação
+
+Para jogo completo planeje a produção e decomponha o trabalho por decisões e etapas. Para jogo, parte ou uso transversal, selecione diretamente no índice apenas as folhas `resource.game.*` cujo objetivo se aplique agora. Considere gatilhos, exclusão e entrega, inclusive fora de jogos. Combine folhas só por necessidades distintas presentes. É PROIBIDO carregar a coleção por nome do projeto, menção incidental, atuação de IA ou fase futura. Estudo individual é aprofundamento condicional. Preserve demais rotas obrigatórias.
+
+Cada decisão DEVE relacionar objetivo, alternativa, limite, resultado observado e critério de revisão. Na evolução do conhecimento registre toda descoberta com tópico, aprendizado, origem, força e limite. Mapeie requisitos a achados, instruções e provas. Revise lacunas em ciclos sem refazer o validado nem contar evidência ausente como atendimento.
+
 ## 18. API operacional
 
 Aplicar `MN-API`, `MN-DEF`, `MN-OUT` e `MN-CMD`. `agent:filter`/`to-ia` DEVE existir antes dos demais; toda saída para IA DEVE atravessá-lo. Entrada exclusiva/predominante de IA DEVE residir em `./.ia.rules/core/runtime/scripts/`; script especializado DEVE residir com seu cenário. Sequência repetida 2 vezes, com 3+ comandos, saída provável acima do orçamento ou filtragem repetida DEVE virar comando composto.

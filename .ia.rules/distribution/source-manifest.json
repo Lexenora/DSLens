@@ -2100,6 +2100,465 @@
       ]
     },
     {
+      "path": ".ia.rules/resources/game/design.md",
+      "profile": "consumer-scenario",
+      "destination": ".ia.rules/resources/game/design.md",
+      "purpose": "conceber mecânicas e experiência de jogo",
+      "roles": [
+        "final",
+        "constructor"
+      ],
+      "condition": "game-design",
+      "ownership": "managed",
+      "validation": [
+        "source-exists",
+        "destination-unique",
+        "integrity-at-build"
+      ]
+    },
+    {
+      "path": ".ia.rules/resources/game/production.md",
+      "profile": "consumer-scenario",
+      "destination": ".ia.rules/resources/game/production.md",
+      "purpose": "planejar ou reorganizar produção de jogo",
+      "roles": [
+        "final",
+        "constructor"
+      ],
+      "condition": "game-production",
+      "ownership": "managed",
+      "validation": [
+        "source-exists",
+        "destination-unique",
+        "integrity-at-build"
+      ]
+    },
+    {
+      "path": ".ia.rules/resources/game/prototype.md",
+      "profile": "consumer-scenario",
+      "destination": ".ia.rules/resources/game/prototype.md",
+      "purpose": "experimentar uma hipótese jogável",
+      "roles": [
+        "final",
+        "constructor"
+      ],
+      "condition": "game-prototype",
+      "ownership": "managed",
+      "validation": [
+        "source-exists",
+        "destination-unique",
+        "integrity-at-build"
+      ]
+    },
+    {
+      "path": ".ia.rules/resources/game/balance.md",
+      "profile": "consumer-scenario",
+      "destination": ".ia.rules/resources/game/balance.md",
+      "purpose": "ajustar desafio, recompensas ou economia de jogo",
+      "roles": [
+        "final",
+        "constructor"
+      ],
+      "condition": "game-balance",
+      "ownership": "managed",
+      "validation": [
+        "source-exists",
+        "destination-unique",
+        "integrity-at-build"
+      ]
+    },
+    {
+      "path": ".ia.rules/resources/game/levels.md",
+      "profile": "consumer-scenario",
+      "destination": ".ia.rules/resources/game/levels.md",
+      "purpose": "construir nível ou tutorial jogável",
+      "roles": [
+        "final",
+        "constructor"
+      ],
+      "condition": "game-levels",
+      "ownership": "managed",
+      "validation": [
+        "source-exists",
+        "destination-unique",
+        "integrity-at-build"
+      ]
+    },
+    {
+      "path": ".ia.rules/resources/game/feel.md",
+      "profile": "consumer-scenario",
+      "destination": ".ia.rules/resources/game/feel.md",
+      "purpose": "regular sensação de controle e câmera jogável",
+      "roles": [
+        "final",
+        "constructor"
+      ],
+      "condition": "game-feel",
+      "ownership": "managed",
+      "validation": [
+        "source-exists",
+        "destination-unique",
+        "integrity-at-build"
+      ]
+    },
+    {
+      "path": ".ia.rules/resources/game/access.md",
+      "profile": "consumer-scenario",
+      "destination": ".ia.rules/resources/game/access.md",
+      "purpose": "remover barreiras de interação em jogo",
+      "roles": [
+        "final",
+        "constructor"
+      ],
+      "condition": "game-access",
+      "ownership": "managed",
+      "validation": [
+        "source-exists",
+        "destination-unique",
+        "integrity-at-build"
+      ]
+    },
+    {
+      "path": ".ia.rules/resources/game/playtest.md",
+      "profile": "consumer-scenario",
+      "destination": ".ia.rules/resources/game/playtest.md",
+      "purpose": "avaliar uma experiência jogável com pessoas",
+      "roles": [
+        "final",
+        "constructor"
+      ],
+      "condition": "game-playtest",
+      "ownership": "managed",
+      "validation": [
+        "source-exists",
+        "destination-unique",
+        "integrity-at-build"
+      ]
+    },
+    {
+      "path": ".ia.rules/resources/game/art.md",
+      "profile": "consumer-scenario",
+      "destination": ".ia.rules/resources/game/art.md",
+      "purpose": "definir estilo ou legibilidade de arte de jogo",
+      "roles": [
+        "final",
+        "constructor"
+      ],
+      "condition": "game-art",
+      "ownership": "managed",
+      "validation": [
+        "source-exists",
+        "destination-unique",
+        "integrity-at-build"
+      ]
+    },
+    {
+      "path": ".ia.rules/resources/game/assets.md",
+      "profile": "consumer-scenario",
+      "destination": ".ia.rules/resources/game/assets.md",
+      "purpose": "produzir e importar sprites, texturas ou modelos",
+      "roles": [
+        "final",
+        "constructor"
+      ],
+      "condition": "game-assets",
+      "ownership": "managed",
+      "validation": [
+        "source-exists",
+        "destination-unique",
+        "integrity-at-build"
+      ]
+    },
+    {
+      "path": ".ia.rules/resources/game/animation.md",
+      "profile": "consumer-scenario",
+      "destination": ".ia.rules/resources/game/animation.md",
+      "purpose": "animar personagem, objeto ou transição jogável",
+      "roles": [
+        "final",
+        "constructor"
+      ],
+      "condition": "game-animation",
+      "ownership": "managed",
+      "validation": [
+        "source-exists",
+        "destination-unique",
+        "integrity-at-build"
+      ]
+    },
+    {
+      "path": ".ia.rules/resources/game/audio.md",
+      "profile": "consumer-scenario",
+      "destination": ".ia.rules/resources/game/audio.md",
+      "purpose": "projetar áudio adaptativo de jogo",
+      "roles": [
+        "final",
+        "constructor"
+      ],
+      "condition": "game-audio",
+      "ownership": "managed",
+      "validation": [
+        "source-exists",
+        "destination-unique",
+        "integrity-at-build"
+      ]
+    },
+    {
+      "path": ".ia.rules/resources/game/story.md",
+      "profile": "consumer-scenario",
+      "destination": ".ia.rules/resources/game/story.md",
+      "purpose": "escrever enredo interativo, personagem ou mundo jogável",
+      "roles": [
+        "final",
+        "constructor"
+      ],
+      "condition": "game-story",
+      "ownership": "managed",
+      "validation": [
+        "source-exists",
+        "destination-unique",
+        "integrity-at-build"
+      ]
+    },
+    {
+      "path": ".ia.rules/resources/game/engine.md",
+      "profile": "consumer-scenario",
+      "destination": ".ia.rules/resources/game/engine.md",
+      "purpose": "selecionar engine ou ferramentas de produção de jogo",
+      "roles": [
+        "final",
+        "constructor"
+      ],
+      "condition": "game-engine",
+      "ownership": "managed",
+      "validation": [
+        "source-exists",
+        "destination-unique",
+        "integrity-at-build"
+      ]
+    },
+    {
+      "path": ".ia.rules/resources/game/architecture.md",
+      "profile": "consumer-scenario",
+      "destination": ".ia.rules/resources/game/architecture.md",
+      "purpose": "codificar sistemas de gameplay",
+      "roles": [
+        "final",
+        "constructor"
+      ],
+      "condition": "game-architecture",
+      "ownership": "managed",
+      "validation": [
+        "source-exists",
+        "destination-unique",
+        "integrity-at-build"
+      ]
+    },
+    {
+      "path": ".ia.rules/resources/game/simulation.md",
+      "profile": "consumer-scenario",
+      "destination": ".ia.rules/resources/game/simulation.md",
+      "purpose": "implementar física, colisão ou atualização temporal",
+      "roles": [
+        "final",
+        "constructor"
+      ],
+      "condition": "game-simulation",
+      "ownership": "managed",
+      "validation": [
+        "source-exists",
+        "destination-unique",
+        "integrity-at-build"
+      ]
+    },
+    {
+      "path": ".ia.rules/resources/game/performance.md",
+      "profile": "consumer-scenario",
+      "destination": ".ia.rules/resources/game/performance.md",
+      "purpose": "otimizar renderização ou execução de jogo",
+      "roles": [
+        "final",
+        "constructor"
+      ],
+      "condition": "game-performance",
+      "ownership": "managed",
+      "validation": [
+        "source-exists",
+        "destination-unique",
+        "integrity-at-build"
+      ]
+    },
+    {
+      "path": ".ia.rules/resources/game/netcode.md",
+      "profile": "consumer-scenario",
+      "destination": ".ia.rules/resources/game/netcode.md",
+      "purpose": "projetar partida multijogador ou sincronizar ações",
+      "roles": [
+        "final",
+        "constructor"
+      ],
+      "condition": "game-netcode",
+      "ownership": "managed",
+      "validation": [
+        "source-exists",
+        "destination-unique",
+        "integrity-at-build"
+      ]
+    },
+    {
+      "path": ".ia.rules/resources/game/npc.md",
+      "profile": "consumer-scenario",
+      "destination": ".ia.rules/resources/game/npc.md",
+      "purpose": "definir decisão ou navegação de NPC",
+      "roles": [
+        "final",
+        "constructor"
+      ],
+      "condition": "game-npc",
+      "ownership": "managed",
+      "validation": [
+        "source-exists",
+        "destination-unique",
+        "integrity-at-build"
+      ]
+    },
+    {
+      "path": ".ia.rules/resources/game/procedural.md",
+      "profile": "consumer-scenario",
+      "destination": ".ia.rules/resources/game/procedural.md",
+      "purpose": "gerar níveis, regras ou conteúdo procedural",
+      "roles": [
+        "final",
+        "constructor"
+      ],
+      "condition": "game-procedural",
+      "ownership": "managed",
+      "validation": [
+        "source-exists",
+        "destination-unique",
+        "integrity-at-build"
+      ]
+    },
+    {
+      "path": ".ia.rules/resources/game/creation.md",
+      "profile": "consumer-scenario",
+      "destination": ".ia.rules/resources/game/creation.md",
+      "purpose": "empregar IA para projetar, planejar ou implementar jogos",
+      "roles": [
+        "final",
+        "constructor"
+      ],
+      "condition": "game-creation",
+      "ownership": "managed",
+      "validation": [
+        "source-exists",
+        "destination-unique",
+        "integrity-at-build"
+      ]
+    },
+    {
+      "path": ".ia.rules/resources/game/synthetic.md",
+      "profile": "consumer-scenario",
+      "destination": ".ia.rules/resources/game/synthetic.md",
+      "purpose": "gerar ativos visuais ou movimento com IA",
+      "roles": [
+        "final",
+        "constructor"
+      ],
+      "condition": "game-synthetic",
+      "ownership": "managed",
+      "validation": [
+        "source-exists",
+        "destination-unique",
+        "integrity-at-build"
+      ]
+    },
+    {
+      "path": ".ia.rules/resources/game/dialogue.md",
+      "profile": "consumer-scenario",
+      "destination": ".ia.rules/resources/game/dialogue.md",
+      "purpose": "gerar diálogos, missões ou respostas em tempo de jogo",
+      "roles": [
+        "final",
+        "constructor"
+      ],
+      "condition": "game-dialogue",
+      "ownership": "managed",
+      "validation": [
+        "source-exists",
+        "destination-unique",
+        "integrity-at-build"
+      ]
+    },
+    {
+      "path": ".ia.rules/resources/game/qa.md",
+      "profile": "consumer-scenario",
+      "destination": ".ia.rules/resources/game/qa.md",
+      "purpose": "automatizar teste de jogabilidade ou sessão",
+      "roles": [
+        "final",
+        "constructor"
+      ],
+      "condition": "game-qa",
+      "ownership": "managed",
+      "validation": [
+        "source-exists",
+        "destination-unique",
+        "integrity-at-build"
+      ]
+    },
+    {
+      "path": ".ia.rules/resources/game/saves.md",
+      "profile": "consumer-scenario",
+      "destination": ".ia.rules/resources/game/saves.md",
+      "purpose": "salvar ou migrar progresso de jogo",
+      "roles": [
+        "final",
+        "constructor"
+      ],
+      "condition": "game-saves",
+      "ownership": "managed",
+      "validation": [
+        "source-exists",
+        "destination-unique",
+        "integrity-at-build"
+      ]
+    },
+    {
+      "path": ".ia.rules/resources/game/delivery.md",
+      "profile": "consumer-scenario",
+      "destination": ".ia.rules/resources/game/delivery.md",
+      "purpose": "preparar build e lançamento jogável",
+      "roles": [
+        "final",
+        "constructor"
+      ],
+      "condition": "game-delivery",
+      "ownership": "managed",
+      "validation": [
+        "source-exists",
+        "destination-unique",
+        "integrity-at-build"
+      ]
+    },
+    {
+      "path": ".ia.rules/resources/game/live.md",
+      "profile": "consumer-scenario",
+      "destination": ".ia.rules/resources/game/live.md",
+      "purpose": "operar serviço de jogo e eventos após lançamento",
+      "roles": [
+        "final",
+        "constructor"
+      ],
+      "condition": "game-live",
+      "ownership": "managed",
+      "validation": [
+        "source-exists",
+        "destination-unique",
+        "integrity-at-build"
+      ]
+    },
+    {
       "path": ".ia.rules/resources/optimization.md",
       "profile": "consumer-scenario",
       "destination": ".ia.rules/resources/optimization.md",
