@@ -1,4 +1,5 @@
 /* Origem: https://github.com/Lexenora/DSLens | Autor: JeanCarloEM | MPL-2.0 https://mozilla.org/MPL/2.0/ */
+import { metadata, signature, origin } from './identity.mjs';
 import { execFileSync } from 'node:child_process';
 import { createRequire } from 'node:module';
 import { join, posix } from 'node:path';
@@ -132,15 +133,31 @@ export function render(state, file, destination, states) {
     return links.length ? '<h2>' + group + '</h2>' + links.join('') : '';
   }).join('');
   const source = file.startsWith('src/') ? file.slice(0, -3) : file;
+  const rootPath = relative('..') + '/';
+  const canonical = path => path === location(states[0], states[0].entry) || path === 'index.html'
+    ? 'docs/' : 'docs/' + encode(path);
+  const heading = name === 'README.md' ? ui.docs : body.match(/^# +(.+)$/mu)?.[1] || name;
+  const title = escape(heading) + ' · DSLens · ' + escape(state.label);
+  const overview = {
+    'pt-BR': 'Instalação, seletores e exemplos para consultar JSON, XML e YAML com DSLens.',
+    'en-US': 'Install DSLens and explore selectors and examples for querying JSON, XML and YAML.',
+    es: 'Instala DSLens y consulta ejemplos de selectores para JSON, XML y YAML.',
+  };
+  const description = name === 'README.md' ? overview[lang] : ui.docs + ' · ' + title;
+  const alternates = translated ? Object.keys(languages).filter(code => state.files.has(edition(name, code)))
+    .map(code => '<link rel="alternate" hreflang="' + code + '" href="' + origin +
+      canonical(location(state, edition(name, code))) + '">').join('\n') : '';
   return `<!doctype html>
 <html lang="${lang}"><head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'self'; img-src 'self'; base-uri 'none'; form-action 'none'">
-<title>${escape(file)} · ${escape(state.label)} · DSLens</title>
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'self'; img-src 'self'; manifest-src 'self'; base-uri 'none'; form-action 'none'">
+<title>${title}</title>
+${metadata(rootPath, canonical(destination), title, description, lang)}
+${alternates}
 <link rel="stylesheet" href="${relative('../assets/portal.css')}">
 </head><body>
 <a class="skip" href="#conteudo">${ui.skip}</a>
-<header><a class="brand" href="${relative('../index.html')}">DSLens</a>
+<header><a class="brand" href="${relative('../index.html')}">${signature(rootPath, true)}</a>
 <a href="${translated ? page(state, target(state, 'README.md')) : relative('index.html')}">${ui.docs}</a>
 <a class="toc" href="#documentos">${ui.toc}</a>
 <details><summary>${ui.version} · ${escape(state.label)}</summary><nav aria-label="${ui.versions}">${options}</nav></details></header>

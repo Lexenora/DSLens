@@ -1,0 +1,4 @@
+User-agent: *
+Allow: /
+
+Sitemap: https://dslens.jcem.pro/sitemap.xml

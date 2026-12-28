@@ -1,4 +1,5 @@
 /* Origem: https://github.com/Lexenora/DSLens | Autor: JeanCarloEM | MPL-2.0 https://mozilla.org/MPL/2.0/ */
+import { publicPage } from './identity.mjs';
 import { readAsset } from './asset-file.mjs';
 import { compileStyles } from '../../site/styles.mjs';
 import { build, transform } from 'esbuild';
@@ -42,7 +43,9 @@ export function compactHtml(html) {
 
 /** Mantém os módulos separados e o código de exemplo dentro dos blocos pre. */
 export async function sourceBytes(source) {
-  const data = await readAsset(source);
+  let data = await readAsset(source);
+  if (source.startsWith('site/src/') && source.endsWith('.html'))
+    data = Buffer.from(publicPage(source.slice('site/src/'.length), data.toString('utf8')));
   if (source === 'site/src/uso.html') {
     const guide = (await readAsset('README.md')).toString('utf8').replaceAll('\r\n', '\n')
       .split('\n## Uso por linguagem\n')[1]?.split('\n## ')[0];

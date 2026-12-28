@@ -1,4 +1,5 @@
 /* Origem: https://github.com/Lexenora/DSLens | Autor: JeanCarloEM | MPL-2.0 https://mozilla.org/MPL/2.0/ */
+import { identitySources } from './identity.mjs';
 import { createHash } from 'node:crypto';
 import { lstat, readFile, readdir, realpath } from 'node:fs/promises';
 import { join, resolve } from 'node:path';
@@ -20,6 +21,7 @@ const plugin = [
 
 // Lista fechada para impedir a cópia de configurações, caches e arquivos temporários.
 export const sources = [
+  ...identitySources,
   ['site/src/uso.html', 'uso.html'],
   ['site/src/demos/url.html', 'demos/url.html'],
   ['site/src/assets/url.ts', 'assets/url.js'],

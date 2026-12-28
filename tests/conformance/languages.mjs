@@ -24,7 +24,8 @@ for (const name of [...files.keys()].filter(file => !file.startsWith('docs/i18n/
     const path = 'states/' + state.digest + '/' + file + '.html';
     const html = render(state, file, path, [state, legacy]);
     assert.ok(html.includes('<html lang="' + lang + '">'), file);
-    assert.equal(html.match(/hreflang=/gu)?.length, 3);
+    assert.equal(html.match(/<a lang="[^"]+" hreflang=/gu)?.length, 3);
+    assert.equal(html.match(/<link rel="alternate" hreflang=/gu)?.length, 3);
     for (const code of Object.keys(languages)) {
       const dest = posix.relative(posix.dirname(file), edition(name, code)) + '.html';
       assert.ok(html.includes('hreflang="' + code + '" href="' + dest + '"'), file + ' -> ' + dest);
