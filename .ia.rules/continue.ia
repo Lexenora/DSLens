@@ -567,4 +567,4 @@ FT-20261220007|criado_em=2026-12-20T21:28:10-03:00|nome=Compatibilidade da CI co
 ENTREGA_20261221_GOV=Governança v0.1.25 em b22a7bc. Tests 50732797760 aprovado nos dez jobs. Validação humana pendente. DSLens e npm sem publicação nesta frente.
 
 FT-20261228001|nome=Contrato visual do DSLens|classe=normativa|status=concluído|contexto=.ia.rules/state/contexts/FT-20261228001/master.md
-FT-20261228002|nome=Identidade e SEO do site|classe=implementacao_codigo|status=em_andamento|dependencias=FT-20261228001|contexto=.ia.rules/state/contexts/FT-20261228001/FT-20261228002.md
+FT-20261228002|nome=Identidade e SEO do site|classe=implementacao_codigo|status=concluído|dependencias=FT-20261228001|contexto=.ia.rules/state/contexts/FT-20261228001/FT-20261228002.md
